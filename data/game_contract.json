@@ -1,0 +1,47 @@
+{
+  "confirmed": {
+    "choices": [
+      "rock",
+      "paper",
+      "scissors"
+    ],
+    "stock_per_choice": 3,
+    "life_per_side": 5,
+    "card_faces_visible_to_owner_only": true,
+    "displayed_cards_per_side": 3,
+    "marked_item_slots": 24,
+    "groups": 4,
+    "slots_per_group": [
+      3,
+      2
+    ],
+    "inspection_states": [
+      "unchecked",
+      "clear",
+      "found"
+    ],
+    "monitor_count": 2,
+    "stock_monitor_side": "left",
+    "life_monitor_side": "right",
+    "opponent_color": "red",
+    "player_color": "green",
+    "center_monitors": 0
+  },
+  "provisional_for_first_playable": {
+    "commit_simultaneously": true,
+    "reveal_only_after_both_locked": true,
+    "consume_both_choices_on_tie": true,
+    "loser_loses_life": 1,
+    "tie_life_loss": 0,
+    "all_stock_exhausted": "compare remaining life; equal = draw",
+    "inspection_budget_per_round": 1,
+    "inspection_scope": "12 individual item slots per side; reference badge states are a visual fixture only",
+    "cheat_skills": "not implemented until rules approved"
+  },
+  "open_decisions": [
+    "How do original five inspection points (glass/lighter/two bracelets/necklace) map to the final 12 occupied trays per side?",
+    "Specify cheat actions, costs, counterplay and discovery penalties.",
+    "Opponent model and AI difficulty are outside the final room/table images.",
+    "Confirm stock exhaustion and tie policies before shipping."
+  ]
+}

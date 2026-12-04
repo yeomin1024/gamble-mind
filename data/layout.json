@@ -1,0 +1,878 @@
+{
+  "version": "2026-12-04-final",
+  "units": "meters",
+  "coordinates": {
+    "up": "+Y",
+    "player": "+Z",
+    "opponent": "-Z",
+    "screen_right": "+X",
+    "origin": "floor under table center",
+    "blender_mapping": "(godot.x, -godot.z, godot.y)"
+  },
+  "table": {
+    "size": [
+      4.2,
+      0.2,
+      2.7
+    ],
+    "top_y": 0.85,
+    "felt_size": [
+      3.38,
+      0.012,
+      2.43
+    ],
+    "slot_size": [
+      0.36,
+      0.002,
+      0.44
+    ],
+    "card_size": [
+      0.22,
+      0.34,
+      0.006
+    ],
+    "divider_position": [
+      0,
+      0.862,
+      0
+    ],
+    "divider_size": [
+      3.38,
+      0.008,
+      0.014
+    ],
+    "item_and_result_receptacles": "none; white line outlines only"
+  },
+  "slots": [
+    {
+      "id": "opponent_left_r1c1",
+      "owner": "opponent",
+      "group": "opponent_left",
+      "row": 1,
+      "column": 1,
+      "position": [
+        -1.44,
+        0.85,
+        -1.0
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "glass",
+      "reference_badge": "clear",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        -1.44,
+        1.055,
+        -1.2
+      ]
+    },
+    {
+      "id": "opponent_left_r1c2",
+      "owner": "opponent",
+      "group": "opponent_left",
+      "row": 1,
+      "column": 2,
+      "position": [
+        -1.04,
+        0.85,
+        -1.0
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "lighter",
+      "reference_badge": "unchecked",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        -1.04,
+        1.055,
+        -1.2
+      ]
+    },
+    {
+      "id": "opponent_left_r1c3",
+      "owner": "opponent",
+      "group": "opponent_left",
+      "row": 1,
+      "column": 3,
+      "position": [
+        -0.64,
+        0.85,
+        -1.0
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "cuff",
+      "reference_badge": "found",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        -0.64,
+        1.055,
+        -1.2
+      ]
+    },
+    {
+      "id": "opponent_left_r2c1",
+      "owner": "opponent",
+      "group": "opponent_left",
+      "row": 2,
+      "column": 1,
+      "position": [
+        -1.44,
+        0.85,
+        -0.43
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "cuff",
+      "reference_badge": "clear",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        -1.44,
+        1.055,
+        -0.63
+      ]
+    },
+    {
+      "id": "opponent_left_r2c2",
+      "owner": "opponent",
+      "group": "opponent_left",
+      "row": 2,
+      "column": 2,
+      "position": [
+        -1.04,
+        0.85,
+        -0.43
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "glass",
+      "reference_badge": "clear",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        -1.04,
+        1.055,
+        -0.63
+      ]
+    },
+    {
+      "id": "opponent_left_r2c3",
+      "owner": "opponent",
+      "group": "opponent_left",
+      "row": 2,
+      "column": 3,
+      "position": [
+        -0.64,
+        0.85,
+        -0.43
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "lighter",
+      "reference_badge": "unchecked",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        -0.64,
+        1.055,
+        -0.63
+      ]
+    },
+    {
+      "id": "opponent_right_r1c1",
+      "owner": "opponent",
+      "group": "opponent_right",
+      "row": 1,
+      "column": 1,
+      "position": [
+        0.64,
+        0.85,
+        -1.0
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "glass",
+      "reference_badge": "clear",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        0.64,
+        1.055,
+        -1.2
+      ]
+    },
+    {
+      "id": "opponent_right_r1c2",
+      "owner": "opponent",
+      "group": "opponent_right",
+      "row": 1,
+      "column": 2,
+      "position": [
+        1.04,
+        0.85,
+        -1.0
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "lighter",
+      "reference_badge": "unchecked",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        1.04,
+        1.055,
+        -1.2
+      ]
+    },
+    {
+      "id": "opponent_right_r1c3",
+      "owner": "opponent",
+      "group": "opponent_right",
+      "row": 1,
+      "column": 3,
+      "position": [
+        1.44,
+        0.85,
+        -1.0
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "cuff",
+      "reference_badge": "found",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        1.44,
+        1.055,
+        -1.2
+      ]
+    },
+    {
+      "id": "opponent_right_r2c1",
+      "owner": "opponent",
+      "group": "opponent_right",
+      "row": 2,
+      "column": 1,
+      "position": [
+        0.64,
+        0.85,
+        -0.43
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "lighter",
+      "reference_badge": "unchecked",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        0.64,
+        1.055,
+        -0.63
+      ]
+    },
+    {
+      "id": "opponent_right_r2c2",
+      "owner": "opponent",
+      "group": "opponent_right",
+      "row": 2,
+      "column": 2,
+      "position": [
+        1.04,
+        0.85,
+        -0.43
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "glass",
+      "reference_badge": "clear",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        1.04,
+        1.055,
+        -0.63
+      ]
+    },
+    {
+      "id": "opponent_right_r2c3",
+      "owner": "opponent",
+      "group": "opponent_right",
+      "row": 2,
+      "column": 3,
+      "position": [
+        1.44,
+        0.85,
+        -0.43
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "cuff",
+      "reference_badge": "found",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        1.44,
+        1.055,
+        -0.63
+      ]
+    },
+    {
+      "id": "player_left_r1c1",
+      "owner": "player",
+      "group": "player_left",
+      "row": 1,
+      "column": 1,
+      "position": [
+        -1.44,
+        0.85,
+        0.43
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "cuff",
+      "reference_badge": "clear",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        -1.44,
+        1.055,
+        0.22999999999999998
+      ]
+    },
+    {
+      "id": "player_left_r1c2",
+      "owner": "player",
+      "group": "player_left",
+      "row": 1,
+      "column": 2,
+      "position": [
+        -1.04,
+        0.85,
+        0.43
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "glass",
+      "reference_badge": "clear",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        -1.04,
+        1.055,
+        0.22999999999999998
+      ]
+    },
+    {
+      "id": "player_left_r1c3",
+      "owner": "player",
+      "group": "player_left",
+      "row": 1,
+      "column": 3,
+      "position": [
+        -0.64,
+        0.85,
+        0.43
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "lighter",
+      "reference_badge": "unchecked",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        -0.64,
+        1.055,
+        0.22999999999999998
+      ]
+    },
+    {
+      "id": "player_left_r2c1",
+      "owner": "player",
+      "group": "player_left",
+      "row": 2,
+      "column": 1,
+      "position": [
+        -1.44,
+        0.85,
+        1.0
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "glass",
+      "reference_badge": "clear",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        -1.44,
+        1.055,
+        0.8
+      ]
+    },
+    {
+      "id": "player_left_r2c2",
+      "owner": "player",
+      "group": "player_left",
+      "row": 2,
+      "column": 2,
+      "position": [
+        -1.04,
+        0.85,
+        1.0
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "cuff",
+      "reference_badge": "clear",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        -1.04,
+        1.055,
+        0.8
+      ]
+    },
+    {
+      "id": "player_left_r2c3",
+      "owner": "player",
+      "group": "player_left",
+      "row": 2,
+      "column": 3,
+      "position": [
+        -0.64,
+        0.85,
+        1.0
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "lighter",
+      "reference_badge": "unchecked",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        -0.64,
+        1.055,
+        0.8
+      ]
+    },
+    {
+      "id": "player_right_r1c1",
+      "owner": "player",
+      "group": "player_right",
+      "row": 1,
+      "column": 1,
+      "position": [
+        0.64,
+        0.85,
+        0.43
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "glass",
+      "reference_badge": "clear",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        0.64,
+        1.055,
+        0.22999999999999998
+      ]
+    },
+    {
+      "id": "player_right_r1c2",
+      "owner": "player",
+      "group": "player_right",
+      "row": 1,
+      "column": 2,
+      "position": [
+        1.04,
+        0.85,
+        0.43
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "lighter",
+      "reference_badge": "unchecked",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        1.04,
+        1.055,
+        0.22999999999999998
+      ]
+    },
+    {
+      "id": "player_right_r1c3",
+      "owner": "player",
+      "group": "player_right",
+      "row": 1,
+      "column": 3,
+      "position": [
+        1.44,
+        0.85,
+        0.43
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "cuff",
+      "reference_badge": "found",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        1.44,
+        1.055,
+        0.22999999999999998
+      ]
+    },
+    {
+      "id": "player_right_r2c1",
+      "owner": "player",
+      "group": "player_right",
+      "row": 2,
+      "column": 1,
+      "position": [
+        0.64,
+        0.85,
+        1.0
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "lighter",
+      "reference_badge": "unchecked",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        0.64,
+        1.055,
+        0.8
+      ]
+    },
+    {
+      "id": "player_right_r2c2",
+      "owner": "player",
+      "group": "player_right",
+      "row": 2,
+      "column": 2,
+      "position": [
+        1.04,
+        0.85,
+        1.0
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "glass",
+      "reference_badge": "clear",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        1.04,
+        1.055,
+        0.8
+      ]
+    },
+    {
+      "id": "player_right_r2c3",
+      "owner": "player",
+      "group": "player_right",
+      "row": 2,
+      "column": 3,
+      "position": [
+        1.44,
+        0.85,
+        1.0
+      ],
+      "size": [
+        0.36,
+        0.002,
+        0.44
+      ],
+      "prop": "cuff",
+      "reference_badge": "found",
+      "initial_game_badge": "unchecked",
+      "marking": "white_line_only",
+      "line_width": 0.006,
+      "badge_position": [
+        1.44,
+        1.055,
+        0.8
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "opponent_rock",
+      "owner": "opponent",
+      "choice": "rock",
+      "position": [
+        -0.25,
+        1.05,
+        -1.02
+      ],
+      "rotation_y_degrees": 180,
+      "visible_surface_from_player": "back"
+    },
+    {
+      "id": "opponent_paper",
+      "owner": "opponent",
+      "choice": "paper",
+      "position": [
+        0,
+        1.05,
+        -1.02
+      ],
+      "rotation_y_degrees": 180,
+      "visible_surface_from_player": "back"
+    },
+    {
+      "id": "opponent_scissors",
+      "owner": "opponent",
+      "choice": "scissors",
+      "position": [
+        0.25,
+        1.05,
+        -1.02
+      ],
+      "rotation_y_degrees": 180,
+      "visible_surface_from_player": "back"
+    },
+    {
+      "id": "player_rock",
+      "owner": "player",
+      "choice": "rock",
+      "position": [
+        -0.25,
+        1.05,
+        1.02
+      ],
+      "rotation_y_degrees": 0,
+      "visible_surface_from_player": "front"
+    },
+    {
+      "id": "player_paper",
+      "owner": "player",
+      "choice": "paper",
+      "position": [
+        0,
+        1.05,
+        1.02
+      ],
+      "rotation_y_degrees": 0,
+      "visible_surface_from_player": "front"
+    },
+    {
+      "id": "player_scissors",
+      "owner": "player",
+      "choice": "scissors",
+      "position": [
+        0.25,
+        1.05,
+        1.02
+      ],
+      "rotation_y_degrees": 0,
+      "visible_surface_from_player": "front"
+    }
+  ],
+  "result_slots": [
+    {
+      "id": "opponent_result",
+      "position": [
+        0,
+        0.853,
+        -0.32
+      ],
+      "size": [
+        0.25,
+        0.002,
+        0.37
+      ],
+      "color": "#e2dfd1"
+    },
+    {
+      "id": "player_result",
+      "position": [
+        0,
+        0.853,
+        0.32
+      ],
+      "size": [
+        0.25,
+        0.002,
+        0.37
+      ],
+      "color": "#e2dfd1"
+    }
+  ],
+  "monitors": [
+    {
+      "id": "stock",
+      "position": [
+        -1.88,
+        1.16,
+        0
+      ],
+      "size": [
+        0.4,
+        1.86,
+        0.15
+      ],
+      "rotation_x_degrees": -75,
+      "texture": "monitor_stock.svg"
+    },
+    {
+      "id": "life",
+      "position": [
+        1.88,
+        1.16,
+        0
+      ],
+      "size": [
+        0.4,
+        1.86,
+        0.15
+      ],
+      "rotation_x_degrees": -75,
+      "texture": "monitor_life.svg"
+    }
+  ],
+  "room": {
+    "interior_size": [
+      7.4,
+      3.3,
+      6.8
+    ],
+    "wall_thickness": 0.2,
+    "floor_y": 0,
+    "rear_z": -3.4,
+    "front_z": 3.4
+  },
+  "cameras": {
+    "table_review": {
+      "position": [
+        0,
+        3.65,
+        3.6
+      ],
+      "target": [
+        0,
+        0.75,
+        0
+      ],
+      "fov": 45
+    },
+    "room_review": {
+      "position": [
+        0,
+        1.75,
+        3.0
+      ],
+      "target": [
+        0,
+        1.6,
+        -2.2
+      ],
+      "fov": 78
+    }
+  },
+  "colors": {
+    "opponent": "#db2d20",
+    "player": "#67c33b",
+    "unchecked": "#8c887d",
+    "clear": "#67c33b",
+    "found": "#db2d20"
+  }
+}

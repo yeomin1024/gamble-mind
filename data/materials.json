@@ -1,0 +1,50 @@
+{
+  "wood": {
+    "base_color": "#231e18",
+    "roughness": 0.9,
+    "metallic": 0,
+    "detail": "splits, rubbed edges, black grime; grain follows each board"
+  },
+  "iron": {
+    "base_color": "#302b25",
+    "roughness": 0.86,
+    "metallic": 0.65,
+    "detail": "intact metal only metallic; oxide mask drives metallic to zero"
+  },
+  "felt": {
+    "base_color": "#26301e",
+    "roughness": 0.98,
+    "metallic": 0,
+    "detail": "short fibers, dark worn patches; never cracked stone"
+  },
+  "concrete": {
+    "base_color": "#38362e",
+    "roughness": 0.95,
+    "metallic": 0,
+    "detail": "pores, moisture lower walls, peeling paint decals"
+  },
+  "paper": {
+    "base_color": "#bba883",
+    "roughness": 0.92,
+    "metallic": 0,
+    "detail": "stains at edges; preserve large readable hand silhouette"
+  },
+  "glass": {
+    "base_color": "#aca28b",
+    "roughness": 0.22,
+    "metallic": 0,
+    "detail": "glass outer shell, separate liquid; avoid emissive whiskey"
+  },
+  "red": {
+    "base_color": "#db2d20",
+    "roughness": 0.65,
+    "metallic": 0,
+    "emission_energy": 0.65
+  },
+  "green": {
+    "base_color": "#67c33b",
+    "roughness": 0.65,
+    "metallic": 0,
+    "emission_energy": 0.65
+  }
+}

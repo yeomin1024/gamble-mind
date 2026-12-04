@@ -1,0 +1,184 @@
+"""Blender 4.3+: blender -b --python tools/build_models.py
+Creates replaceable BLOCKOUT meshes, not finished sculpted/PBR assets.
+Godot coordinates are authoritative; Blender = (X, -Z, Y), meters.
+"""
+import bpy, json, math
+from pathlib import Path
+from mathutils import Vector
+R=Path(__file__).resolve().parents[1]
+D=json.loads((R/'data/layout.json').read_text())
+bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
+for c in list(bpy.data.collections):
+    if c.name!='Collection': bpy.data.collections.remove(c)
+table=bpy.data.collections.new('Table'); bpy.context.scene.collection.children.link(table)
+room=bpy.data.collections.new('Room'); bpy.context.scene.collection.children.link(room)
+active=table
+def xyz(p): return (p[0],-p[2],p[1])
+def attach(o,name,mat=None):
+    o.name=name
+    for c in list(o.users_collection): c.objects.unlink(o)
+    active.objects.link(o)
+    if mat: o.data.materials.append(mat)
+    return o
+def rgba(h):
+    channels=[int(h[i:i+2],16)/255 for i in (1,3,5)]
+    return tuple(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in channels)+(1,)
+def material(name,color,rough=.85,metal=0,emit=0):
+    m=bpy.data.materials.new(name); m.diffuse_color=rgba(color); m.use_nodes=True
+    p=m.node_tree.nodes.get('Principled BSDF'); p.inputs['Base Color'].default_value=rgba(color)
+    p.inputs['Roughness'].default_value=rough; p.inputs['Metallic'].default_value=metal
+    if emit: p.inputs['Emission Color'].default_value=rgba(color); p.inputs['Emission Strength'].default_value=emit
+    return m
+M={k:material(k,v['base_color'],v['roughness'],v['metallic'],v.get('emission_energy',0)) for k,v in json.loads((R/'data/materials.json').read_text()).items()}
+M['white']=material('chalk_white','#d3d0bd',.98)
+M['black']=material('dark_screen','#030704',.6)
+M['amber']=material('liquid_amber','#5b2a0b',.25)
+M['leather']=material('leather','#241c17',.92)
+def box(name,p,s,mat,bevel=0):
+    bpy.ops.mesh.primitive_cube_add(size=1,location=xyz(p)); o=attach(bpy.context.object,name,mat)
+    o.dimensions=(s[0],s[2],s[1]); bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    if bevel:
+        mod=o.modifiers.new('small_edge_bevel','BEVEL'); mod.width=bevel; mod.segments=2
+        bpy.context.view_layer.objects.active=o; bpy.ops.object.modifier_apply(modifier=mod.name)
+        o.modifiers.new('weighted_normals','WEIGHTED_NORMAL')
+    return o
+def cylinder(name,p,r,h,mat,vertices=24):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=vertices,radius=r,depth=h,location=xyz(p))
+    return attach(bpy.context.object,name,mat)
+def ring(name,p,r,t,mat,vertical=False):
+    bpy.ops.mesh.primitive_torus_add(major_segments=24,minor_segments=8,major_radius=r,minor_radius=t,location=xyz(p))
+    o=attach(bpy.context.object,name,mat)
+    if vertical:o.rotation_euler.x=math.pi/2
+    return o
+def line_rect(name,p,w,d):
+    # 2 mm raised strips are a stable blockout surrogate for final decal, NOT a rim.
+    x,y,z=p; t=.006
+    for i,(px,pz,sx,sz) in enumerate([(x-w/2,z,t,d),(x+w/2,z,t,d),(x,z-d/2,w,t),(x,z+d/2,w,t)]): box(name+'_paint_'+str(i),(px,y,pz),(sx,.002,sz),M['white'])
+T={}
+def texmat(name):
+    if name in T:return T[name]
+    m=material('ui_'+name,'#ffffff',.9)
+    n=m.node_tree.nodes.new('ShaderNodeTexImage'); n.image=bpy.data.images.load(str(R/'assets/ui'/f'{name}.png')); n.image.pack()
+    p=m.node_tree.nodes.get('Principled BSDF'); m.node_tree.links.new(n.outputs['Color'],p.inputs['Base Color'])
+    if name.startswith('monitor') or name in ['clear','unchecked','found']:
+        m.node_tree.links.new(n.outputs['Color'],p.inputs['Emission Color']); p.inputs['Emission Strength'].default_value=.4
+    m.node_tree.links.new(n.outputs['Alpha'],p.inputs['Alpha']); m.surface_render_method='DITHERED'; m.use_backface_culling=True
+    T[name]=m; return m
+def quad(name,p,w,h,mat,rx=0,ry=0):
+    verts=[(-w/2,-h/2,0),(w/2,-h/2,0),(w/2,h/2,0),(-w/2,h/2,0)]
+    mesh=bpy.data.meshes.new(name); mesh.from_pydata([xyz(v) for v in verts],[],[(0,1,2,3)]); mesh.update()
+    uv=mesh.uv_layers.new()
+    for i,coord in enumerate([(0,0),(1,0),(1,1),(0,1)]):uv.data[i].uv=coord
+    o=bpy.data.objects.new(name,mesh); active.objects.link(o); o.location=xyz(p); o.rotation_euler=(math.radians(rx),0,math.radians(ry)); o.data.materials.append(mat); return o
+
+box('table_slab',(0,.744,0),(4.2,.20,2.7),M['wood'],.02)
+box('felt',(0,.844,0),(3.38,.012,2.43),M['felt'])
+for x in [-1.99,1.99]:box('side_rail',(x,.88,0),(.22,.13,2.7),M['wood'],.015)
+for z in [-1.29,1.29]:box('end_rail',(0,.88,z),(4.2,.13,.12),M['wood'],.015)
+for x in [-1.81,1.81]:
+ for z in [-1.06,1.06]:
+    box('leg',(x,.33,z),(.20,.66,.20),M['wood'],.025)
+    box('corner_plate',(x,.958,z),(.30,.025,.30),M['iron'],.008)
+box('front_apron',(0,.58,1.25),(4.05,.25,.13),M['wood'],.01)
+box('divider',D['table']['divider_position'],D['table']['divider_size'],M['iron'])
+for x in [-1.05,1.05]:
+    for j in range(5):ring('shackle_chain',(x,.57-j*.055,1.39),.035,.008,M['iron'],j%2==0)
+    ring('front_shackle',(x,.23,1.39),.10,.018,M['iron'],True)
+# Four low-relief front suit silhouette markers; replace with authored carving mesh in art pass.
+for i,symbol in enumerate(['♠','♦','♣','♥']):
+    curve=bpy.data.curves.new('suit','FONT');curve.body=symbol;curve.size=.15;curve.extrude=.003;curve.align_x='CENTER'
+    o=bpy.data.objects.new('carved_suit_'+str(i),curve);active.objects.link(o);o.location=xyz((-.32+i*.21,.55,1.325));o.rotation_euler=(math.pi/2,0,0);curve.materials.append(M['iron'])
+    bpy.context.view_layer.objects.active=o;o.select_set(True);bpy.ops.object.convert(target='MESH');o.select_set(False)
+for s in D['slots']:
+    name=s['id']; x,y,z=s['position']; line_rect(name,(x,.853,z),.36,.44)
+    if s['prop']=='glass':
+        # Separate hollow outer shell, bottom and liquid. Cloudy blockout glass, no refraction simulation.
+        ring(name+'_glass_rim',(x,.995,z),.064,.005,M['glass'])
+        ring(name+'_glass_foot',(x,.86,z),.055,.006,M['glass'])
+        for j in range(12):
+            a=j*math.tau/12;box(name+'_glass_facet',(x+.059*math.cos(a),.925,z+.059*math.sin(a)),(.008,.13,.008),M['glass'])
+        cylinder(name+'_liquid',(x,.89,z),.053,.06,M['amber'])
+    elif s['prop']=='lighter':
+        box(name+'_lighter',(x,.918,z),(.085,.13,.033),M['iron'],.009)
+        box(name+'_lid',(x,.99,z),(.085,.016,.035),M['iron'],.003)
+        cylinder(name+'_wheel',(x-.025,1.003,z),.012,.012,M['iron'])
+    else:
+        for y2 in [.87,.89,.91,.93]:ring(name+'_cuff',(x,y2,z),.084,.012,M['iron'])
+        box(name+'_clasp',(x,.90,z+.088),(.075,.05,.025),M['black'],.004)
+        for dx in [-.021,0,.021]:box(name+'_led',(x+dx,.9,z+.103),(.008,.032,.003),M['red'])
+    tag=box(name+'_tag',(x+.105,.857,z+.10),(.045,.002,.08),M['paper']);tag.rotation_euler.z=.2
+    bx,by,bz=s['badge_position'];box(name+'_badge_plate',(bx,by,bz),(.14,.075,.018),M['black'],.008)
+    quad(name+'_badge',(bx,by,bz+.011),.065,.065,texmat(s['reference_badge']))
+for r in D['result_slots']:line_rect(r['id'],r['position'],r['size'][0],r['size'][2])
+for owner,z in [('opponent',-1.02),('player',1.02)]:box(owner+'_card_rack',(0,.88,z),(.79,.06,.12),M['wood'],.008)
+for c in D['cards']:
+    x,y,z=c['position']; rot=c['rotation_y_degrees']; sign=1 if c['owner']=='player' else -1
+    box(c['id']+'_stock',c['position'],(.22,.34,.006),M['paper'],.003)
+    quad(c['id']+'_front',(x,y,z+sign*.0035),.22,.34,texmat('card_'+c['choice']),ry=rot)
+    quad(c['id']+'_back',(x,y,z-sign*.0035),.22,.34,texmat('card_back'),ry=(rot+180)%360)
+for m in D['monitors']:
+    o=box(m['id']+'_housing',m['position'],m['size'],M['iron'],.025);o.rotation_euler.x=math.radians(-75)
+    x,y,z=m['position'];a=math.radians(-75);offset=.081
+    quad(m['id']+'_screen',(x,y-math.sin(a)*offset,z+math.cos(a)*offset),.33,1.72,texmat('monitor_'+m['id']),rx=-75)
+
+# Enclosed room blockout. Side props are named replacement anchors, with readable silhouette pieces.
+active=room
+box('floor',(0,-.10,0),(7.8,.20,7.2),M['concrete'])
+box('ceiling',(0,3.4,0),(7.8,.20,7.2),M['concrete'])
+for x in [-3.8,3.8]:box('side_wall',(x,1.65,0),(.20,3.3,7.2),M['concrete'])
+for z in [-3.5,3.5]:box('end_wall',(0,1.65,z),(7.8,3.3,.20),M['concrete'])
+props=json.loads((R/'data/room_props.json').read_text())
+for p in props:
+    if p['id'] not in ['storage_cage','restraint_chair','pendant','chain_hoist']:
+        box(p['id'],p['position'],p['size'],M['iron'],.015)
+for z in [-2.4,-.9]:box('cage_post',(-2.94,1.25,z),(.05,2.5,.05),M['iron'])
+for i in range(10):cylinder('cage_bar',(-2.94,1.25,-2.4+i*.167),.014,2.5,M['iron'])
+for y in [.35,1.05,1.85,2.5]:box('cage_shelf',(-3.25,y,-1.65),(.55,.035,1.5),M['iron'])
+for y in [.4,1.1,1.9]:
+ for z in [-2.15,-1.75,-1.35]:cylinder('coin_tin',(-3.15,y+.13,z),.12,.25,M['iron'])
+# Door inspection bars, cabinet dials and switches.
+box('door_window',(.65,1.98,-3.20),(.55,.30,.03),M['black'])
+for x in [.46,.65,.84]:cylinder('door_bar',(x,1.98,-3.16),.012,.30,M['iron'])
+for x in [-1.88,-1.43]:
+    box('dial_bezel',(x,1.83,-2.96),(.28,.25,.03),M['black'],.008)
+    quad('dial_face',(x,1.83,-2.94),.22,.19,M['paper'])
+for x in [-1.9,-1.65,-1.4]:box('relay_switch',(x,1.3,-2.93),(.08,.20,.05),M['black'])
+for x in [-1.9,-1.65,-1.4]:box('relay_led',(x,1.55,-2.93),(.02,.02,.01),M['red'])
+box('phone_base',(-3.15,1.12,-.25),(.30,.08,.23),M['black'],.025)
+box('phone_handset',(-3.15,1.2,-.25),(.36,.07,.07),M['black'],.025)
+box('cash_box',(3.1,1.37,-.75),(.35,.25,.35),M['iron'],.02)
+cx,cz=2.65,.25
+box('chair_seat',(cx,.50,cz),(.65,.10,.65),M['leather'],.025)
+box('chair_back',(cx,1.05,cz-.28),(.65,1.0,.10),M['leather'],.025)
+for x in [cx-.28,cx+.28]:
+ for z in [cz-.27,cz+.27]:box('chair_leg',(x,.25,z),(.05,.50,.05),M['iron'])
+for x in [cx-.35,cx+.35]:box('chair_arm',(x,.76,cz),(.08,.08,.70),M['wood'])
+box('chair_strap',(cx,1.10,cz-.215),(.67,.07,.015),M['leather'])
+for j in range(15):ring('hoist_chain',(2.95,2.7-j*.08,-1.6),.047,.008,M['iron'],j%2==0)
+ring('restraint_ring',(2.95,1.4,-1.6),.12,.015,M['iron'],True)
+cylinder('pendant_shade',(0,2.8,0),.25,.14,M['iron'])
+cylinder('pendant_bulb',(0,2.7,0),.05,.12,M['paper'])
+for j in range(8):
+ a=j*math.tau/8;cylinder('lamp_cage',(math.cos(a)*.18,2.69,math.sin(a)*.18),.008,.28,M['iron'])
+ring('lamp_cage_ring',(0,2.56,0),.18,.01,M['iron'])
+for x in [-3.3,3.3]:
+    o=cylinder('ceiling_pipe',(x,3.02,-.4),.07,5.8,M['iron']);o.rotation_euler.x=math.pi/2
+    for z in [-2.7,-1,.8,2.3]:box('pipe_bracket',(x,3.09,z),(.22,.10,.07),M['iron'])
+
+# Editable master retains the collections and named pieces. GLBs contain only meshes/materials.
+bpy.ops.object.select_all(action='DESELECT')
+out=R/'assets/models';out.mkdir(parents=True,exist_ok=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'layout_blockout.blend'))
+for collection,filename in [(table,'table_blockout.glb'),(room,'room_blockout.glb')]:
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in collection.objects:o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=str(out/filename),export_format='GLB',use_selection=True,export_apply=True,export_yup=True)
+# Individual replacement starting points at origin, one instance of each gameplay prop.
+for kind in ['glass','lighter','cuff']:
+    s=next(s for s in D['slots'] if s['prop']==kind);prefix=s['id']+'_'+kind
+    pieces=[o for o in table.objects if o.name.startswith(prefix) or (kind=='lighter' and o.name.startswith((s['id']+'_lid',s['id']+'_wheel'))) or (kind=='glass' and o.name.startswith(s['id']+'_liquid')) or (kind=='cuff' and o.name.startswith((s['id']+'_led',s['id']+'_clasp')))]
+    bpy.ops.object.select_all(action='DESELECT');base=Vector(xyz(s['position']))
+    for o in pieces:o.location-=base;o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=str(out/(kind+'_blockout.glb')),export_format='GLB',use_selection=True,export_apply=True)
+    for o in pieces:o.location+=base
+print('BLOCKOUT export complete; no final sculpt, PBR bake or gameplay claimed.')

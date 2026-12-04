@@ -1,52 +1,53 @@
-# Claude Opus 5.5 implementation handoff
+# Claude Opus 5.5 — implementation entry point
 
-This repository is a production-ready specification pack for a Godot 4 first-person 3D prototype. Implement the game from the documents and references; do not reinterpret the tabletop layout from older concept imagery.
+Implement a Godot 4 3D horror gambling game using this repository as the production handoff. Begin with README.md, docs/01_SPEC.md and data/layout.json. Korean docs carry the detailed modeling and gameplay contract.
+
+## Latest user override — highest priority
+
+**Remove every physical item tray and both central result-card containers. Replace them with FLAT WHITE LINE OUTLINES on the felt. Objects remain.** There are 24 occupied item outlines in four 3-column × 2-row banks, and two empty result outlines. Never turn these markings back into raised rims, plates, boxes or recessed wells. The upright card racks remain.
+
+## Locked visual contract
+
+- Broad rectangular table, full layout readable; player +Z/bottom, opponent -Z/top.
+- Four banks, six objects each. Exact placements and visual fixture states are in layout.json.
+- Three rectangular cards on each rack. Player sees own red fist / blue open palm / green V card faces. Only opponent backs are visible.
+- Left embedded side CRT = inventory; right embedded side CRT = heartbeat + five lives. Upper half opponent RED, lower half player GREEN. No face portraits, cyan player screens or central result monitor.
+- Preserve inspection badges (green check / grey dash / red exclamation), tags, center divider, front suit carvings and two chained shackles.
+- A dark enclosed room, not a corridor. Back wall almost black. Rusty practical mechanical props, weak amber overhead lighting; no polished gold look.
 
 ## Authority order
 
-When two sources disagree, use this order:
+Latest user instructions > docs/01_SPEC.md + JSON > exact SVG blueprints > final art images > generated modeling form sheets > blockout finish. The generated multi-view sheets may contain perspective inconsistencies; do not infer measurements from them. Metric sizes are proposed production scale, not measured from a real object.
 
-1. `data/gameplay_rules.json`
-2. `assets/reference/blueprints/tabletop-layout.png`
-3. `docs/05_GAMEPLAY_AND_UX.md`
-4. `assets/reference/keyframes/tabletop-layout.png`
-5. `assets/reference/blueprints/environment-layout.png`
-6. Character, prop, and material sheets
+## What is supplied
 
-The prop sheet contains an older table-screen concept. Use it only for form, scale, pivots, and materials. The production table has **no player dashboard and no center monitor**. Monitor portraits are forbidden.
+Two final art references, three modeling reference sheets, five dimensioned/contract diagrams in SVG+PNG, layout and rule data, editable UI SVG+PNG, Blender source and five GLB blockouts, a tested Godot spatial viewer and rebuild scripts. **The blockouts are not final art assets.** They demonstrate scale, positions and card privacy. The supplied UI textures are static fixtures, not live counters. No gameplay, character, final rig, audio recording, finished PBR maps or shipping build is claimed.
 
-## Deliverable target
+## Work order
 
-Build a playable vertical slice with one room, one opponent, one match, and these phases:
+1. Open the existing viewer; inspect F1/F2/F3, then L work lighting. Check all 24 white item outlines and two result outlines before changing art.
+2. Replace blockout meshes with authored meshes at their existing transforms. Keep the Blender/Godot unit mapping. Model weathering with proper materials, not a flattened reference image on a plane.
+3. Implement independent MatchState, stock/lives, simultaneous lock/reveal and unit tests. Keep confirmed rules and provisional rules separate.
+4. Implement camera ray interaction, card owner privacy, result placement and flip, per-object inspection badges and UI hover.
+5. Replace the static side screen textures with SubViewports driven by MatchState. Keep red/green ownership and left/right information grouping.
+6. Light against final/room.png and final/table.png. Use neutral work lighting only for modeling, not final gameplay. Add audio, settings, reduced flicker and subtle camera movement after gameplay works.
+7. Run docs/05_ACCEPTANCE.md and produce the same camera comparison shots.
 
-`round_start -> item_inspection -> choice_select -> choice_lock -> physical_reveal -> resolve -> round_end`
+## Unresolved gameplay decisions
 
-The match ends when either participant reaches zero life or cannot submit a legal remaining choice.
+The initial request mentioned five inspection points per participant, but the approved visual now has 12 objects per participant. Do not delete objects to force that old rule. Resolve the mapping in a separate design decision. Cheat skill effects/costs, opponent character, AI difficulty, tie consumption and stock exhaustion policies are not confirmed. Suggested defaults are labeled in data/game_contract.json. Do not silently present them as user requirements.
 
-## Non-negotiable scene rules
+## Rebuild
 
-- The player views the full tabletop from the +Z side.
-- The opponent sits at -Z in an electric chair.
-- Three physical choice cards are parked at the near edge.
-- Two submission slots sit on the centerline.
-- Six white item slots run down each side.
-- The right side starts with five objects and one empty slot.
-- Inspection status is attached to the corresponding world object.
-- Two opponent CRTs sit at the far-left and far-right edges and face the player.
-- No player CRT, center monitor, physical poker cards, suit symbols, or UI face portraits.
+```sh
+python3 tools/build_specs.py
+python3 -m venv .venv
+.venv/bin/pip install CairoSVG==2.8.2
+.venv/bin/python tools/rasterize.py
+blender -b --python tools/build_models.py
+godot --headless --editor --path . --import
+godot --headless --path . -- --smoke
+python3 tools/validate_pack.py
+```
 
-## Recommended implementation order
-
-1. Import the room and table blockout at real-world scale.
-2. Create all anchor `Marker3D` nodes from `docs/02_ENVIRONMENT_AND_TABLE.md`.
-3. Implement `MatchState`, `RoundState`, stock, lives, and outcome resolution as pure scripts with unit tests.
-4. Implement cursor/raycast interaction and card movement between parking and submission anchors.
-5. Implement item slots and per-item inspection badges.
-6. Build the two far CRTs with `SubViewport`/`ViewportTexture` or world-space meshes.
-7. Add opponent rig, idle/choice/reaction animations, chair restraints, and camera micro-motion.
-8. Add materials, lighting, audio, accessibility, save/config, and QA passes.
-
-## Definition of done
-
-Use `docs/09_ACCEPTANCE_CHECKLIST.md`. A screenshot from the player camera must match the topology and information hierarchy of `assets/reference/keyframes/tabletop-layout.png` before art polish begins.
-
+The scripts regenerate authored vector/geometry assets; they do not regenerate the AI concept art. That art is committed as PNG. Do not regenerate it merely to run the game. To change coordinates, edit tools/build_specs.py and rebuild; do not make undocumented edits to generated JSON only.

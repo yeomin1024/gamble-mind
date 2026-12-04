@@ -1,39 +1,43 @@
-# Gamble Mind
+# Gamble Mind — Godot 3D 제작 인계 패키지
 
-Godot 4 기반 1인칭 감옥 도박 공포 게임의 제작 핸드오프 저장소입니다. 현재 커밋은 완성 게임이 아니라, Claude Opus 5.5가 3D 모델링과 게임 구현을 바로 시작할 수 있도록 만든 **캐논 아트·치수·UX·기술 명세 패키지**입니다.
+최종 기준: **어두운 폐쇄형 도박방 + 낡은 사각 테이블**, 2026-12-04 수정본.
+**물건 받침 트레이와 결과 카드 통은 제거했습니다. 24개 물건 자리와 2개 결과 자리는 펠트 위 흰색 선으로만 표시합니다.**
 
-## 최신 캐논
+이 저장소는 Claude Opus 5.5가 실제 게임을 구현하기 위한 제작 자료와 실행 가능한 공간 검증용 블록아웃입니다. 완성 게임이나 완성된 고품질 모델로 표시하지 않습니다.
 
-- 플레이어 쪽 전광판은 사용하지 않습니다.
-- 플레이어는 상판 아래쪽의 물리 카드 3장(바위·보·가위)으로 선택합니다.
-- 테이블 중앙에는 플레이어/상대 제출 카드 슬롯 2개만 둡니다.
-- 상판 좌우에 각각 6개의 흰색 아이템 슬롯을 둡니다.
-- 오른쪽 기본 물건은 술잔, 라이터, 왼손 장치, 오른손 장치, 목걸이 장치이며 1칸은 비어 있습니다.
-- 검사 상태는 별도 패널이 아니라 해당 물건 위에 직접 표시합니다.
-- 상대 정보는 테이블 먼 쪽 좌우 끝의 전광판 2개로 나눕니다.
-  - 왼쪽: 맥박 + 목숨 5칸
-  - 오른쪽: 바위·보·가위 잔여 수량
-- 전광판에는 상대 얼굴 이미지를 넣지 않습니다.
+## 바로 시작
 
-## 시작 위치
+1. [Claude 구현 지침](docs/CLAUDE_OPUS_HANDOFF.md)을 읽습니다.
+2. [확정 사양](docs/01_SPEC.md), [모델링 명세](docs/02_MODELING.md), [좌표 데이터](data/layout.json)를 확인합니다.
+3. Godot 4.3 이상에서 `project.godot`을 열고 F6 대신 **F5**로 실행합니다. 검증 버전은 [검증 기록](docs/VALIDATION.md)에 적습니다.
+4. **F1** 방+테이블 / **F2** 방만 / **F3** 테이블만 / **L** 작업 조명으로 전환합니다.
+5. Blender에서 `assets/models/layout_blockout.blend`를 열어 named parts를 교체해 모델링합니다.
 
-1. 구현 지시서: [`docs/CLAUDE_OPUS_HANDOFF.md`](docs/CLAUDE_OPUS_HANDOFF.md)
-2. 테이블 배치 기준: [`assets/reference/blueprints/tabletop-layout.png`](assets/reference/blueprints/tabletop-layout.png)
-3. 최종 상판 키프레임: [`assets/reference/keyframes/tabletop-layout.png`](assets/reference/keyframes/tabletop-layout.png)
-4. 조정 가능한 룰: [`data/gameplay_rules.json`](data/gameplay_rules.json)
-5. 전체 에셋 목록: [`docs/08_ASSET_MANIFEST.md`](docs/08_ASSET_MANIFEST.md)
+## 최종 외형 기준
 
-## 저장소 구조
+![최종 테이블 — 흰색 선 표시](assets/reference/final/table.png)
+![최종 방 — 어두운 기계식 도박방](assets/reference/final/room.png)
 
-```text
-assets/reference/     생성된 키프레임, 모델링 설계도, 재질/조명 보드
-assets/ui/icons/      Godot에서 가져올 수 있는 SVG 아이콘
-data/                 게임 규칙과 조정 가능한 기본값
-docs/                 아트, 모델링, UX, Godot 구현 및 검수 명세
-scenes/, scripts/     Godot 4에서 열리는 최소 프로젝트 골격
-```
+## 자료 안내
 
-## 주의
+| 경로 | 용도 |
+|---|---|
+| `assets/reference/final/` | 최종 외형·조명 이미지 2장 |
+| `assets/reference/modeling/` | 테이블 구조·소품·방 단면 참고 시트 3장; 형태 참고용 |
+| `blueprints/` | 치수·배치·UI·재질 설계도 5종, 편집 가능한 SVG와 PNG |
+| `data/layout.json` | 24개 물건, 6장 카드, 2개 결과 위치, 2개 CRT의 단일 좌표 기준 |
+| `data/room_props.json` | 방 소품의 위치와 크기 |
+| `data/game_contract.json` | 확정 규칙과 제안 기본값·미정 사항 분리 |
+| `data/materials.json` | 재질 시작값과 제작 메모 |
+| `assets/models/` | Blender 원본 + 테이블/방/유리잔/라이터/팔찌 GLB 블록아웃 |
+| `assets/ui/` | 손 그림, 카드 앞뒷면, 검사 상태, CRT 목업 SVG/PNG |
+| `tools/` | 좌표·설계도·모델 재생성 및 검증 스크립트 |
+| `docs/` | 모델·재질·조명·Godot·게임 계약·검수·자산 목록 |
 
-참조 이미지의 글자나 수치는 시각적 안내입니다. 구현 시에는 문서와 `gameplay_rules.json`의 값을 우선합니다. AI 생성 이미지를 그대로 텍스처로 사용하지 말고, 모델·재질·UI를 제작하기 위한 레퍼런스로 사용하세요.
+## 우선순위와 한계
 
+최신 사용자 수정 → `docs/01_SPEC.md` 및 JSON → 정확한 SVG 설계도 → 최종 이미지 → 생성된 모델링 시트 순서입니다. 생성 시트의 투시·수량·뒷면 묘사가 충돌하면 시트를 따르지 않습니다. 실측 자료가 없으므로 미터 치수는 이미지 비율을 구현하기 위한 **제안 제작 치수**입니다.
+
+GLB는 치수·배치·카드 앞뒷면·흰색 선을 확인하는 교체용 모델입니다. 최종 조각, UV 최적화, PBR 베이크, 캐릭터, 음원, 애니메이션과 게임 로직은 후속 구현 범위입니다. UI PNG는 편집 가능한 벡터 원본에서 생성한 기본 자산이며 최종 노후화·CRT 효과는 셰이더/데칼로 적용합니다.
+
+이전 생성 문서와 이미지는 현재 트리에서 교체했습니다. Git 이력은 보존하여 변경을 검토하거나 되돌릴 수 있습니다.

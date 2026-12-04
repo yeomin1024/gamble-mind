@@ -1,0 +1,121 @@
+extends Node3D
+## Replaceable spatial blockout viewer. Gameplay intentionally belongs to implementation handoff.
+
+var table: Node3D
+var room: Node3D
+var camera: Camera3D
+var environment: Environment
+var work_light := false
+var mode := 0
+var key_light: SpotLight3D
+var layout: Dictionary
+
+func vector(value: Array) -> Vector3:
+	return Vector3(value[0], value[1], value[2])
+
+func _ready() -> void:
+	layout = JSON.parse_string(FileAccess.get_file_as_string("res://data/layout.json"))
+	table = load("res://assets/models/table_blockout.glb").instantiate()
+	table.name = "Table"
+	add_child(table)
+	room = load("res://assets/models/room_blockout.glb").instantiate()
+	room.name = "Room"
+	add_child(room)
+	var anchors := Node3D.new()
+	anchors.name = "InteractionAnchors"
+	add_child(anchors)
+	for item in layout.slots + layout.cards + layout.result_slots:
+		var marker := Marker3D.new()
+		marker.name = item.id
+		marker.position = vector(item.position)
+		marker.set_meta("spec", item)
+		anchors.add_child(marker)
+	environment = Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color("020202")
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("776f5d")
+	environment.ambient_light_energy = 0.09
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var world := WorldEnvironment.new()
+	world.environment = environment
+	add_child(world)
+	key_light = SpotLight3D.new()
+	key_light.position = Vector3(0, 2.62, 0.10)
+	key_light.rotation_degrees.x = -90
+	key_light.light_color = Color("ffca88")
+	key_light.light_energy = 0.9
+	key_light.spot_range = 6.0
+	key_light.spot_angle = 67.0
+	key_light.spot_attenuation = 0.6
+	key_light.shadow_enabled = true
+	add_child(key_light)
+	var alarm := OmniLight3D.new()
+	alarm.position = Vector3(-0.35, 1.95, -2.95)
+	alarm.light_color = Color("e22216")
+	alarm.light_energy = 0.25
+	alarm.omni_range = 1.0
+	add_child(alarm)
+	camera = Camera3D.new()
+	camera.near = 0.05
+	camera.far = 30
+	add_child(camera)
+	set_view(0)
+	var canvas := CanvasLayer.new()
+	var label := Label.new()
+	label.text = "BLOCKOUT / F1 combined / F2 room / F3 table / L work light — final art: assets/reference/final"
+	label.position = Vector2(16, 14)
+	label.add_theme_color_override("font_color", Color(0.75, 0.78, 0.70))
+	canvas.add_child(label)
+	add_child(canvas)
+	var args := OS.get_cmdline_user_args()
+	if "--smoke" in args:
+		assert(anchors.get_child_count() == 32, "Expected 24 item anchors, 6 cards and 2 result slots")
+		assert(table.get_child_count() > 0 and room.get_child_count() > 0)
+		for view in range(3):
+			set_view(view)
+		print("HANDOFF_SMOKE_OK: models loaded; 32 interaction anchors; 3 views")
+		get_tree().quit()
+	if "--capture" in args:
+		var index := args.find("--capture")
+		if "--table" in args: set_view(2)
+		if "--room" in args: set_view(1)
+		if "--work" in args: toggle_work_light()
+		canvas.hide()
+		for frame in range(8):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var error := get_viewport().get_texture().get_image().save_png(args[index + 1])
+		print("CAPTURE_RESULT: ", error)
+		get_tree().quit(error)
+
+func set_view(next_mode: int) -> void:
+	mode = next_mode
+	table.visible = mode != 1
+	room.visible = mode != 2
+	if mode == 1:
+		camera.position = vector(layout.cameras.room_review.position)
+		camera.fov = layout.cameras.room_review.fov
+		camera.look_at(vector(layout.cameras.room_review.target))
+	elif mode == 2:
+		camera.position = vector(layout.cameras.table_review.position)
+		camera.fov = layout.cameras.table_review.fov
+		camera.look_at(vector(layout.cameras.table_review.target))
+	else:
+		camera.position = Vector3(0, 3.05, 3.05)
+		camera.fov = 57
+		camera.look_at(Vector3(0, 0.8, 0))
+
+func toggle_work_light() -> void:
+	work_light = not work_light
+	environment.ambient_light_energy = 0.55 if work_light else 0.09
+	key_light.light_energy = 1.4 if work_light else 0.9
+	key_light.light_color = Color.WHITE if work_light else Color("ffca88")
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_F1: set_view(0)
+			KEY_F2: set_view(1)
+			KEY_F3: set_view(2)
+			KEY_L: toggle_work_light()
