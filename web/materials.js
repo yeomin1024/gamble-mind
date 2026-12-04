@@ -181,6 +181,7 @@ export function buildMaterials(imgs, layout, aniso) {
   face('vent', M.iron, 0.8, 0.3);
   face('fan', M.iron, 0.8, 0.3);
   face('jbox', M.iron, 0.85, 0.2);
+  if (imgs.jbox) M.jbox.color.set('#8a8a8a'); // image is much brighter (mean 126/255) than the rest of the set
   face('crt', std({ color: '#5a554a', roughness: 0.7 }), 0.7, 0);
   face('cashbox', M.iron, 0.75, 0.3);
   if (imgs.apron) face('apron', null, 0.85, 0);

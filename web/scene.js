@@ -199,7 +199,7 @@ export function buildWorld(M, layout, props, opts = {}) {
     box(g, [d * 0.8, h * 0.8, 0.25], M.cctv, [0, 0, -w * 0.4 - 0.1], null, 'crt_back');
     const st = opts.staticScreen;
     if (st) {
-      const scr = add(g, new THREE.PlaneGeometry(d * 0.74, h * 0.62), new THREE.MeshBasicMaterial({ map: st.texture, toneMapped: false, color: '#9aa6a0' }), [-0.01, h * 0.1, w * 0.4 + 0.004], null, 'crt_static', false);
+      const scr = add(g, new THREE.PlaneGeometry(d * 0.84, h * 0.66), new THREE.MeshBasicMaterial({ map: st.texture, toneMapped: false, color: '#9aa6a0' }), [0, h * 0.085, w * 0.4 + 0.004], null, 'crt_static', false);
       scr.receiveShadow = false;
     }
     box(room, [0.5, 0.05, 0.05], M.iron, [x - 0.2, y - 0.26, z], null, 'crt_bracket');

@@ -1,4 +1,4 @@
-// VERSION: v0.1.0 — 2026-12-04 — first-person (player seat) view of the gambling room
+// VERSION: v0.2.0 — 2026-12-04 — ChatGPT material images applied (19/19); first-person (player seat) view of the gambling room
 // Pipeline: LOAD data json → TEXTURE images/fallback → BUILD room+table → LIGHT → RENDER loop.
 // Look around: drag / arrow keys · zoom: wheel / pinch · R or double-click: face the table ·
 // L: work light (neutral, for checking shapes) · F: lamp flicker on/off.
@@ -8,7 +8,7 @@ import { loadImages, buildMaterials } from './materials.js';
 import { buildWorld } from './scene.js';
 import { makeScreens, makeStatic } from './screens.js';
 
-export const VERSION = 'v0.1.0';
+export const VERSION = 'v0.2.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -163,6 +163,8 @@ async function main() {
   scene.add(hemi);
   // very weak bounce from the felt so the underside of the shade and the near wall read as shapes
   const bounce = new THREE.PointLight('#6a7a40', 0.6, 4, 2); bounce.position.set(0, 1.0, 0); scene.add(bounce);
+  // dim spill on the player's side so the carved front, vents and shackles read when looking down
+  const near = new THREE.PointLight('#8a6440', 7, 2.8, 2); near.position.set(0, 0.85, 2.15); scene.add(near);
   // weak warm spill toward the side/back walls so props read as silhouettes (not a room-wide fill)
   for (const [x, y, z, i] of [[-2.7, 2.1, -1.3, 6], [2.7, 2.1, -0.9, 6], [0.2, 2.3, -2.6, 4.5], [-2.6, 1.6, 1.6, 3], [2.6, 1.6, 1.6, 3]]) {
     const l = new THREE.PointLight('#8a6440', i, 3.4, 2); l.position.set(x, y, z); scene.add(l);
