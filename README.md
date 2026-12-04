@@ -17,6 +17,7 @@
 
 Godot 없이 브라우저에서 보는 확인용 판이다. `index.html` + `web/` (Three.js r170 동봉). 좌표는 같은 `data/*.json` 을 읽는다.
 
+- 바로 보기(claude.ai 아티팩트): https://claude.ai/artifact/LXYRTKzkoJxE6Sca2TdJVL — 파일을 바꾸면 같은 주소로 다시 올린다.
 - 실행: 저장소 맨 위에서 정적 서버로 `index.html` 을 연다 (예: `python3 -m http.server`).
 - 조작: 드래그 둘러보기 · 휠/핀치 확대 · 더블클릭·R 정면 · L 작업 조명 · F 전등 깜빡임 · '진단'에 단계 로그.
 - 테이블 위 물건(잔·라이터·팔찌·태그·배지·카드)은 아직 만들지 않음 — 흰 선 26개와 빈 카드 랙만.
