@@ -1,0 +1,18 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="Handoff" type="CanvasLayer" parent="."]
+
+[node name="HandoffNotice" type="Label" parent="Handoff"]
+offset_left = 32.0
+offset_top = 32.0
+offset_right = 760.0
+offset_bottom = 122.0
+theme_override_colors/font_color = Color(0.37, 1, 0.48, 1)
+theme_override_font_sizes/font_size = 24
+text = "Gamble Mind — production handoff scaffold\nStart with docs/CLAUDE_OPUS_HANDOFF.md"
+
