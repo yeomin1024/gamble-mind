@@ -13,6 +13,16 @@
 4. **F1** 방+테이블 / **F2** 방만 / **F3** 테이블만 / **L** 작업 조명으로 전환합니다.
 5. Blender에서 `assets/models/layout_blockout.blend`를 열어 named parts를 교체해 모델링합니다.
 
+## 웹 판 — 플레이어 시점 도박방 (2026-12-04)
+
+Godot 없이 브라우저에서 보는 확인용 판이다. `index.html` + `web/` (Three.js r170 동봉). 좌표는 같은 `data/*.json` 을 읽는다.
+
+- 실행: 저장소 맨 위에서 정적 서버로 `index.html` 을 연다 (예: `python3 -m http.server`).
+- 조작: 드래그 둘러보기 · 휠/핀치 확대 · 더블클릭·R 정면 · L 작업 조명 · F 전등 깜빡임 · '진단'에 단계 로그.
+- 테이블 위 물건(잔·라이터·팔찌·태그·배지·카드)은 아직 만들지 않음 — 흰 선 26개와 빈 카드 랙만.
+- 재질 = `assets/textures/*.jpg` (ChatGPT 요청 파일 `assets/textures/textures_chatgpt.md`), 없는 장은 코드 질감으로 대신 보임.
+- 변경 기록 `web/CHANGELOG.md`.
+
 ## 최종 외형 기준
 
 ![최종 테이블 — 흰색 선 표시](assets/reference/final/table.png)

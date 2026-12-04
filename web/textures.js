@@ -97,7 +97,7 @@ export function rustIron(seed = 11) {
     const fine = n.fbm(u, v, 64, 64, 2);
     const streak = sstep(0.55, 0.8, n.fbm(u, v, 40, 2, 3)) * 0.6;
     const k = 0.7 + 0.6 * base;
-    const r = mix(52, 104, rust) * k - streak * 14, g = mix(46, 52, rust) * k - streak * 12, b = mix(40, 28, rust) * k - streak * 10;
+    const r = mix(52, 84, rust) * k - streak * 14, g = mix(46, 52, rust) * k - streak * 12, b = mix(40, 34, rust) * k - streak * 10;
     const pit = fine > 0.72 ? 0.7 : 1;
     o[0] = r * pit; o[1] = g * pit; o[2] = b * pit;
     o[3] = 0.5 + rust * 0.42 + fine * 0.08;
@@ -191,7 +191,9 @@ export function leather(seed = 51) {
 
 // Felt top with the 24 item outlines and 2 result outlines painted as matte white lines.
 // Lines are a texture mask (decal-equivalent): no raised rim, tray or well geometry.
-export function feltTop(layout, seed = 61) {
+// img (optional): ChatGPT felt image, tiled every FELT_TILE_M metres instead of the procedural base.
+export const FELT_TILE_M = 0.9;
+export function feltTop(layout, img = null, seed = 61) {
   const n = new Noise(seed);
   const [fw, , fd] = layout.table.felt_size;
   const lw = 1024, lh = Math.round(lw * fd / fw);
@@ -212,7 +214,20 @@ export function feltTop(layout, seed = 61) {
   const W = 2048, H = Math.round(W * fd / fw), ppm = W / fw;
   const out = canvas(W, H), x = out.getContext('2d');
   x.imageSmoothingEnabled = true;
-  x.drawImage(low.map, 0, 0, W, H);
+  let bump = low.bump;
+  if (img) {
+    const t = Math.round(FELT_TILE_M * ppm);
+    const tc = canvas(t, t); tc.getContext('2d').drawImage(img, 0, 0, t, t);
+    x.fillStyle = x.createPattern(tc, 'repeat'); x.fillRect(0, 0, W, H);
+    // darken toward the rails like the procedural version (edge wear / shadow from the rim)
+    const g = x.createLinearGradient(0, 0, W, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0.35)'); g.addColorStop(0.07, 'rgba(0,0,0,0)');
+    g.addColorStop(0.93, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.35)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    bump = canvas(W, H); bump.getContext('2d').drawImage(out, 0, 0);
+  } else {
+    x.drawImage(low.map, 0, 0, W, H);
+  }
   // chalk-like lines on their own layer, then nibble wear holes out of them
   const lc = canvas(W, H), lx = lc.getContext('2d');
   lx.strokeStyle = '#ddd8c4';
@@ -238,7 +253,7 @@ export function feltTop(layout, seed = 61) {
   x.globalAlpha = 0.82;
   x.drawImage(lc, 0, 0);
   x.globalAlpha = 1;
-  return { map: out, rough: low.rough, bump: low.bump, outlines: rects.length };
+  return { map: out, rough: low.rough, bump, outlines: rects.length };
 }
 
 // Static analog dial face for the relay cabinet.

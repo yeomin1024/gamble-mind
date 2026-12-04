@@ -1,0 +1,145 @@
+// VERSION: v0.1.0 — 2026-12-04 — live canvas content for the two table CRTs
+// Left (stock):  top half opponent RED, bottom half player GREEN — rock/paper/scissors counts.
+// Right (life):  top half opponent RED, bottom half player GREEN — scrolling ECG + hearts.
+// Values come from data/game_contract.json (stock_per_choice, life_per_side); no gameplay yet.
+import * as THREE from './vendor/three.module.min.js';
+
+const W = 256, H = 1334; // matches the .33 × 1.72 m screen quad
+const RED = '#db2d20', GREEN = '#67c33b';
+
+function tinted(img, color, size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d');
+  x.drawImage(img, 0, 0, size, size);
+  x.globalCompositeOperation = 'source-in';
+  x.fillStyle = color; x.fillRect(0, 0, size, size);
+  return c;
+}
+
+// ECG sample: flat line with P, QRS spike and T wave, phase 0..1
+function ecg(p) {
+  const g = (c, w, a) => a * Math.exp(-((p - c) ** 2) / (2 * w * w));
+  return g(0.18, 0.025, 0.12) - g(0.29, 0.008, 0.18) + g(0.31, 0.01, 1.0) - g(0.335, 0.01, 0.35) + g(0.52, 0.045, 0.25);
+}
+
+export function makeScreens(icons, contract) {
+  const stockN = contract?.confirmed?.stock_per_choice ?? 3;
+  const lifeN = contract?.confirmed?.life_per_side ?? 5;
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const stock = mk(), life = mk();
+  const ts = new THREE.CanvasTexture(stock), tl = new THREE.CanvasTexture(life);
+  for (const t of [ts, tl]) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; }
+
+  const ic = {};
+  for (const side of [['opp', RED], ['ply', GREEN]]) {
+    for (const k of ['rock', 'paper', 'scissors', 'heart']) {
+      if (icons[k]) ic[side[0] + k] = tinted(icons[k], side[1], k === 'heart' ? 40 : 96);
+    }
+  }
+
+  function frame(x, glow) {
+    x.fillStyle = '#020503'; x.fillRect(0, 0, W, H);
+    const g = x.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, H * 0.6);
+    g.addColorStop(0, `rgba(30,40,30,${0.25 * glow})`); g.addColorStop(1, 'rgba(0,0,0,0.6)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+  }
+  function scan(x, t) {
+    x.fillStyle = 'rgba(0,0,0,0.28)';
+    for (let y = (t * 30) % 4; y < H; y += 4) x.fillRect(0, y, W, 1.5);
+    const band = ((t * 0.12) % 1) * H;
+    x.fillStyle = 'rgba(255,255,255,0.03)'; x.fillRect(0, band, W, 60);
+  }
+  function divider(x) {
+    x.strokeStyle = 'rgba(103,195,59,0.55)'; x.lineWidth = 3;
+    x.beginPath(); x.moveTo(18, H / 2); x.lineTo(W - 18, H / 2); x.stroke();
+  }
+
+  function drawStock(t, glow) {
+    const x = stock.getContext('2d');
+    frame(x, glow);
+    const half = H / 2;
+    [['opp', RED, 0], ['ply', GREEN, half]].forEach(([s, col, y0]) => {
+      ['rock', 'paper', 'scissors'].forEach((k, i) => {
+        const cy = y0 + half * (0.2 + i * 0.3);
+        x.shadowColor = col; x.shadowBlur = 14 * glow;
+        if (ic[s + k]) x.drawImage(ic[s + k], 26, cy - 48, 96, 96);
+        x.fillStyle = col;
+        x.font = 'italic 900 104px "Arial Black", Impact, sans-serif';
+        x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillText(String(stockN), 186, cy + 4);
+      });
+    });
+    x.shadowBlur = 0;
+    divider(x); scan(x, t);
+    ts.needsUpdate = true;
+  }
+
+  function drawLife(t, glow) {
+    const x = life.getContext('2d');
+    frame(x, glow);
+    const half = H / 2;
+    [['opp', RED, 0, 1.05], ['ply', GREEN, half, 1.25]].forEach(([s, col, y0, rate]) => {
+      const base = y0 + half * 0.36, amp = 120;
+      x.strokeStyle = col; x.lineWidth = 4; x.shadowColor = col; x.shadowBlur = 16 * glow;
+      x.beginPath();
+      for (let px = 14; px <= W - 14; px += 2) {
+        const p = (((px / W) * 1.6 - t * rate) % 1 + 1) % 1;
+        const y = base - ecg(p) * amp;
+        px === 14 ? x.moveTo(px, y) : x.lineTo(px, y);
+      }
+      x.stroke();
+      // writing head glow
+      const head = ((t * rate) % 1);
+      x.fillStyle = col; x.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6);
+      x.fillRect(W - 18, base - 3, 6, 6); x.globalAlpha = 1;
+      for (let i = 0; i < lifeN; i++) {
+        const hx = 18 + i * ((W - 36) / lifeN) + 3, hy = y0 + half * 0.68;
+        if (ic[s + 'heart']) x.drawImage(ic[s + 'heart'], hx, hy, 40, 40);
+      }
+      x.shadowBlur = 0;
+      void head;
+    });
+    divider(x); scan(x, t);
+    tl.needsUpdate = true;
+  }
+
+  let last = -1;
+  return {
+    stockTexture: ts, lifeTexture: tl,
+    // Redraw at ~15 fps; the CRT does not need display-rate updates.
+    update(t, glow = 1) {
+      if (t - last < 1 / 15) return;
+      last = t;
+      drawStock(t, glow); drawLife(t, glow);
+    },
+    counts: { stock: stockN, life: lifeN },
+  };
+}
+
+// Static/noise screen for the wall security CRT.
+export function makeStatic() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 96;
+  const x = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const img = x.createImageData(128, 96);
+  let last = -1;
+  return {
+    texture: tex,
+    update(t) {
+      if (t - last < 1 / 12) return;
+      last = t;
+      const roll = (t * 40) % 96;
+      for (let i = 0; i < img.data.length; i += 4) {
+        const row = (i / 4 / 128) | 0;
+        const band = Math.abs(row - roll) < 6 ? 40 : 0;
+        const v = Math.random() * 120 + 30 + band;
+        img.data[i] = v * 0.85; img.data[i + 1] = v * 0.9; img.data[i + 2] = v; img.data[i + 3] = 255;
+      }
+      x.putImageData(img, 0, 0);
+      tex.needsUpdate = true;
+    },
+  };
+}
