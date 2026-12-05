@@ -14,7 +14,9 @@ for s in slots:
     assert s['marking']=='white_line_only' and s['size'][1]<=.002
     assert s['initial_game_badge']=='unchecked'
     assert s['reference_badge'] in {'clear','unchecked','found'}
-    assert s['prop'] in {'glass','lighter','cuff'}
+    if s['prop'] is not None:
+        item_w, _, item_d = read('data/table_items.json')[s['prop']]
+        assert item_w < s['size'][0] and item_d < s['size'][2]
     assert s['position'][2]<0 if s['owner']=='opponent' else s['position'][2]>0
     # Footprints must remain inside felt and leave a central card lane.
     x,y,z=s['position']; w,h,depth=s['size']
@@ -50,4 +52,4 @@ for p in (R/'assets/models').glob('*.glb'):
 for p in [R/'README.md',*(R/'docs').glob('*.md')]:
     for link in re.findall(r'\]\(([^)]+)\)',p.read_text()):
         if not link.startswith(('http','#')):assert (p.parent/link.split('#')[0]).exists(),(p,link)
-print('PACK_VALIDATION_OK: 24 nonoverlapping marked item slots; 6 owner-facing cards; 2 white result outlines; 2 CRTs; 5 GLBs; SVG/PNG pairs and doc links valid.')
+print('PACK_VALIDATION_OK: 24 nonoverlapping marked item slots; 6 owner-facing cards; 2 white result outlines; 2 CRTs; GLBs; SVG/PNG pairs and doc links valid.')

@@ -73,7 +73,9 @@ def quad(name,p,w,h,mat,rx=0,ry=0):
 
 box('table_slab',(0,.744,0),(4.2,.20,2.7),M['wood'],.02)
 box('felt',(0,.844,0),(3.38,.012,2.43),M['felt'])
-for x in [-1.99,1.99]:box('side_rail',(x,.88,0),(.22,.13,2.7),M['wood'],.015)
+for x in [-1.99,1.99]:
+    for z in [-1.15,1.15]:box('side_rail',(x,.88,z),(.22,.13,.40),M['wood'],.015)
+    box('side_rail_inlay',(x,.818,0),(.22,.063,1.90),M['wood'],.003)
 for z in [-1.29,1.29]:box('end_rail',(0,.88,z),(4.2,.13,.12),M['wood'],.015)
 for x in [-1.81,1.81]:
  for z in [-1.06,1.06]:
@@ -89,6 +91,40 @@ for i,symbol in enumerate(['♠','♦','♣','♥']):
     curve=bpy.data.curves.new('suit','FONT');curve.body=symbol;curve.size=.15;curve.extrude=.003;curve.align_x='CENTER'
     o=bpy.data.objects.new('carved_suit_'+str(i),curve);active.objects.link(o);o.location=xyz((-.32+i*.21,.55,1.325));o.rotation_euler=(math.pi/2,0,0);curve.materials.append(M['iron'])
     bpy.context.view_layer.objects.active=o;o.select_set(True);bpy.ops.object.convert(target='MESH');o.select_set(False)
+def tabletop_item(kind, name, x, z):
+    w,h,d=item_dims[kind]
+    y=.853
+    if kind=='bottle':
+        cylinder(name+'_body',(x,y+.08,z),.042,.16,M['amber'])
+        cylinder(name+'_shoulder',(x,y+.169,z),.033,.02,M['amber'])
+        cylinder(name+'_neck',(x,y+.205,z),.018,.056,M['amber'])
+        cylinder(name+'_cap',(x,y+.236,z),.020,.016,M['iron'])
+    elif kind=='magnifier':
+        ring(name+'_rim',(x,y+.014,z-.051),.05,.006,M['iron'])
+        cylinder(name+'_lens',(x,y+.014,z-.051),.045,.005,M['glass'])
+        box(name+'_handle',(x,y+.013,z+.054),(.026,.025,.116),M['wood'],.006)
+    elif kind in ('notebook','cigarette_pack'):
+        box(name+'_paper',(x,y+h/2,z),(w,h-.004,d),M['paper'],.003)
+        box(name+'_cover',(x,y+h-.002,z),(w,.004,d),M['leather'] if kind=='notebook' else M['paper'])
+        box(name+'_band',(x,y+h,z+(.025 if kind=='notebook' else -.021)),(w,.002,.012),M['iron'])
+    else:
+        base_h=h-.018
+        box(name+'_case',(x,y+base_h/2,z),(w,base_h,d),M['iron'],.006)
+        if kind=='alarm_switch':
+            cylinder(name+'_button',(x,y+h-.009,z),.027,.018,M['red'])
+            ring(name+'_bezel',(x,y+base_h,z),.033,.005,M['black'])
+        else:
+            box(name+'_display',(x,y+base_h+.002,z-.028),(w*.74,.004,d*.29),M['black'],.003)
+            if kind=='polygraph':
+                box(name+'_trace',(x,y+base_h+.003,z+.034),(w*.68,.006,.065),M['paper'])
+                for dx in [-.07,0,.07]:
+                    cylinder(name+'_knob',(x+dx,y+base_h+.010,z+.083),.011,.016,M['black'])
+            else:
+                for j in range(4):
+                    box(name+'_indicator',(x+(j-1.5)*.013,y+base_h+.005,z-.028),(.007,.004,.008),M['red'])
+                box(name+'_switch',(x,y+base_h+.008,z+.025),(.025,.016,.014),M['black'])
+
+item_dims=json.loads((R/'data/table_items.json').read_text())
 for s in D['slots']:
     name=s['id']; x,y,z=s['position']; line_rect(name,(x,.853,z),.36,.44)
     if s['prop']=='glass':
@@ -102,10 +138,10 @@ for s in D['slots']:
         box(name+'_lighter',(x,.918,z),(.085,.13,.033),M['iron'],.009)
         box(name+'_lid',(x,.99,z),(.085,.016,.035),M['iron'],.003)
         cylinder(name+'_wheel',(x-.025,1.003,z),.012,.012,M['iron'])
+    elif s['prop']:
+        tabletop_item(s['prop'],name+'_'+s['prop'],x,z)
     else:
-        for y2 in [.87,.89,.91,.93]:ring(name+'_cuff',(x,y2,z),.084,.012,M['iron'])
-        box(name+'_clasp',(x,.90,z+.088),(.075,.05,.025),M['black'],.004)
-        for dx in [-.021,0,.021]:box(name+'_led',(x+dx,.9,z+.103),(.008,.032,.003),M['red'])
+        continue
     tag=box(name+'_tag',(x+.105,.857,z+.10),(.045,.002,.08),M['paper']);tag.rotation_euler.z=.2
     bx,by,bz=s['badge_position'];box(name+'_badge_plate',(bx,by,bz),(.14,.075,.018),M['black'],.008)
     quad(name+'_badge',(bx,by,bz+.011),.065,.065,texmat(s['reference_badge']))
@@ -117,19 +153,22 @@ for c in D['cards']:
     quad(c['id']+'_front',(x,y,z+sign*.0035),.22,.34,texmat('card_'+c['choice']),ry=rot)
     quad(c['id']+'_back',(x,y,z-sign*.0035),.22,.34,texmat('card_back'),ry=(rot+180)%360)
 for m in D['monitors']:
-    o=box(m['id']+'_housing',m['position'],m['size'],M['iron'],.025);o.rotation_euler.x=math.radians(-75)
-    x,y,z=m['position'];a=math.radians(-75);offset=.081
-    quad(m['id']+'_screen',(x,y-math.sin(a)*offset,z+math.cos(a)*offset),.33,1.72,texmat('monitor_'+m['id']),rx=-75)
+    box(m['id']+'_housing',m['position'],m['size'],M['iron'],.008)
+    x,_,z=m['position']
+    quad(m['id']+'_screen',(x,.8505,z),.33,1.72,texmat('monitor_'+m['id']),rx=-90)
 
 # Enclosed room blockout. Side props are named replacement anchors, with readable silhouette pieces.
 active=room
 box('floor',(0,-.10,0),(7.8,.20,7.2),M['concrete'])
 box('ceiling',(0,3.4,0),(7.8,.20,7.2),M['concrete'])
 for x in [-3.8,3.8]:box('side_wall',(x,1.65,0),(.20,3.3,7.2),M['concrete'])
-for z in [-3.5,3.5]:box('end_wall',(0,1.65,z),(7.8,3.3,.20),M['concrete'])
+box('opponent_wall',(0,1.65,-3.5),(7.8,3.3,.20),M['black'])
+for x,w in [(-1.9625,3.875),(2.6125,2.575)]:
+    box('player_wall',(x,1.65,3.5),(w,3.3,.20),M['concrete'])
+box('door_header',(.65,2.9,3.5),(1.35,.8,.20),M['concrete'])
 props=json.loads((R/'data/room_props.json').read_text())
 for p in props:
-    if p['id'] not in ['storage_cage','restraint_chair','pendant','chain_hoist']:
+    if p['id'] not in ['storage_cage','restraint_chair','pendant','chain_hoist','wall_cables']:
         box(p['id'],p['position'],p['size'],M['iron'],.015)
 for z in [-2.4,-.9]:box('cage_post',(-2.94,1.25,z),(.05,2.5,.05),M['iron'])
 for i in range(10):cylinder('cage_bar',(-2.94,1.25,-2.4+i*.167),.014,2.5,M['iron'])
@@ -137,17 +176,37 @@ for y in [.35,1.05,1.85,2.5]:box('cage_shelf',(-3.25,y,-1.65),(.55,.035,1.5),M['
 for y in [.4,1.1,1.9]:
  for z in [-2.15,-1.75,-1.35]:cylinder('coin_tin',(-3.15,y+.13,z),.12,.25,M['iron'])
 # Door inspection bars, cabinet dials and switches.
-box('door_window',(.65,1.98,-3.20),(.55,.30,.03),M['black'])
-for x in [.46,.65,.84]:cylinder('door_bar',(x,1.98,-3.16),.012,.30,M['iron'])
-for x in [-1.88,-1.43]:
-    box('dial_bezel',(x,1.83,-2.96),(.28,.25,.03),M['black'],.008)
-    quad('dial_face',(x,1.83,-2.94),.22,.19,M['paper'])
-for x in [-1.9,-1.65,-1.4]:box('relay_switch',(x,1.3,-2.93),(.08,.20,.05),M['black'])
-for x in [-1.9,-1.65,-1.4]:box('relay_led',(x,1.55,-2.93),(.02,.02,.01),M['red'])
+box('door_window',(.65,1.98,3.20),(.55,.30,.03),M['black'])
+for x in [.46,.65,.84]:cylinder('door_bar',(x,1.98,3.16),.012,.30,M['iron'])
+for z in [-2.87,-2.43]:
+    box('dial_bezel',(-3.24,1.83,z),(.030,.25,.28),M['black'],.008)
+    quad('dial_face',(-3.22,1.83,z),.22,.19,M['paper'],ry=90)
+for z in [-2.90,-2.65,-2.40]:
+    box('relay_switch',(-3.23,1.30,z),(.05,.20,.08),M['black'])
+    box('relay_led',(-3.20,1.55,z),(.01,.02,.02),M['red'])
+for side in [-1,1]:
+    for strip in range(3):
+        cable=bpy.data.curves.new('wall_cable','CURVE')
+        cable.dimensions='3D'
+        cable.bevel_depth=.016
+        spline=cable.splines.new('BEZIER')
+        spline.bezier_points.add(2)
+        for point,z,drop in zip(spline.bezier_points,[-2.75,-.90,.65],[0,.38,0]):
+            point.co=xyz((side*(3.40-strip*.045),2.94-strip*.11-drop,z))
+            point.handle_left_type=point.handle_right_type='AUTO'
+        o=bpy.data.objects.new('wall_cable',cable)
+        active.objects.link(o)
+        cable.materials.append(M['black'])
+        bpy.context.view_layer.objects.active=o
+        o.select_set(True)
+        bpy.ops.object.convert(target='MESH')
+        o.select_set(False)
+cylinder('cctv_lens',(3.1,2.8,-1.79),.065,.03,M['black']).rotation_euler.x=math.pi/2
+box('cctv_indicator',(3.17,2.85,-1.78),(.022,.022,.012),M['red'])
 box('phone_base',(-3.15,1.12,-.25),(.30,.08,.23),M['black'],.025)
 box('phone_handset',(-3.15,1.2,-.25),(.36,.07,.07),M['black'],.025)
 box('cash_box',(3.1,1.37,-.75),(.35,.25,.35),M['iron'],.02)
-cx,cz=2.65,.25
+cx,cz=2.75,-1.10
 box('chair_seat',(cx,.50,cz),(.65,.10,.65),M['leather'],.025)
 box('chair_back',(cx,1.05,cz-.28),(.65,1.0,.10),M['leather'],.025)
 for x in [cx-.28,cx+.28]:
@@ -174,10 +233,10 @@ for collection,filename in [(table,'table_blockout.glb'),(room,'room_blockout.gl
     for o in collection.objects:o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(out/filename),export_format='GLB',use_selection=True,export_apply=True,export_yup=True)
 # Individual replacement starting points at origin, one instance of each gameplay prop.
-for kind in ['glass','lighter','cuff']:
+for kind in item_dims:
     s=next(s for s in D['slots'] if s['prop']==kind);prefix=s['id']+'_'+kind
     pieces=[o for o in table.objects if o.name.startswith(prefix) or (kind=='lighter' and o.name.startswith((s['id']+'_lid',s['id']+'_wheel'))) or (kind=='glass' and o.name.startswith(s['id']+'_liquid')) or (kind=='cuff' and o.name.startswith((s['id']+'_led',s['id']+'_clasp')))]
-    bpy.ops.object.select_all(action='DESELECT');base=Vector(xyz(s['position']))
+    bpy.ops.object.select_all(action='DESELECT');base=Vector(xyz((s['position'][0],.853,s['position'][2])))
     for o in pieces:o.location-=base;o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(out/(kind+'_blockout.glb')),export_format='GLB',use_selection=True,export_apply=True)
     for o in pieces:o.location+=base

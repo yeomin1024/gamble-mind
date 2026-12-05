@@ -21,6 +21,12 @@ func _ready() -> void:
 	room = load("res://assets/models/room_blockout.glb").instantiate()
 	room.name = "Room"
 	add_child(room)
+	var back_wall := room.find_child("opponent_wall", true, false) as MeshInstance3D
+	if back_wall:
+		var blackout := StandardMaterial3D.new()
+		blackout.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		blackout.albedo_color = Color.BLACK
+		back_wall.material_override = blackout
 	var anchors := Node3D.new()
 	anchors.name = "InteractionAnchors"
 	add_child(anchors)
@@ -44,18 +50,20 @@ func _ready() -> void:
 	key_light.position = Vector3(0, 2.62, 0.10)
 	key_light.rotation_degrees.x = -90
 	key_light.light_color = Color("ffca88")
-	key_light.light_energy = 0.9
+	key_light.light_energy = 1.25
 	key_light.spot_range = 6.0
 	key_light.spot_angle = 67.0
 	key_light.spot_attenuation = 0.6
 	key_light.shadow_enabled = true
 	add_child(key_light)
-	var alarm := OmniLight3D.new()
-	alarm.position = Vector3(-0.35, 1.95, -2.95)
-	alarm.light_color = Color("e22216")
-	alarm.light_energy = 0.25
-	alarm.omni_range = 1.0
-	add_child(alarm)
+	for side in [-1.0, 1.0]:
+		var side_light := OmniLight3D.new()
+		side_light.position = Vector3(side * 2.86, 2.1, -0.95)
+		side_light.light_color = Color("df9b61") if side < 0 else Color("8799ab")
+		side_light.light_energy = 1.25
+		side_light.omni_range = 3.4
+		side_light.shadow_enabled = true
+		add_child(side_light)
 	camera = Camera3D.new()
 	camera.near = 0.05
 	camera.far = 30
@@ -102,14 +110,14 @@ func set_view(next_mode: int) -> void:
 		camera.fov = layout.cameras.table_review.fov
 		camera.look_at(vector(layout.cameras.table_review.target))
 	else:
-		camera.position = Vector3(0, 3.05, 3.05)
-		camera.fov = 57
-		camera.look_at(Vector3(0, 0.8, 0))
+		camera.position = Vector3(0, 2.05, 2.95)
+		camera.fov = 68
+		camera.look_at(Vector3(0, 1.22, -0.20))
 
 func toggle_work_light() -> void:
 	work_light = not work_light
 	environment.ambient_light_energy = 0.55 if work_light else 0.09
-	key_light.light_energy = 1.4 if work_light else 0.9
+	key_light.light_energy = 1.4 if work_light else 1.25
 	key_light.light_color = Color.WHITE if work_light else Color("ffca88")
 
 func _unhandled_key_input(event: InputEvent) -> void:

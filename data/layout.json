@@ -60,8 +60,8 @@
         0.002,
         0.44
       ],
-      "prop": "glass",
-      "reference_badge": "clear",
+      "prop": "device_detector",
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -87,7 +87,7 @@
         0.002,
         0.44
       ],
-      "prop": "lighter",
+      "prop": "polygraph",
       "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
@@ -114,8 +114,8 @@
         0.002,
         0.44
       ],
-      "prop": "cuff",
-      "reference_badge": "found",
+      "prop": "magnifier",
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -141,8 +141,8 @@
         0.002,
         0.44
       ],
-      "prop": "cuff",
-      "reference_badge": "clear",
+      "prop": "signal_blocker",
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -168,8 +168,8 @@
         0.002,
         0.44
       ],
-      "prop": "glass",
-      "reference_badge": "clear",
+      "prop": "notebook",
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -195,7 +195,7 @@
         0.002,
         0.44
       ],
-      "prop": "lighter",
+      "prop": null,
       "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
@@ -223,7 +223,7 @@
         0.44
       ],
       "prop": "glass",
-      "reference_badge": "clear",
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -249,7 +249,7 @@
         0.002,
         0.44
       ],
-      "prop": "lighter",
+      "prop": "bottle",
       "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
@@ -276,8 +276,8 @@
         0.002,
         0.44
       ],
-      "prop": "cuff",
-      "reference_badge": "found",
+      "prop": "cigarette_pack",
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -330,8 +330,8 @@
         0.002,
         0.44
       ],
-      "prop": "glass",
-      "reference_badge": "clear",
+      "prop": "alarm_switch",
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -357,8 +357,8 @@
         0.002,
         0.44
       ],
-      "prop": "cuff",
-      "reference_badge": "found",
+      "prop": null,
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -384,8 +384,8 @@
         0.002,
         0.44
       ],
-      "prop": "cuff",
-      "reference_badge": "clear",
+      "prop": "device_detector",
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -411,8 +411,8 @@
         0.002,
         0.44
       ],
-      "prop": "glass",
-      "reference_badge": "clear",
+      "prop": "polygraph",
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -438,7 +438,7 @@
         0.002,
         0.44
       ],
-      "prop": "lighter",
+      "prop": "magnifier",
       "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
@@ -465,8 +465,8 @@
         0.002,
         0.44
       ],
-      "prop": "glass",
-      "reference_badge": "clear",
+      "prop": "signal_blocker",
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -492,8 +492,8 @@
         0.002,
         0.44
       ],
-      "prop": "cuff",
-      "reference_badge": "clear",
+      "prop": "notebook",
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -519,7 +519,7 @@
         0.002,
         0.44
       ],
-      "prop": "lighter",
+      "prop": null,
       "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
@@ -547,7 +547,7 @@
         0.44
       ],
       "prop": "glass",
-      "reference_badge": "clear",
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -573,7 +573,7 @@
         0.002,
         0.44
       ],
-      "prop": "lighter",
+      "prop": "bottle",
       "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
@@ -600,8 +600,8 @@
         0.002,
         0.44
       ],
-      "prop": "cuff",
-      "reference_badge": "found",
+      "prop": "cigarette_pack",
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -654,8 +654,8 @@
         0.002,
         0.44
       ],
-      "prop": "glass",
-      "reference_badge": "clear",
+      "prop": "alarm_switch",
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -681,8 +681,8 @@
         0.002,
         0.44
       ],
-      "prop": "cuff",
-      "reference_badge": "found",
+      "prop": null,
+      "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
       "line_width": 0.006,
@@ -802,30 +802,30 @@
       "id": "stock",
       "position": [
         -1.88,
-        1.16,
+        0.82,
         0
       ],
       "size": [
         0.4,
-        1.86,
-        0.15
+        0.06,
+        1.86
       ],
-      "rotation_x_degrees": -75,
+      "rotation_x_degrees": 90,
       "texture": "monitor_stock.svg"
     },
     {
       "id": "life",
       "position": [
         1.88,
-        1.16,
+        0.82,
         0
       ],
       "size": [
         0.4,
-        1.86,
-        0.15
+        0.06,
+        1.86
       ],
-      "rotation_x_degrees": -75,
+      "rotation_x_degrees": 90,
       "texture": "monitor_life.svg"
     }
   ],

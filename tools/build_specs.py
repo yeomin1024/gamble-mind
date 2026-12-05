@@ -6,12 +6,22 @@ def write(path, text):
     p=ROOT/path; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(text,encoding='utf-8')
 def dump(path,obj): write(path,json.dumps(obj,ensure_ascii=False,indent=2)+'\n')
 
-patterns = {
- 'opponent_left': [('glass','clear'),('lighter','unchecked'),('cuff','found'),('cuff','clear'),('glass','clear'),('lighter','unchecked')],
- 'opponent_right':[('glass','clear'),('lighter','unchecked'),('cuff','found'),('lighter','unchecked'),('glass','clear'),('cuff','found')],
- 'player_left':[('cuff','clear'),('glass','clear'),('lighter','unchecked'),('glass','clear'),('cuff','clear'),('lighter','unchecked')],
- 'player_right':[('glass','clear'),('lighter','unchecked'),('cuff','found'),('lighter','unchecked'),('glass','clear'),('cuff','found')]
+item_dimensions = {
+ 'device_detector': (.09,.06,.18), 'polygraph': (.27,.12,.22),
+ 'magnifier': (.12,.025,.23), 'signal_blocker': (.19,.07,.13),
+ 'glass': (.14,.15,.14), 'bottle': (.085,.245,.085),
+ 'notebook': (.10,.022,.16), 'cigarette_pack': (.065,.026,.092),
+ 'lighter': (.085,.16,.035), 'alarm_switch': (.13,.065,.11),
 }
+patterns = {
+ owner+'_'+side: [(item,'unchecked') for item in items]
+ for owner in ('player','opponent')
+ for side,items in (
+  ('left',('device_detector','polygraph','magnifier','signal_blocker','notebook',None)),
+  ('right',('glass','bottle','cigarette_pack','lighter','alarm_switch',None)),
+ )
+}
+dump('data/table_items.json', item_dimensions)
 slots=[]
 for owner in ['opponent','player']:
  for side in ['left','right']:
@@ -27,12 +37,12 @@ layout={'version':'2026-12-04-final','units':'meters','coordinates':{'up':'+Y','
  'slots':slots,
  'cards':[{'id':f'{owner}_{choice}','owner':owner,'choice':choice,'position':[x,1.05,z],'rotation_y_degrees':rot,'visible_surface_from_player':'front' if owner=='player' else 'back'} for owner,z,rot in [('opponent',-1.02,180),('player',1.02,0)] for choice,x in zip(['rock','paper','scissors'],[-.25,0,.25])],
  'result_slots':[{'id':'opponent_result','position':[0,.853,-.32],'size':[.25,.002,.37],'color':'#e2dfd1'},{'id':'player_result','position':[0,.853,.32],'size':[.25,.002,.37],'color':'#e2dfd1'}],
- 'monitors':[{'id':'stock','position':[-1.88,1.16,0],'size':[.40,1.86,.15],'rotation_x_degrees':-75,'texture':'monitor_stock.svg'},{'id':'life','position':[1.88,1.16,0],'size':[.40,1.86,.15],'rotation_x_degrees':-75,'texture':'monitor_life.svg'}],
+ 'monitors':[{'id':'stock','position':[-1.88, .82,0],'size':[.40,.06,1.86],'rotation_x_degrees':90,'texture':'monitor_stock.svg'},{'id':'life','position':[1.88, .82,0],'size':[.40,.06,1.86],'rotation_x_degrees':90,'texture':'monitor_life.svg'}],
  'room':{'interior_size':[7.4,3.3,6.8],'wall_thickness':.20,'floor_y':0,'rear_z':-3.4,'front_z':3.4},
  'cameras':{'table_review':{'position':[0,3.65,3.6],'target':[0,.75,0],'fov':45},'room_review':{'position':[0,1.75,3.0],'target':[0,1.6,-2.2],'fov':78}},
  'colors':{'opponent':'#db2d20','player':'#67c33b','unchecked':'#8c887d','clear':'#67c33b','found':'#db2d20'}}
 dump('data/layout.json',layout)
-dump('data/game_contract.json',{'confirmed':{'choices':['rock','paper','scissors'],'stock_per_choice':3,'life_per_side':5,'card_faces_visible_to_owner_only':True,'displayed_cards_per_side':3,'marked_item_slots':24,'groups':4,'slots_per_group':[3,2],'inspection_states':['unchecked','clear','found'],'monitor_count':2,'stock_monitor_side':'left','life_monitor_side':'right','opponent_color':'red','player_color':'green','center_monitors':0},'provisional_for_first_playable':{'commit_simultaneously':True,'reveal_only_after_both_locked':True,'consume_both_choices_on_tie':True,'loser_loses_life':1,'tie_life_loss':0,'all_stock_exhausted':'compare remaining life; equal = draw','inspection_budget_per_round':1,'inspection_scope':'12 individual item slots per side; reference badge states are a visual fixture only','cheat_skills':'not implemented until rules approved'},'open_decisions':['How do original five inspection points (glass/lighter/two bracelets/necklace) map to the final 12 occupied trays per side?','Specify cheat actions, costs, counterplay and discovery penalties.','Opponent model and AI difficulty are outside the final room/table images.','Confirm stock exhaustion and tie policies before shipping.']})
+dump('data/game_contract.json',{'confirmed':{'choices':['rock','paper','scissors'],'stock_per_choice':3,'life_per_side':5,'card_faces_visible_to_owner_only':True,'displayed_cards_per_side':3,'marked_item_slots':24,'groups':4,'slots_per_group':[3,2],'inspection_states':['unchecked','clear','found'],'monitor_count':2,'stock_monitor_side':'left','life_monitor_side':'right','opponent_color':'red','player_color':'green','center_monitors':0},'provisional_for_first_playable':{'commit_simultaneously':True,'reveal_only_after_both_locked':True,'consume_both_choices_on_tie':True,'loser_loses_life':1,'tie_life_loss':0,'all_stock_exhausted':'compare remaining life; equal = draw','inspection_budget_per_round':1,'inspection_scope':'10 occupied item slots per side; two spare slots per side','cheat_skills':'not implemented until rules approved'},'open_decisions':['Confirm which of the ten tabletop items can contain a cheat device.','Specify cheat actions, costs, counterplay and discovery penalties.','Opponent model and AI difficulty are outside the final room/table images.','Confirm stock exhaustion and tie policies before shipping.']})
 
 # SVGs use fixed viewBoxes; standalone assets are editable and importable by Godot.
 def svg(w,h,body,bg=None):
@@ -80,7 +90,7 @@ b=text(35,38,'TABLE TOP PLAN | meters | +Z = player / bottom',25)
 x,y=mapxz(-2.1,-1.35); b+=rect(x,y,4.2*S,2.7*S,'#1b2521')
 for slot in slots:
  x,y=mapxz(slot['position'][0]-.18,slot['position'][2]-.22)
- b+=rect(x,y,.36*S,.44*S,'none','#e2dfd1')+text(x+8,y+25,slot['prop'][0].upper(),20)+text(x+5,y+94,slot['id'].replace('opponent','O').replace('player','P'),10)
+ b+=rect(x,y,.36*S,.44*S,'none','#e2dfd1')+text(x+8,y+25,list(item_dimensions).index(slot['prop'])+1 if slot['prop'] else '·',20)+text(x+5,y+94,slot['id'].replace('opponent','O').replace('player','P'),10)
 for c in layout['cards']:
  x,y=mapxz(c['position'][0]-.11,c['position'][2]-.045)
  b+=rect(x,y,.22*S,.09*S,'#9c8b68')+text(x,y-12,c['choice'][0].upper(),16)
@@ -90,7 +100,7 @@ b+=line(*mapxz(-1.69,0),*mapxz(1.69,0),'#a68b5b',3)
 for m in layout['monitors']:
  x,y=mapxz(m['position'][0]-.20,-.90); b+=rect(x,y,.40*S,1.8*S,'#101914','#8c887d')+text(x+5,y+200,m['id'].upper(),15)
 b+=line(125,95,1175,95)+text(555,83,'4.20 m',22)+text(36,470,'2.70 m',20)
-b+=text(35,865,'24 WHITE LINE slots = 4 banks x (3 columns x 2 rows). Each slot 0.36 x 0.44 m. G glass / L lighter / C cuff.',18)
+b+=text(35,865,'24 WHITE LINE slots = 4 banks x (3 columns x 2 rows). Each slot 0.36 x 0.44 m. Numbers match the tabletop item sheet.',18)
 b+=text(35,898,'Cards upright: 0.22 x 0.34 m. Flat result outlines: 0.25 x 0.37 m. See layout.json for all center coordinates.',18)
 write('blueprints/table-top.svg',svg(1300,940,b,'#111b20'))
 
@@ -103,22 +113,22 @@ b+=text(40,550,'SIDE SECTION (+X)',20)+rect(100,660,675,50,'#282b27')
 for xx in [125,660]: b+=rect(xx,710,90,160,'#222827')
 b+=rect(210,645,110,12,'none')+text(200,625,'white line .002 high',16)
 b+=line(100,900,775,900)+text(400,929,'2.70',20)
-b+=text(835,605,'Cross section:',20)+text(835,645,'felt 0.012',18)+text(835,680,'structural slab 0.20',18)+text(835,715,'line width 0.006',18)+text(835,750,'bevel 0.003 - 0.015',18)+text(835,785,'screen tilt -75 deg X',18)+text(835,820,'card front normal +Z',18)
+b+=text(835,605,'Cross section:',20)+text(835,645,'felt 0.012',18)+text(835,680,'structural slab 0.20',18)+text(835,715,'line width 0.006',18)+text(835,750,'bevel 0.003 - 0.015',18)+text(835,785,'screen face Y = 0.850 m',18)+text(835,820,'card front normal +Z',18)
 write('blueprints/table-elevations.svg',svg(1300,970,b,'#111b20'))
 
 room_props=[
- {'id':'steel_door','position':[.65,1.25,-3.30],'size':[1.35,2.5,.16]},
- {'id':'relay_cabinet','position':[-1.65,1.45,-3.16],'size':[.80,1.35,.34]},
+ {'id':'steel_door','position':[.65,1.25,3.30],'size':[1.35,2.5,.16]},
+ {'id':'relay_cabinet','position':[-3.44,1.45,-2.65],'size':[.80,1.35,.34]},
  {'id':'storage_cage','position':[-3.25,1.25,-1.65],'size':[.60,2.5,1.55]},
  {'id':'telephone_shelf','position':[-3.16,1.04,-.25],'size':[.70,.08,.6]},
  {'id':'crt_security','position':[-3.05,2.55,-1.40],'size':[.55,.44,.44]},
  {'id':'wall_fan','position':[3.48,2.25,-1.8],'size':[.15,.65,.65]},
  {'id':'chain_hoist','position':[2.95,2.65,-1.6],'size':[.25,.40,.25]},
  {'id':'cashbox_shelf','position':[3.12,1.2,-.75],'size':[.70,.08,.85]},
- {'id':'restraint_chair','position':[2.65,.65,.25],'size':[.75,1.30,.80]},
+ {'id':'restraint_chair','position':[2.75,.65,-1.10],'size':[.75,1.30,.80]},
  {'id':'cctv','position':[3.1,2.8,-2.0],'size':[.22,.18,.40]},
  {'id':'pendant','position':[0,2.8,.0],'size':[.50,.30,.50]},
- {'id':'alarm','position':[-.35,1.95,-3.20],'size':[.15,.25,.15]}]
+ {'id':'wall_cables','position':[3.41,2.63,-.90],'size':[.20,.48,3.1]}]
 dump('data/room_props.json',room_props)
 b=text(35,38,'ENCLOSED ROOM PLAN | 7.40 x 6.80 x 3.30 m | NO CORRIDOR',24)
 rs=110; rx=520; rz=425
@@ -158,3 +168,14 @@ b+=text(40,750,'One weak tungsten pool over table. Back wall near-black. No auto
 b+=text(40,800,'Keep gameplay icons legible; no gold sheen, cyan player LEDs or emissive glass.',22)
 write('blueprints/material-lighting.svg',svg(1220,850,b,'#111b20'))
 print('Built layout JSON, five SVG diagrams and fifteen SVG UI assets.')
+
+b=text(40,50,'TABLETOP ITEMS | W × H × D (mm)',28)
+for i,(name,(w,h,d)) in enumerate(item_dimensions.items()):
+ x=40+(i%5)*240
+ y=115+(i//5)*570
+ b+=text(x,y-15,f'{i+1:02}  {name.replace("_"," ").upper()}',16)
+ b+=rect(x,y,216,264,'none','#ddd')
+ b+=rect(x+108-w*300,y+132-d*300,w*600,d*600,'#69786d','#a7c5ae')
+ b+=text(x,y+300,f'{w*1000:.0f} × {h*1000:.0f} × {d*1000:.0f}',18)
+ b+=text(x,y+326,'Top view inside 360 × 440 slot',12)
+write('blueprints/table-items.svg',svg(1260,1070,b,'#111b20'))
