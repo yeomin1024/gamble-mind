@@ -47,6 +47,14 @@ M['polymer']=surface_texture('prop_molded_polymer')
 M['rubber']=surface_texture('prop_grip_rubber')
 M['steel_skin']=surface_texture('prop_blackened_steel')
 M['paper_skin']=surface_texture('prop_aged_paper')
+M['item_wood']=surface_texture('wood_planks_dark')
+M['item_leather']=surface_texture('leather_worn')
+M['item_iron']=surface_texture('iron_rust')
+M['item_glass']=material('item_translucent_glass','#bcb6a4',.19)
+glass_bsdf=M['item_glass'].node_tree.nodes.get('Principled BSDF')
+glass_bsdf.inputs['Alpha'].default_value=.30
+M['item_glass'].surface_render_method='DITHERED'
+
 def box(name,p,s,mat,bevel=0):
     bpy.ops.mesh.primitive_cube_add(size=1,location=xyz(p)); o=attach(bpy.context.object,name,mat)
     o.dimensions=(s[0],s[2],s[1]); bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
@@ -123,6 +131,19 @@ for i,symbol in enumerate(['♠','♦','♣','♥']):
     curve=bpy.data.curves.new('suit','FONT');curve.body=symbol;curve.size=.15;curve.extrude=.003;curve.align_x='CENTER'
     o=bpy.data.objects.new('carved_suit_'+str(i),curve);active.objects.link(o);o.location=xyz((-.32+i*.21,.55,1.325));o.rotation_euler=(math.pi/2,0,0);curve.materials.append(M['iron'])
     bpy.context.view_layer.objects.active=o;o.select_set(True);bpy.ops.object.convert(target='MESH');o.select_set(False)
+def vessel_shell(name,x,y,z,profile):
+    sides=32
+    verts=[xyz((x+r*math.cos(i*math.tau/sides),y+height,z+r*math.sin(i*math.tau/sides)))
+           for r,height in profile for i in range(sides)]
+    faces=[(row*sides+i,(row+1)*sides+i,(row+1)*sides+(i+1)%sides,row*sides+(i+1)%sides)
+           for row in range(len(profile)-1) for i in range(sides)]
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata(verts,[],faces)
+    mesh.update()
+    obj=bpy.data.objects.new(name,mesh)
+    active.objects.link(obj)
+    mesh.materials.append(M['item_glass'])
+
 def tabletop_item(kind, name, x, z):
     w,h,d=item_dims[kind]
     y=.853
@@ -136,17 +157,17 @@ def tabletop_item(kind, name, x, z):
             box(name+'_grip_rib',(x,y+.031,z+.093+j*.017),(.043,.004,.006),M['polymer'],.002)
         box(name+'_butt_cap',(x,y+.016,z+.178),(.052,.032,.010),M['polymer'],.004)
     elif kind=='bottle':
-        cylinder(name+'_body',(x,y+.08,z),.042,.16,M['amber'])
-        cylinder(name+'_shoulder',(x,y+.169,z),.033,.02,M['amber'])
-        cylinder(name+'_neck',(x,y+.205,z),.018,.056,M['amber'])
-        cylinder(name+'_cap',(x,y+.236,z),.020,.016,M['iron'])
+        vessel_shell(name+'_glass_shell',x,y,z,[(.001,.004),(.041,.004),(.042,.153),
+            (.018,.189),(.018,.231),(.014,.231),(.014,.191),(.038,.151),(.037,.010),(.001,.010)])
+        cylinder(name+'_liquid',(x,y+.073,z),.036,.124,M['amber'])
+        cylinder(name+'_cap',(x,y+.236,z),.020,.016,M['item_iron'])
     elif kind=='magnifier':
-        ring(name+'_rim',(x,y+.014,z-.051),.05,.006,M['iron'])
-        cylinder(name+'_lens',(x,y+.014,z-.051),.045,.005,M['glass'])
-        box(name+'_handle',(x,y+.013,z+.054),(.026,.025,.116),M['wood'],.006)
+        ring(name+'_rim',(x,y+.014,z-.051),.05,.006,M['item_iron'])
+        cylinder(name+'_lens',(x,y+.014,z-.051),.045,.005,M['item_glass'])
+        box(name+'_handle',(x,y+.013,z+.054),(.026,.025,.116),M['item_wood'],.006)
     elif kind in ('notebook','cigarette_pack'):
         box(name+'_paper',(x,y+h/2,z),(w,h-.004,d),M['paper_skin'],.003)
-        box(name+'_cover',(x,y+h-.002,z),(w,.004,d),M['leather'] if kind=='notebook' else M['paper_skin'])
+        box(name+'_cover',(x,y+h-.002,z),(w,.004,d),M['item_leather'] if kind=='notebook' else M['paper_skin'])
         box(name+'_band',(x,y+h,z+(.025 if kind=='notebook' else -.021)),(w,.002,.012),M['iron'])
     else:
         base_h=h-.018
@@ -170,16 +191,13 @@ item_dims=json.loads((R/'data/table_items.json').read_text())
 for s in D['slots']:
     name=s['id']; x,y,z=s['position']; line_rect(name,(x,.853,z),.36,.44)
     if s['prop']=='glass':
-        # Separate hollow outer shell, bottom and liquid. Cloudy blockout glass, no refraction simulation.
-        ring(name+'_glass_rim',(x,.995,z),.064,.005,M['glass'])
-        ring(name+'_glass_foot',(x,.86,z),.055,.006,M['glass'])
-        for j in range(12):
-            a=j*math.tau/12;box(name+'_glass_facet',(x+.059*math.cos(a),.925,z+.059*math.sin(a)),(.008,.13,.008),M['glass'])
-        cylinder(name+'_liquid',(x,.89,z),.053,.06,M['amber'])
+        vessel_shell(name+'_glass_shell',x,.853,z,[(.001,.004),(.054,.004),
+            (.067,.142),(.062,.142),(.049,.012),(.001,.012)])
+        cylinder(name+'_liquid',(x,.891,z),.051,.059,M['amber'])
     elif s['prop']=='lighter':
-        box(name+'_lighter',(x,.918,z),(.085,.13,.033),M['iron'],.009)
-        box(name+'_lid',(x,.99,z),(.085,.016,.035),M['iron'],.003)
-        cylinder(name+'_wheel',(x-.025,1.003,z),.012,.012,M['iron'])
+        box(name+'_lighter',(x,.918,z),(.085,.13,.033),M['item_iron'],.009)
+        box(name+'_lid',(x,.99,z),(.085,.016,.035),M['item_iron'],.003)
+        cylinder(name+'_wheel',(x-.025,1.003,z),.012,.012,M['item_iron'])
     elif s['prop']:
         tabletop_item(s['prop'],name+'_'+s['prop'],x,z)
     else:
