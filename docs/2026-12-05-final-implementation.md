@@ -46,3 +46,5 @@ Claude 웹 뷰어는 별도 브랜치 [ad2079b](https://github.com/yeomin1024/ga
 3. 같은 파일에서 상판에 수직으로 서 있던 CRT 그룹, 쐐기 받침, 원래 높이의 글로우를 없앤다. 메시는 월드 축 치수로 만들고 화면 평면만 Y 위쪽으로 회전한다. 항목 미구현 시절의 `forbidden` 검사 대신 양쪽 카드 6장, 실제 소품 20개, 빈 칸 4개를 검증한다.
 4. `web/screens.js`에 공용 표시 숫자를 추가하고 심장·숫자 이외의 화면 요소는 그리지 않는다. `main.js`에서 다이얼 입력과 포인터 각도를 프리뷰에만 연결한다. 화면과 다이얼은 기존 결과 카드의 크기와 위치를 유지해야 한다.
 5. [실제 Godot 화면](../assets/reference/revised/room-and-table.png), [테이블 평면](../blueprints/table-top.png), [방 평면](../blueprints/room-plan.png), [소품 치수표](../blueprints/table-items.png)를 대조한다. 시점에서 두 전광판이 평면이며 뒷벽이 보이지 않는지, 반대쪽 카드 앞면이 노출되지 않는지, 중앙이 단일 화면과 단일 다이얼인지 확인한다. 웹 변경은 이 문서의 독립 구현 단계다. 이 커밋의 GLB와 Godot 뷰어는 공간 확인용이다.
+
+최신 재질 바인딩은 [전체 표면 텍스처 검수표](all-surface-texture-audit.md)를 따른다. 특히 카드 옆면, 유리와 액체, 전광판 외함에 GLB 내장 이미지를 유지한다.

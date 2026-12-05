@@ -5,6 +5,15 @@ from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1] / 'assets' / 'textures'
 MAPS = {
+    'card_edge_stock': ('ceiling_concrete', '#735535', '#c8aa76'),
+    'monitor_housing_steel': ('iron_rust', '#222321', '#777164'),
+    'prop_glass_surface': ('ceiling_concrete', '#9c9990', '#d4cfc1'),
+    'prop_amber_liquid': ('floor_concrete', '#542607', '#86501a'),
+    'prop_dark_lens': ('leather_worn', '#070909', '#292b28'),
+    'prop_red_indicator': ('leather_worn', '#9a2419', '#e24a33'),
+    'table_chalk_marking': ('ceiling_concrete', '#b9b5a3', '#e0d9c4'),
+    'room_blackout_surface': ('wall_peeling', '#000000', '#080706'),
+    'room_frosted_bulb': ('ceiling_concrete', '#96826b', '#e3cda0'),
     'room_intake_enamel': ('wall_peeling', '#202622', '#7b8070'),
     'room_evidence_steel': ('iron_rust', '#262626', '#999286'),
     'room_tool_rack_finish': ('iron_rust', '#221e1a', '#786249'),
