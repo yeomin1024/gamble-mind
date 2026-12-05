@@ -34,14 +34,26 @@ M['white']=material('chalk_white','#d3d0bd',.98)
 M['black']=material('dark_screen','#030704',.6)
 M['amber']=material('liquid_amber','#5b2a0b',.25)
 M['leather']=material('leather','#241c17',.92)
-def surface_texture(name):
-    mat=material(name,'#ffffff',.92)
+def bind_surface_image(mat,name,emissive=False):
     image_node=mat.node_tree.nodes.new('ShaderNodeTexImage')
-    image_node.image=bpy.data.images.load(str(R/'assets/textures'/f'{name}.jpg'))
+    image_node.image=bpy.data.images.load(str(R/'assets/textures'/f'{name}.jpg'),check_existing=True)
     image_node.image.pack()
     shader=mat.node_tree.nodes.get('Principled BSDF')
     mat.node_tree.links.new(image_node.outputs['Color'],shader.inputs['Base Color'])
+    if emissive:
+        mat.node_tree.links.new(image_node.outputs['Color'],shader.inputs['Emission Color'])
     return mat
+
+def surface_texture(name):
+    return bind_surface_image(material(name,'#ffffff',.92),name)
+
+for material_key,image_key in {
+    'wood':'wood_planks_dark', 'iron':'iron_rust', 'felt':'felt_green',
+    'concrete':'wall_peeling', 'paper':'prop_aged_paper', 'leather':'leather_worn',
+    'white':'table_chalk_marking', 'black':'prop_dark_lens', 'amber':'prop_amber_liquid',
+    'red':'prop_red_indicator', 'glass':'prop_glass_surface',
+}.items():
+    bind_surface_image(M[material_key],image_key,emissive=material_key=='red')
 
 M['polymer']=surface_texture('prop_molded_polymer')
 M['rubber']=surface_texture('prop_grip_rubber')
@@ -50,7 +62,7 @@ M['paper_skin']=surface_texture('prop_aged_paper')
 M['item_wood']=surface_texture('wood_planks_dark')
 M['item_leather']=surface_texture('leather_worn')
 M['item_iron']=surface_texture('iron_rust')
-M['item_glass']=material('item_translucent_glass','#bcb6a4',.19)
+M['item_glass']=bind_surface_image(material('item_translucent_glass','#bcb6a4',.19),'prop_glass_surface')
 glass_bsdf=M['item_glass'].node_tree.nodes.get('Principled BSDF')
 glass_bsdf.inputs['Alpha'].default_value=.30
 M['item_glass'].surface_render_method='DITHERED'
@@ -59,7 +71,7 @@ def box(name,p,s,mat,bevel=0):
     bpy.ops.mesh.primitive_cube_add(size=1,location=xyz(p)); o=attach(bpy.context.object,name,mat)
     o.dimensions=(s[0],s[2],s[1]); bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
     if bevel:
-        mod=o.modifiers.new('small_edge_bevel','BEVEL'); mod.width=bevel; mod.segments=2
+        mod=o.modifiers.new('small_edge_bevel','BEVEL'); mod.width=min(bevel,min(s)*.24); mod.segments=2
         bpy.context.view_layer.objects.active=o; bpy.ops.object.modifier_apply(modifier=mod.name)
         o.modifiers.new('weighted_normals','WEIGHTED_NORMAL')
     return o
@@ -143,6 +155,20 @@ def vessel_shell(name,x,y,z,profile):
     obj=bpy.data.objects.new(name,mesh)
     active.objects.link(obj)
     mesh.materials.append(M['item_glass'])
+    uv=mesh.uv_layers.new(name='VesselUV')
+    distance=[0.]
+    for a,b in zip(profile,profile[1:]):
+        distance.append(distance[-1]+math.dist(a,b))
+    for poly in mesh.polygons:
+        row,i=divmod(poly.index,sides)
+        for loop,coord in zip(poly.loop_indices,[
+            (i/sides,distance[row]/distance[-1]),
+            (i/sides,distance[row+1]/distance[-1]),
+            ((i+1)/sides,distance[row+1]/distance[-1]),
+            ((i+1)/sides,distance[row]/distance[-1]),
+        ]):
+            uv.data[loop].uv=coord
+
 
 def tabletop_item(kind, name, x, z):
     w,h,d=item_dims[kind]
@@ -207,22 +233,24 @@ for s in D['slots']:
     quad(name+'_badge',(bx,by,bz+.011),.065,.065,texmat(s['reference_badge']))
 for r in D['result_slots']:line_rect(r['id'],r['position'],r['size'][0],r['size'][2])
 for owner,z in [('opponent',-1.02),('player',1.02)]:box(owner+'_card_rack',(0,.88,z),(.79,.06,.12),M['wood'],.008)
+card_edge=surface_texture('card_edge_stock')
 for c in D['cards']:
     x,y,z=c['position']; rot=c['rotation_y_degrees']; sign=1 if c['owner']=='player' else -1
-    box(c['id']+'_stock',c['position'],(.22,.34,.006),M['paper'],.003)
+    box(c['id']+'_stock',c['position'],(.22,.34,.006),card_edge,.003)
     quad(c['id']+'_front',(x,y,z+sign*.0035),.22,.34,texmat('card_'+c['choice']),ry=rot)
     quad(c['id']+'_back',(x,y,z-sign*.0035),.22,.34,texmat('card_back'),ry=(rot+180)%360)
+monitor_shell=surface_texture('monitor_housing_steel')
 for m in D['monitors']:
-    box(m['id']+'_housing',m['position'],m['size'],M['iron'],.008)
+    box(m['id']+'_housing',m['position'],m['size'],monitor_shell,.008)
     x,_,z=m['position']
     quad(m['id']+'_screen',(x,.8505,z),.33,1.72,texmat('monitor_'+m['id']),rx=-90)
 
 # Enclosed room blockout. Side props are named replacement anchors, with readable silhouette pieces.
 active=room
-box('floor',(0,-.10,0),(7.8,.20,7.2),M['concrete'])
-box('ceiling',(0,3.4,0),(7.8,.20,7.2),M['concrete'])
+box('floor',(0,-.10,0),(7.8,.20,7.2),surface_texture('floor_concrete'))
+box('ceiling',(0,3.4,0),(7.8,.20,7.2),surface_texture('ceiling_concrete'))
 for x in [-3.8,3.8]:box('side_wall',(x,1.65,0),(.20,3.3,7.2),M['concrete'])
-box('opponent_wall',(0,1.65,-3.5),(7.8,3.3,.20),M['black'])
+box('opponent_wall',(0,1.65,-3.5),(7.8,3.3,.20),surface_texture('room_blackout_surface'))
 for x,w in [(-2.2875,3.225),(2.2875,3.225)]:
     box('player_wall',(x,1.65,3.5),(w,3.3,.20),M['concrete'])
 box('door_header',(0,2.9,3.5),(1.35,.8,.20),M['concrete'])
@@ -412,7 +440,7 @@ for bundle in json.loads((R/'data/ceiling_cuffs.json').read_text()):
 for j in range(15):ring('hoist_chain',(2.95,2.7-j*.08,-1.6),.047,.008,M['iron'],j%2==0)
 ring('restraint_ring',(2.95,1.4,-1.6),.12,.015,M['iron'],True)
 cylinder('pendant_shade',(0,2.8,0),.25,.14,M['iron'])
-cylinder('pendant_bulb',(0,2.7,0),.05,.12,M['paper'])
+cylinder('pendant_bulb',(0,2.7,0),.05,.12,surface_texture('room_frosted_bulb'))
 for j in range(8):
  a=j*math.tau/8;cylinder('lamp_cage',(math.cos(a)*.18,2.69,math.sin(a)*.18),.008,.28,M['iron'])
 ring('lamp_cage_ring',(0,2.56,0),.18,.01,M['iron'])
@@ -420,11 +448,61 @@ for x in [-3.3,3.3]:
     o=cylinder('ceiling_pipe',(x,3.02,-.4),.07,5.8,M['iron']);o.rotation_euler.x=math.pi/2
     for z in [-2.7,-1,.8,2.3]:box('pipe_bracket',(x,3.09,z),(.22,.10,.07),M['iron'])
 
+# Keep the legacy cuff as a separately exportable prop, outside the room/table.
+legacy_cuff=bpy.data.collections.new('Standalone legacy cuff')
+bpy.context.scene.collection.children.link(legacy_cuff)
+active=legacy_cuff
+for level in [.02,.04,.06,.08]:
+    ring('cuff_band',(0,level,0),.084,.012,M['iron'])
+box('cuff_clasp',(0,.05,.088),(.075,.05,.03),M['black'],.005)
+for x in [-.021,0,.021]:
+    box('cuff_indicator',(x,.05,.103),(.012,.021,.004),M['red'],.001)
+
+def project_unmapped_faces(obj):
+    mesh=obj.data
+    if not mesh.uv_layers:
+        mesh.uv_layers.new(name='SurfaceUV')
+    def collapsed_triangles():
+        mesh.calc_loop_triangles()
+        uv=mesh.uv_layers.active.data
+        for triangle in mesh.loop_triangles:
+            a,b,c=[uv[i].uv for i in triangle.loops]
+            if abs((b-a).cross(c-a))<=1e-10:
+                yield triangle
+
+    if not any(collapsed_triangles()):
+        return
+    # Fix the triangulation before touching corner UVs so the exporter uses
+    # the same diagonals that we checked.
+    bpy.context.view_layer.objects.active=obj
+    modifier=obj.modifiers.new('surface_triangles','TRIANGULATE')
+    bpy.ops.object.modifier_apply(modifier=modifier.name)
+    mesh=obj.data
+    uv=mesh.uv_layers.active.data
+    for triangle in list(collapsed_triangles()):
+        points=[mesh.vertices[mesh.loops[i].vertex_index].co for i in triangle.loops]
+        origin=points[0]
+        normal=(points[1]-origin).cross(points[2]-origin)
+        if normal.length_squared<=1e-28:
+            continue
+        normal_axis=max(range(3),key=lambda i:abs(normal[i]))
+        axes=[i for i in range(3) if i!=normal_axis]
+        for i,co in zip(triangle.loops,points):
+            uv[i].uv=tuple((co[axis]-origin[axis])*8 for axis in axes)
+
+for collection in [table,room,legacy_cuff]:
+    for obj in collection.objects:
+        if obj.type=='MESH':
+            project_unmapped_faces(obj)
+legacy_cuff.hide_render=True
+legacy_cuff.hide_viewport=True
+
 # Editable master retains the collections and named pieces. GLBs contain only meshes/materials.
 bpy.ops.object.select_all(action='DESELECT')
 out=R/'assets/models';out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'layout_blockout.blend'))
-for collection,filename in [(table,'table_blockout.glb'),(room,'room_blockout.glb')]:
+legacy_cuff.hide_viewport=False
+for collection,filename in [(table,'table_blockout.glb'),(room,'room_blockout.glb'),(legacy_cuff,'cuff_blockout.glb')]:
     bpy.ops.object.select_all(action='DESELECT')
     for o in collection.objects:o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(out/filename),export_format='GLB',use_selection=True,export_apply=True,export_yup=True)

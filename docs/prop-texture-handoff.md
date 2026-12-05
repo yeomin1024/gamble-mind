@@ -16,7 +16,7 @@ Import [device_detector_blockout.glb](../assets/models/device_detector_blockout.
 | Chain links, ceiling cuffs, polygraph housing, blocker and alarm housing | [Blackened steel](../assets/textures/prop_blackened_steel.jpg) | Use the same albedo across these pieces; use different UV scale per object. |
 | Notebook paper and cigarette packaging | [Aged paper](../assets/textures/prop_aged_paper.jpg) | Matte albedo. The notebook cover can reuse [worn leather](../assets/textures/leather_worn.jpg). |
 | Polygraph printout | [Graph and trace](../assets/ui/polygraph_trace.png) | Map once onto the paper strip. The line is a visual reference; replace or animate it if the UI needs live data. |
-| Bottle, tumbler, amber liquid and magnifier lens | Existing glass and liquid materials | Use transparent/tinted materials and geometry for the vessels and lens; use [dark wood](../assets/textures/wood_planks_dark.jpg) on the magnifier handle and [rusted iron](../assets/textures/iron_rust.jpg) on its rim and the lighter. |
+| Bottle, tumbler, amber liquid and magnifier lens | Existing glass and liquid materials | Use the glass and amber albedo images listed in the all-surface audit, retaining opacity and geometry for the vessels and lens; use [dark wood](../assets/textures/wood_planks_dark.jpg) on the magnifier handle and [rusted iron](../assets/textures/iron_rust.jpg) on its rim and the lighter. |
 | Shared stake display and dial | [Display SVG](../assets/ui/stake_control.svg), [rubber](../assets/textures/prop_grip_rubber.jpg), [blackened steel](../assets/textures/prop_blackened_steel.jpg) | Animate the dial pointer and update the digit in Godot. Keep the printed heart and physical controls separate. |
 | Right wall cabinet, cabinets and seat props | [Cabinet face](../assets/textures/room_shock_cabinet_face.jpg), [rusted iron](../assets/textures/iron_rust.jpg), [worn upholstery](../assets/textures/room_chair_upholstery.jpg), [dark wood](../assets/textures/wood_planks_dark.jpg) | Treat the cabinet and cables as visual scene props. Use existing materials for frames, seat pads and wood surfaces. |
 
@@ -41,4 +41,6 @@ The new JPGs are RGB albedo maps. Import them as color textures; use material ro
 | 라이터 | `lighter_blockout.glb` | 녹슨 철 몸체와 뚜껑 |
 | 탁상 경보 스위치 | `alarm_switch_blockout.glb` | 흑착색 철 외함과 빨간 버튼 재질 |
 
-유리와 액체는 사진 텍스처 대신 별도 메시와 셰이더를 사용한다. 이 목록은 모델·재질 인수 범위이며, 아이템 사용이나 검사 결과를 처리하는 게임 로직은 구현자가 연결한다.
+유리와 액체는 이미지 텍스처가 적용된 별도 메시와 셰이더를 사용한다. 이 목록은 모델·재질 인수 범위이며, 아이템 사용이나 검사 결과를 처리하는 게임 로직은 구현자가 연결한다.
+
+전면·후면·옆면·밑면을 포함한 최종 GLB의 적용 기준과 검사 범위는 [전체 표면 텍스처 검수표](all-surface-texture-audit.md)를 따른다.

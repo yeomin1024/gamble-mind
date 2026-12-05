@@ -38,11 +38,23 @@ for p in list((R/'blueprints').glob('*.svg'))+list((R/'assets/ui').glob('*.svg')
     assert p.with_suffix('.png').is_file(), p
 for p in (R/'assets/reference').rglob('*.png'):
     assert p.read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
-for p in (R/'assets/models').glob('*.glb'):
+surface_count=0
+for p in sorted((R/'assets/models').glob('*.glb')):
     data=p.read_bytes();magic,version,length=struct.unpack_from('<4sII',data)
     assert magic==b'glTF' and version==2 and length==len(data),p
     size,kind=struct.unpack_from('<II',data,12);assert kind==0x4e4f534a
     gltf=json.loads(data[20:20+size]); assert gltf.get('meshes') and gltf.get('scenes'),p
+    for mesh in gltf['meshes']:
+        for primitive in mesh['primitives']:
+            surface_count+=1
+            assert 'TEXCOORD_0' in primitive['attributes'], (p,mesh.get('name'))
+            mat=gltf['materials'][primitive['material']]
+            base=mat.get('pbrMetallicRoughness',{}).get('baseColorTexture')
+            assert base is not None, (p,mesh.get('name'),mat.get('name'))
+            texcoord=f"TEXCOORD_{base.get('texCoord',0)}"
+            assert texcoord in primitive['attributes'], (p,mesh.get('name'),texcoord)
+            texture=gltf['textures'][base['index']]
+            assert 'bufferView' in gltf['images'][texture['source']], (p,mat.get('name'))
     names=[n.get('name','') for n in gltf['nodes']]
     assert not any('tray' in n.lower() or 'well' in n.lower() for n in names),p
     if p.name=='table_blockout.glb':
@@ -53,3 +65,4 @@ for p in [R/'README.md',*(R/'docs').glob('*.md')]:
     for link in re.findall(r'\]\(([^)]+)\)',p.read_text()):
         if not link.startswith(('http','#')):assert (p.parent/link.split('#')[0]).exists(),(p,link)
 print('PACK_VALIDATION_OK: 24 nonoverlapping marked item slots; 6 owner-facing cards; 2 white result outlines; 2 CRTs; GLBs; SVG/PNG pairs and doc links valid.')
+print(f'SURFACE_AUDIT_OK: {surface_count} mesh primitives have mapped UVs and embedded albedo images.')

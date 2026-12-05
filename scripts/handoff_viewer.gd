@@ -42,9 +42,9 @@ func _ready() -> void:
 	add_child(room)
 	var back_wall := room.find_child("opponent_wall", true, false) as MeshInstance3D
 	if back_wall:
-		var blackout := StandardMaterial3D.new()
+		var blackout := back_wall.get_active_material(0).duplicate() as StandardMaterial3D
 		blackout.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		blackout.albedo_color = Color.BLACK
+		blackout.albedo_color = Color(0.30, 0.30, 0.30)
 		back_wall.material_override = blackout
 	var anchors := Node3D.new()
 	anchors.name = "InteractionAnchors"
