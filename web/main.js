@@ -143,10 +143,15 @@ async function main() {
   const showProg = () => status(`방·테이블 모델 받는 중… ${Math.round((prog.room + prog.table) * 50)}%`, 0.32 + 0.4 * (prog.room + prog.table) / 2);
   let room, table;
   try {
-    [room, table] = await Promise.all([
-      loadGLB('assets/models/room_blockout.glb', (l, t) => { prog.room = t ? l / t : 0; showProg(); }),
-      loadGLB('assets/models/table_blockout.glb', (l, t) => { prog.table = t ? l / t : 0; showProg(); }),
-    ]);
+    // .glb first; hosts that do not serve .glb (claude.ai artifact) get the same model as embedded glTF JSON
+    const model = async (name, key) => {
+      const on = (l, t) => { prog[key] = t ? l / t : 0; showProg(); };
+      try { return await loadGLB(`assets/models/${name}.glb`, on); } catch (e) {
+        log('MODEL', { file: `${name}.glb`, result: 'not served', fallback: `${name}.gltf.json` });
+        return loadGLB(`assets/models/${name}.gltf.json`, on);
+      }
+    };
+    [room, table] = await Promise.all([model('room_blockout', 'room'), model('table_blockout', 'table')]);
   } catch (e) {
     log('MODEL', { stage: 'glb', error: e.message || String(e), next: 'check assets/models/*.glb are published' }, 'ERROR');
     throw e;
