@@ -7,7 +7,7 @@ def write(path, text):
 def dump(path,obj): write(path,json.dumps(obj,ensure_ascii=False,indent=2)+'\n')
 
 item_dimensions = {
- 'device_detector': (.09,.06,.18), 'polygraph': (.27,.12,.22),
+ 'device_detector': (.086,.042,.366), 'polygraph': (.27,.12,.22),
  'magnifier': (.12,.025,.23), 'signal_blocker': (.19,.07,.13),
  'glass': (.14,.15,.14), 'bottle': (.085,.245,.085),
  'notebook': (.10,.022,.16), 'cigarette_pack': (.065,.026,.092),
@@ -59,6 +59,33 @@ stake_art=rect(2,2,240,194,'#120e0a','#bc9f71',4,11)
 stake_art+='<path d="M66 147 C57 136 28 113 28 85 C28 57 59 53 66 75 C76 53 104 57 104 85 C104 112 78 136 66 147 Z" fill="#f58458"/>'
 stake_art+='<path d="M 158 48 V 150" stroke="#ffca86" stroke-width="13" stroke-linecap="round" fill="none"/>'
 write('assets/ui/stake_control.svg',svg(244,198,stake_art,'#120e0a'))
+
+detector_art=rect(4,4,232,624,'#242928','#b9aa54',9,18)
+detector_art+=rect(19,19,202,594,'none','#857940',3,12)
+for x,y in [(18,35),(224,35),(18,590),(224,590)]:
+ detector_art+=f'<circle cx="{x}" cy="{y}" r="3" fill="#907d56"/>'
+detector_art+='<g transform="translate(142 101) rotate(90)">'+text(0,0,'SCANNER',62,'#e2cf75')+'</g>'
+for j in range(12):
+ x=9+(j*71)%215
+ y=30+(j*113)%570
+ detector_art+=line(x,y,x+9,y+3,'#7c7356',1)
+write('assets/ui/detector_paddle.svg',svg(240,632,detector_art,'#252a27'))
+panel_art=rect(5,5,190,146,'#353831','#b9aa54',4,14)
+panel_art+=text(22,42,'S-08',23,'#d0bb6a')
+for x in [115,143,171]:
+ panel_art+=f'<circle cx="{x}" cy="33" r="7" fill="#141815" stroke="#7d7252" stroke-width="2"/>'
+for row in range(3):
+ for col in range(6):
+  panel_art+=f'<circle cx="{35+col*15}" cy="{76+row*15}" r="3" fill="#161715"/>'
+panel_art+=rect(147,75,24,35,'#171a18','#736d49',3,4)
+write('assets/ui/detector_panel.svg',svg(200,156,panel_art,'#292e27'))
+trace_art=''
+for x in range(0,480,24):
+ trace_art+=line(x,0,x,180,'#ab8f66',1)
+for y in range(0,180,20):
+ trace_art+=line(0,y,480,y,'#ab8f66',1)
+trace_art+='<path d="M0 103 L45 103 58 91 65 109 76 30 88 139 99 104 146 104 162 88 177 116 191 101 218 101 234 92 244 107 263 71 277 118 288 104 338 105 354 92 368 110 386 101 480 101" fill="none" stroke="#633a2d" stroke-width="4"/>'
+write('assets/ui/polygraph_trace.svg',svg(480,180,trace_art,'#cab184'))
 
 paths={
  'rock':'M28 85 L19 63 Q14 52 22 48 L30 52 L30 30 Q30 20 39 23 L42 41 L43 20 Q46 12 54 20 L56 42 L60 21 Q66 15 71 23 L72 45 L78 30 Q85 26 89 34 L87 64 L75 85 Z M30 52 L55 54 L64 65 M41 42 L75 47',

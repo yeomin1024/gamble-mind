@@ -34,6 +34,19 @@ M['white']=material('chalk_white','#d3d0bd',.98)
 M['black']=material('dark_screen','#030704',.6)
 M['amber']=material('liquid_amber','#5b2a0b',.25)
 M['leather']=material('leather','#241c17',.92)
+def surface_texture(name):
+    mat=material(name,'#ffffff',.92)
+    image_node=mat.node_tree.nodes.new('ShaderNodeTexImage')
+    image_node.image=bpy.data.images.load(str(R/'assets/textures'/f'{name}.jpg'))
+    image_node.image.pack()
+    shader=mat.node_tree.nodes.get('Principled BSDF')
+    mat.node_tree.links.new(image_node.outputs['Color'],shader.inputs['Base Color'])
+    return mat
+
+M['polymer']=surface_texture('prop_molded_polymer')
+M['rubber']=surface_texture('prop_grip_rubber')
+M['steel_skin']=surface_texture('prop_blackened_steel')
+M['paper_skin']=surface_texture('prop_aged_paper')
 def box(name,p,s,mat,bevel=0):
     bpy.ops.mesh.primitive_cube_add(size=1,location=xyz(p)); o=attach(bpy.context.object,name,mat)
     o.dimensions=(s[0],s[2],s[1]); bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
@@ -93,7 +106,7 @@ quad('stake_control_face',stake['display_center'],*stake['display_size'],
 dx,dy,dz=stake['dial_center']
 radius=stake['dial_radius']
 cylinder('stake_dial_bezel',(dx,face_y+.004,dz),radius+.015,.008,M['iron'],48)
-cylinder('stake_dial_knob',(dx,face_y+.019,dz),radius,.026,M['black'],48)
+cylinder('stake_dial_knob',(dx,face_y+.019,dz),radius,.026,M['rubber'],48)
 for j in range(20):
     a=j*math.tau/20
     cylinder('stake_dial_grip',(dx+math.cos(a)*.081,face_y+.018,dz+math.sin(a)*.081),.005,.020,M['iron'])
@@ -113,7 +126,16 @@ for i,symbol in enumerate(['♠','♦','♣','♥']):
 def tabletop_item(kind, name, x, z):
     w,h,d=item_dims[kind]
     y=.853
-    if kind=='bottle':
+    if kind=='device_detector':
+        box(name+'_paddle',(x,y+.017,z-.074),(.086,.034,.214),M['polymer'],.010)
+        quad(name+'_paddle_face',(x,y+.0345,z-.074),.072,.190,texmat('detector_paddle'),rx=-90)
+        box(name+'_control_body',(x,y+.021,z+.049),(.078,.042,.064),M['polymer'],.008)
+        quad(name+'_control_face',(x,y+.0425,z+.049),.067,.052,texmat('detector_panel'),rx=-90)
+        box(name+'_grip',(x,y+.016,z+.128),(.046,.032,.107),M['rubber'],.008)
+        for j in range(5):
+            box(name+'_grip_rib',(x,y+.031,z+.093+j*.017),(.043,.004,.006),M['polymer'],.002)
+        box(name+'_butt_cap',(x,y+.016,z+.178),(.052,.032,.010),M['polymer'],.004)
+    elif kind=='bottle':
         cylinder(name+'_body',(x,y+.08,z),.042,.16,M['amber'])
         cylinder(name+'_shoulder',(x,y+.169,z),.033,.02,M['amber'])
         cylinder(name+'_neck',(x,y+.205,z),.018,.056,M['amber'])
@@ -123,19 +145,20 @@ def tabletop_item(kind, name, x, z):
         cylinder(name+'_lens',(x,y+.014,z-.051),.045,.005,M['glass'])
         box(name+'_handle',(x,y+.013,z+.054),(.026,.025,.116),M['wood'],.006)
     elif kind in ('notebook','cigarette_pack'):
-        box(name+'_paper',(x,y+h/2,z),(w,h-.004,d),M['paper'],.003)
-        box(name+'_cover',(x,y+h-.002,z),(w,.004,d),M['leather'] if kind=='notebook' else M['paper'])
+        box(name+'_paper',(x,y+h/2,z),(w,h-.004,d),M['paper_skin'],.003)
+        box(name+'_cover',(x,y+h-.002,z),(w,.004,d),M['leather'] if kind=='notebook' else M['paper_skin'])
         box(name+'_band',(x,y+h,z+(.025 if kind=='notebook' else -.021)),(w,.002,.012),M['iron'])
     else:
         base_h=h-.018
-        box(name+'_case',(x,y+base_h/2,z),(w,base_h,d),M['iron'],.006)
+        box(name+'_case',(x,y+base_h/2,z),(w,base_h,d),M['steel_skin'],.006)
         if kind=='alarm_switch':
             cylinder(name+'_button',(x,y+h-.009,z),.027,.018,M['red'])
             ring(name+'_bezel',(x,y+base_h,z),.033,.005,M['black'])
         else:
             box(name+'_display',(x,y+base_h+.002,z-.028),(w*.74,.004,d*.29),M['black'],.003)
             if kind=='polygraph':
-                box(name+'_trace',(x,y+base_h+.003,z+.034),(w*.68,.006,.065),M['paper'])
+                box(name+'_trace',(x,y+base_h+.003,z+.034),(w*.68,.006,.065),M['paper_skin'])
+                quad(name+'_trace_ink',(x,y+base_h+.0065,z+.034),w*.68,.065,texmat('polygraph_trace'),rx=-90)
                 for dx in [-.07,0,.07]:
                     cylinder(name+'_knob',(x+dx,y+base_h+.010,z+.083),.011,.016,M['black'])
             else:
@@ -176,15 +199,6 @@ for m in D['monitors']:
     x,_,z=m['position']
     quad(m['id']+'_screen',(x,.8505,z),.33,1.72,texmat('monitor_'+m['id']),rx=-90)
 
-def room_texture(name):
-    mat=material('room_'+name,'#ffffff',.92)
-    image_node=mat.node_tree.nodes.new('ShaderNodeTexImage')
-    image_node.image=bpy.data.images.load(str(R/'assets/textures'/f'{name}.jpg'))
-    image_node.image.pack()
-    shader=mat.node_tree.nodes.get('Principled BSDF')
-    mat.node_tree.links.new(image_node.outputs['Color'],shader.inputs['Base Color'])
-    return mat
-
 # Enclosed room blockout. Side props are named replacement anchors, with readable silhouette pieces.
 active=room
 box('floor',(0,-.10,0),(7.8,.20,7.2),M['concrete'])
@@ -221,7 +235,7 @@ box('cage_latch',(-2.91,1.20,-.99),(.045,.10,.11),M['iron'],.008)
 for y in [.35,1.05,1.85,2.5]:box('cage_shelf',(-3.25,y,-1.65),(.55,.035,1.5),M['iron'])
 for y in [.4,1.1,1.9]:
  for z in [-2.15,-1.75,-1.35]:cylinder('coin_tin',(-3.15,y+.13,z),.12,.25,M['iron'])
-wall_finish=room_texture('wall_peeling')
+wall_finish=surface_texture('wall_peeling')
 for side in [-1,1]:
     for z in [-2.27,0,2.27]:
         quad('wall_finish',(side*3.696,1.65,z),2.27,3.30,wall_finish,ry=-90*side)
@@ -255,7 +269,7 @@ for p in props:
                 ring('rack_hanging_loop',(face+inward*.04,level,z+offset),.057,.010,M['iron'],True).rotation_euler.z=math.pi/2
 
 # Closed theatrical cabinet face. The leads are visual scene props.
-quad('shock_prop_face',(3.021,.98,-1.89),1.12,1.30,room_texture('relay_cabinet_front'),ry=-90)
+quad('shock_prop_face',(3.021,.98,-1.89),1.12,1.30,surface_texture('relay_cabinet_front'),ry=-90)
 for z in [-2.23,-2.01,-1.79,-1.57]:
     box('bundled_lead_cover',(3.015,.38,z),(.09,.12,.09),M['iron'],.008)
 
@@ -277,7 +291,7 @@ def decorative_cable(name,points,radius,finish):
     bpy.ops.object.convert(target='MESH')
     obj.select_set(False)
 
-cable_rubber=material('aged_cable_rubber','#35241e',.94)
+cable_rubber=M['rubber']
 for direction,owner in [(-1,'opponent'),(1,'player')]:
     for i in range(3):
         offset=(i-1)*.10
@@ -356,14 +370,14 @@ for bundle in json.loads((R/'data/ceiling_cuffs.json').read_text()):
     x,y,z=bundle['position']
     box('ceiling_chain_mount',(x,3.285,z),(.13,.045,.13),M['iron'],.008)
     for j in range(bundle['links']):
-        link=ring('ceiling_chain_link',(x+j*.004,y-.027-j*.071,z),.041,.009,M['iron'],True)
+        link=ring('ceiling_chain_link',(x+j*.004,y-.027-j*.071,z),.041,.009,M['steel_skin'],True)
         link.rotation_euler.z=(j%2)*math.pi/2
     end_x=x+(bundle['links']-1)*.004
     end_y=y-.027-(bundle['links']-1)*.071
     for index in range(bundle['cuffs']):
         offset=(index-(bundle['cuffs']-1)/2)*.142
         ring('ceiling_cuff_connector',(end_x+offset*.55,end_y-.066,z),.037,.008,M['iron'],True)
-        cuff=ring('ceiling_empty_cuff',(end_x+offset,end_y-.156-abs(offset)*.26,z),.071,.012,M['iron'],True)
+        cuff=ring('ceiling_empty_cuff',(end_x+offset,end_y-.156-abs(offset)*.26,z),.071,.012,M['steel_skin'],True)
         cuff.rotation_euler.z=.22+index*.40
         box('ceiling_cuff_lock',(end_x+offset,end_y-.102-abs(offset)*.26,z),(.064,.033,.038),M['iron'],.006)
 for j in range(15):ring('hoist_chain',(2.95,2.7-j*.08,-1.6),.047,.008,M['iron'],j%2==0)
