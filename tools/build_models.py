@@ -157,17 +157,32 @@ for m in D['monitors']:
     x,_,z=m['position']
     quad(m['id']+'_screen',(x,.8505,z),.33,1.72,texmat('monitor_'+m['id']),rx=-90)
 
+def room_texture(name):
+    mat=material('room_'+name,'#ffffff',.92)
+    image_node=mat.node_tree.nodes.new('ShaderNodeTexImage')
+    image_node.image=bpy.data.images.load(str(R/'assets/textures'/f'{name}.jpg'))
+    image_node.image.pack()
+    shader=mat.node_tree.nodes.get('Principled BSDF')
+    mat.node_tree.links.new(image_node.outputs['Color'],shader.inputs['Base Color'])
+    return mat
+
 # Enclosed room blockout. Side props are named replacement anchors, with readable silhouette pieces.
 active=room
 box('floor',(0,-.10,0),(7.8,.20,7.2),M['concrete'])
 box('ceiling',(0,3.4,0),(7.8,.20,7.2),M['concrete'])
 for x in [-3.8,3.8]:box('side_wall',(x,1.65,0),(.20,3.3,7.2),M['concrete'])
 box('opponent_wall',(0,1.65,-3.5),(7.8,3.3,.20),M['black'])
-for x,w in [(-1.9625,3.875),(2.6125,2.575)]:
+for x,w in [(-2.2875,3.225),(2.2875,3.225)]:
     box('player_wall',(x,1.65,3.5),(w,3.3,.20),M['concrete'])
-box('door_header',(.65,2.9,3.5),(1.35,.8,.20),M['concrete'])
+box('door_header',(0,2.9,3.5),(1.35,.8,.20),M['concrete'])
 props=json.loads((R/'data/room_props.json').read_text())
+wall_fixtures={
+    'intake_lockers','evidence_drawers','service_cabinet','tool_rack',
+    'breaker_column','intake_boxes','junction_stack',
+}
 for p in props:
+    if p['id'] in wall_fixtures or p['id'].endswith('_chair'):
+        continue
     if p['id'] not in ['storage_cage','restraint_chair','pendant','chain_hoist','wall_cables','signal_console','relay_tower']:
         box(p['id'],p['position'],p['size'],M['iron'],.015)
 # Enclosed storage cage with continuous framing and barred returns.
@@ -187,8 +202,40 @@ box('cage_latch',(-2.91,1.20,-.99),(.045,.10,.11),M['iron'],.008)
 for y in [.35,1.05,1.85,2.5]:box('cage_shelf',(-3.25,y,-1.65),(.55,.035,1.5),M['iron'])
 for y in [.4,1.1,1.9]:
  for z in [-2.15,-1.75,-1.35]:cylinder('coin_tin',(-3.15,y+.13,z),.12,.25,M['iron'])
+wall_finish=room_texture('wall_peeling')
+for side in [-1,1]:
+    for z in [-2.27,0,2.27]:
+        quad('wall_finish',(side*3.696,1.65,z),2.27,3.30,wall_finish,ry=-90*side)
+        box('wall_rib',(side*3.65,1.65,z-1.10),(.10,3.3,.075),M['iron'])
+    for y in [.18,2.77]:
+        box('wall_runner',(side*3.64,y,0),(.12,.09,6.8),M['iron'])
+
+for p in props:
+    name=p['id']
+    if name not in wall_fixtures:
+        continue
+    x,y,z=p['position']
+    w,h,d=p['size']
+    inward=1 if x<0 else -1
+    face=x+inward*w/2
+    box(name+'_body',(x,y,z),(w,h,d),M['iron'],.018)
+    count=2 if name=='intake_lockers' else 4 if name=='evidence_drawers' else 3
+    for j in range(count):
+        across=(j-(count-1)/2)*d/count if name=='intake_lockers' else 0
+        level=y if name=='intake_lockers' else (j+.5)*h/count
+        dw=d/count-.026 if name=='intake_lockers' else d-.075
+        dh=h-.10 if name=='intake_lockers' else h/count-.036
+        box(name+'_panel',(face,level,z+across),(.028,dh,dw),M['black'],.009)
+        box(name+'_handle',(face+inward*.026,level+.04,z+across+dw*.27),(.039,.08,.037),M['iron'],.006)
+        if name in ('service_cabinet','breaker_column','junction_stack'):
+            box(name+'_pilot',(face+inward*.019,level+.06,z-.14),(.009,.026,.025),M['red'])
+        if name=='tool_rack':
+            for offset in [-.33,0,.33]:
+                ring('rack_hanging_loop',(face+inward*.04,level,z+offset),.057,.010,M['iron'],True).rotation_euler.z=math.pi/2
+
 # Floor-standing silhouettes close to the opponent, with closed fictional housings.
 room_prop_by_id={p['id']:p for p in props}
+machine_finish=room_texture('iron_rust')
 for name in ['signal_console','relay_tower']:
     p=room_prop_by_id[name]
     x,y,z=p['position']
@@ -196,6 +243,9 @@ for name in ['signal_console','relay_tower']:
     face=z+d/2
     box(name+'_plinth',(x,.055,z),(w,.11,d),M['iron'],.012)
     box(name+'_body',(x,(h+.11)/2,z),(w-.045,h-.11,d-.035),M['iron'],.025)
+    quad(name+'_weathered_skin',(x,.86,face-.016),w-.09,1.30,machine_finish)
+    for dx in [-(w-.13)/2,(w-.13)/2]:
+        box(name+'_upright',(x+dx,h*.50,face-.005),(.06,h-.12,.056),M['iron'],.008)
     box(name+'_panel',(x,h-.32,face-.022),(w-.09,.44,.045),M['black'],.012)
     if name=='signal_console':
         box(name+'_screen',(x,h-.25,face+.002),(.36,.15,.009),M['black'],.008)
@@ -221,8 +271,8 @@ box('cctv_wall_arm',(3.43,2.76,-2.0),(.56,.08,.09),M['iron'])
 box('hoist_ceiling_pin',(2.95,3.03,-1.6),(.12,.56,.12),M['iron'])
 box('pendant_stem',(0,3.08,0),(.045,.44,.045),M['iron'])
 # Door inspection bars, cabinet dials and switches.
-box('door_window',(.65,1.98,3.20),(.55,.30,.03),M['black'])
-for x in [.46,.65,.84]:cylinder('door_bar',(x,1.98,3.16),.012,.30,M['iron'])
+box('door_window',(0,1.98,3.20),(.55,.30,.03),M['black'])
+for x in [-.19,0,.19]:cylinder('door_bar',(x,1.98,3.16),.012,.30,M['iron'])
 for z in [-3.17,-2.73]:
     box('dial_bezel',(-3.24,1.83,z),(.030,.25,.28),M['black'],.008)
     quad('dial_face',(-3.22,1.83,z),.22,.19,M['paper'],ry=90)
@@ -251,13 +301,16 @@ box('cctv_indicator',(3.17,2.85,-1.78),(.022,.022,.012),M['red'])
 box('phone_base',(-3.15,1.12,-.25),(.30,.08,.23),M['black'],.025)
 box('phone_handset',(-3.15,1.2,-.25),(.36,.07,.07),M['black'],.025)
 box('cash_box',(3.32,1.365,.15),(.35,.25,.35),M['iron'],.02)
-cx,cz=2.75,-1.10
-box('chair_seat',(cx,.50,cz),(.65,.10,.65),M['leather'],.025)
-box('chair_back',(cx,1.05,cz-.28),(.65,1.0,.10),M['leather'],.025)
-for x in [cx-.28,cx+.28]:
- for z in [cz-.27,cz+.27]:box('chair_leg',(x,.25,z),(.05,.50,.05),M['iron'])
-for x in [cx-.35,cx+.35]:box('chair_arm',(x,.76,cz),(.08,.08,.70),M['wood'])
-box('chair_strap',(cx,1.10,cz-.215),(.67,.07,.015),M['leather'])
+for name,direction in [('opponent',1),('player',-1)]:
+    cz=next(p['position'][2] for p in props if p['id']==name+'_chair')
+    box(name+'_chair_seat',(0,.51,cz),(.65,.12,.68),M['leather'],.025)
+    box(name+'_chair_back',(0,1.09,cz-direction*.32),(.67,1.10,.14),M['leather'],.025)
+    for x in [-.28,.28]:
+        for dz in [-.27,.27]:
+            box(name+'_chair_leg',(x,.245,cz+dz),(.07,.49,.07),M['iron'])
+        box(name+'_chair_arm',(x*1.25,.77,cz),(.09,.11,.68),M['wood'])
+    box(name+'_chair_strap',(0,1.12,cz-direction*.24),(.66,.07,.025),M['leather'])
+    box(name+'_chair_buckle',(.16,1.12,cz-direction*.219),(.08,.075,.02),M['iron'])
 for j in range(15):ring('hoist_chain',(2.95,2.7-j*.08,-1.6),.047,.008,M['iron'],j%2==0)
 ring('restraint_ring',(2.95,1.4,-1.6),.12,.015,M['iron'],True)
 cylinder('pendant_shade',(0,2.8,0),.25,.14,M['iron'])

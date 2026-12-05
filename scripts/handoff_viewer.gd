@@ -58,17 +58,17 @@ func _ready() -> void:
 	add_child(key_light)
 	for side in [-1.0, 1.0]:
 		var side_light := OmniLight3D.new()
-		side_light.position = Vector3(side * 2.86, 2.1, -0.95)
+		side_light.position = Vector3(side * 2.62, 2.35, -0.48)
 		side_light.light_color = Color("df9b61") if side < 0 else Color("8799ab")
 		side_light.light_energy = 1.25
-		side_light.omni_range = 3.4
+		side_light.omni_range = 4.2
 		side_light.shadow_enabled = true
 		add_child(side_light)
 		var equipment_light := OmniLight3D.new()
-		equipment_light.position = Vector3(side * 1.70, 1.78, -1.26)
+		equipment_light.position = Vector3(side * 1.88, 2.26, -1.12)
 		equipment_light.light_color = Color("e7aa6e") if side < 0 else Color("a5b1c2")
 		equipment_light.light_energy = 0.7
-		equipment_light.omni_range = 1.75
+		equipment_light.omni_range = 2.55
 		equipment_light.shadow_enabled = true
 		add_child(equipment_light)
 	camera = Camera3D.new()
@@ -117,9 +117,9 @@ func set_view(next_mode: int) -> void:
 		camera.fov = layout.cameras.table_review.fov
 		camera.look_at(vector(layout.cameras.table_review.target))
 	else:
-		camera.position = Vector3(0, 2.05, 2.95)
-		camera.fov = 68
-		camera.look_at(Vector3(0, 1.22, -0.20))
+		camera.position = Vector3(0, 2.18, 2.17)
+		camera.fov = 76
+		camera.look_at(Vector3(0, 1.19, -0.24))
 
 func toggle_work_light() -> void:
 	work_light = not work_light
