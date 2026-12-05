@@ -1,4 +1,5 @@
-// VERSION: v0.3.0 — 2026-12-05 — live canvas content: two flush side displays + shared stake display
+// VERSION: v0.5.1 — 2026-12-05 — screens draw a panel image underneath (screen_led_panel / crt_screen_glass) once it exists
+// v0.3.0 — live canvas content: two flush side displays + shared stake display
 // Left (stock):  top half opponent RED, bottom half player GREEN — rock/paper/scissors counts.
 // Right (life):  top half opponent RED, bottom half player GREEN — scrolling ECG + hearts.
 // Values come from data/game_contract.json (stock_per_choice, life_per_side); no gameplay yet.
@@ -38,8 +39,10 @@ export function makeScreens(icons, contract) {
     }
   }
 
+  let bg = null;   // pattern from screen_led_panel.jpg (tiled 4 × across the 256 px width)
   function frame(x, glow) {
     x.fillStyle = '#020503'; x.fillRect(0, 0, W, H);
+    if (bg) { x.save(); x.fillStyle = bg; x.globalAlpha = 0.9; x.fillRect(0, 0, W, H); x.restore(); }
     const g = x.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, H * 0.6);
     g.addColorStop(0, `rgba(30,40,30,${0.25 * glow})`); g.addColorStop(1, 'rgba(0,0,0,0.6)');
     x.fillStyle = g; x.fillRect(0, 0, W, H);
@@ -107,6 +110,13 @@ export function makeScreens(icons, contract) {
   let last = -1;
   return {
     stockTexture: ts, lifeTexture: tl,
+    get hasImage() { return !!bg; },
+    setBackground(img) {
+      if (!img) return false;
+      const p = stock.getContext('2d').createPattern(img, 'repeat');
+      p.setTransform(new DOMMatrix().scale(64 / img.width));   // one tile = 64 px of the 256 px screen
+      bg = p; last = -1; return true;
+    },
     // Redraw at ~15 fps; the CRT does not need display-rate updates.
     update(t, glow = 1) {
       if (t - last < 1 / 15) return;
@@ -125,9 +135,12 @@ export function makeStatic() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const img = x.createImageData(128, 96);
-  let last = -1;
+  const noise = document.createElement('canvas'); noise.width = 128; noise.height = 96;
+  let last = -1, glass = null;
   return {
     texture: tex,
+    get hasImage() { return !!glass; },
+    setBackground(im) { glass = im || null; return !!glass; },   // crt_screen_glass.jpg under the noise
     update(t) {
       if (t - last < 1 / 12) return;
       last = t;
@@ -138,7 +151,11 @@ export function makeStatic() {
         const v = Math.random() * 120 + 30 + band;
         img.data[i] = v * 0.85; img.data[i + 1] = v * 0.9; img.data[i + 2] = v; img.data[i + 3] = 255;
       }
-      x.putImageData(img, 0, 0);
+      if (glass) {
+        noise.getContext('2d').putImageData(img, 0, 0);
+        x.globalAlpha = 1; x.drawImage(glass, 0, 0, 128, 96);
+        x.globalAlpha = 0.55; x.drawImage(noise, 0, 0); x.globalAlpha = 1;
+      } else x.putImageData(img, 0, 0);
       tex.needsUpdate = true;
     },
   };
@@ -154,10 +171,11 @@ export function makeStakeDisplay() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const heart = new Path2D('M66 147 C57 136 28 113 28 85 C28 57 59 53 66 75 C76 53 104 57 104 85 C104 112 78 136 66 147 Z');
-  let value = 1;
+  let value = 1, panel = null;
   function draw(glow = 1) {
     x.setTransform(2, 0, 0, 2, 0, 0);
     x.fillStyle = '#120e0a'; x.fillRect(0, 0, 244, 198);
+    if (panel) { x.globalAlpha = 0.85; x.drawImage(panel, 0, 0, 244, 244 * panel.height / panel.width); x.globalAlpha = 1; }
     x.strokeStyle = '#bc9f71'; x.lineWidth = 4;
     x.beginPath(); x.roundRect(2, 2, 240, 194, 11); x.stroke();
     x.shadowColor = '#f58458'; x.shadowBlur = 10 * glow;
@@ -174,6 +192,8 @@ export function makeStakeDisplay() {
   return {
     texture: tex,
     get value() { return value; },
+    get hasImage() { return !!panel; },
+    setBackground(im) { panel = im || null; draw(); return !!panel; },   // screen_led_panel.jpg, same panel as the side displays
     set(v) { value = Math.max(1, Math.min(5, Math.round(v))); draw(); return value; },
   };
 }

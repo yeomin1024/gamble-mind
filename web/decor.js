@@ -1,4 +1,4 @@
-// VERSION: v0.5.0 — 2026-12-05 — cartons use the cardboard image once it arrives (audit: paper was a stand-in)
+// VERSION: v0.5.0 — 2026-12-05 — cartons / drums / bucket use their own images once they arrive (audit stand-ins)
 // v0.4.0 — set dressing around the walls + re-routed cables + chain link fix
 // User (2026-12-05): "전선, 쇠사슬 수갑이 어색한 부분이 있는데 수정하고 오브젝트들 좀 더 적절하게 많이 사용해서
 // 배경이 허전하지 않게 해봐".
@@ -62,6 +62,12 @@ export function buildDecor(ctx) {
     steel: tri('prop_blackened_steel', [0.45, 0.45, 0.45], 0.7, 0.4),
     cable: tri('room_cable_jacket', [0.22, 0.22, 0.22], 0.55, 0),
   };
+  // drum side wraps once around the cylinder (Three's cylinder UVs: u = around, v = height); bucket = galvanised
+  M.drum = L.uvTex?.drum ? new THREE.MeshStandardMaterial({ map: Object.assign(L.uvTex.drum.clone(), { flipY: true, needsUpdate: true }), roughness: 0.7, metalness: 0.4, name: 'decor_oil_drum_side' })
+    : markStandIn(tri('iron', [0.5, 0.5, 0.5], 0.75, 0.35, '#fffffe'), 'decor_oil_drum_side');
+  M.bucket = L.galv || markStandIn(tri('prop_blackened_steel', [0.45, 0.45, 0.45], 0.7, 0.4, '#fffffe'), 'decor_galvanized_metal');
+  M.bucket.side = THREE.DoubleSide;
+  M.tape = tri('prop_aged_paper', [0.3, 0.3, 0.3], 0.6, 0, '#d8c08a');   // yellowed packing tape (paper grain reads as tape)
   const counts = {};
   const placed = [];
 
@@ -81,18 +87,19 @@ export function buildDecor(ctx) {
           p.position.set(0, 0, sz * (dep / 2 + 0.008)); p.rotation.z = Math.atan2(h, w) * sz; p.scale.x = Math.hypot(w, h) / (w * 1.2) * 0.92; box.add(p);
         }
       } else {                    // tape strip across the carton lid
-        const t = new THREE.Mesh(new THREE.BoxGeometry(w * 0.16, 0.004, dep + 0.004), M.paper);
+        const t = new THREE.Mesh(new THREE.BoxGeometry(w * 0.16, 0.004, dep + 0.004), M.tape);
         t.position.y = h / 2; box.add(t);
       }
       placed.push(box);
     } else if (d.kind === 'barrel' || d.kind === 'bucket') {
-      const b = mesh(new THREE.CylinderGeometry(d.r, d.r * (d.kind === 'bucket' ? 0.82 : 0.95), d.h, 28, 1, d.kind === 'bucket'), d.kind === 'barrel' ? M.iron : M.steel, [d.pos[0], d.h / 2, d.pos[2]]);
-      if (d.kind === 'barrel') for (const y of [-0.32, 0, 0.32]) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(d.r * 1.005, 0.012, 6, 32).rotateX(Math.PI / 2), M.steel);
-        ring.position.y = y * d.h; b.add(ring);
+      const b = mesh(new THREE.CylinderGeometry(d.r, d.r * (d.kind === 'bucket' ? 0.82 : 0.95), d.h, 28, 1, d.kind === 'bucket'), d.kind === 'barrel' ? M.drum : M.bucket, [d.pos[0], d.h / 2, d.pos[2]]);
+      if (d.kind === 'barrel') {
+        for (const y of [-0.32, 0, 0.32]) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(d.r * 1.005, 0.012, 6, 32).rotateX(Math.PI / 2), M.steel);
+          ring.position.y = y * d.h; b.add(ring);
+        }
         const lid = new THREE.Mesh(new THREE.CircleGeometry(d.r * 0.96, 28).rotateX(-Math.PI / 2), M.steel); lid.position.y = d.h / 2 + 0.002; b.add(lid);
       } else {
-        b.material = M.steel.clone(); b.material.side = THREE.DoubleSide;
         const handle = new THREE.Mesh(new THREE.TorusGeometry(d.r * 0.98, 0.006, 6, 24, Math.PI), M.iron); handle.position.y = d.h / 2; handle.rotation.y = 0.5; b.add(handle);
       }
       placed.push(b);

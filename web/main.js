@@ -1,4 +1,5 @@
-// VERSION: v0.5.0 — 2026-12-05 — 합선기 item (items.js), full surface audit (audit.js), data-driven hand-off check
+// VERSION: v0.5.1 — 2026-12-05 — screen panel images (pending), 2nd full audit
+// v0.5.0 — 합선기 item (items.js), full surface audit (audit.js), data-driven hand-off check
 // v0.4.0 — brighter room (only the back wall stays dark), no dust particles, decor
 // v0.3.1 — fix artifact load error (CSP blocked data: buffer fetch) via scene.js loadGLB
 // v0.3.0 — latest repo (GLB room + table with 6 cards / 20 items / shared stake dial) + look-down full-table view
@@ -14,7 +15,7 @@ import { loadGLB, dressWorld } from './scene.js';
 import { auditSurfaces } from './audit.js';
 import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 
-export const VERSION = 'v0.5.0';
+export const VERSION = 'v0.5.1';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -168,8 +169,11 @@ async function main() {
   // GLB UVs follow glTF (no vertical flip) → canvas textures put on GLB meshes must not flip either
   for (const t of [screens.stockTexture, screens.lifeTexture, stake.texture]) { t.flipY = false; t.needsUpdate = true; }
   stake.set(layout.stake_control.preview_default ?? 1);
+  // panel images under the live screens (pending from ChatGPT: screen_led_panel, crt_screen_glass)
+  const scrImg = { side_displays: screens.setBackground(L.screenImgs.ledPanel), stake_display: stake.setBackground(L.screenImgs.ledPanel), crt_static: stat.setBackground(L.screenImgs.crtGlass) };
+  log('TEXTURE', { step: 'screen_images', ...Object.fromEntries(Object.entries(scrImg).map(([k, v]) => [k, v ? 'image' : 'code only'])) });
   const W = timed('BUILD', 'dress_world', () => dressWorld({ room, table }, L, layout, props, {
-    triplanar, screens, staticScreen: stat, stake, cuffs, itemDims: items, shadowSize: lowQ ? 1024 : 2048,
+    triplanar, screens, staticScreen: stat, stake, cuffs, itemDims: items, scrImg, shadowSize: lowQ ? 1024 : 2048,
   }));
   scene.add(W.root);
   const c = W.check;

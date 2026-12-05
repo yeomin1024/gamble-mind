@@ -1,4 +1,5 @@
-// VERSION: v0.5.0 — 2026-12-05 — runtime surface audit of every visible mesh (GLB + code-built)
+// VERSION: v0.5.1 — 2026-12-05 — live screens and borrowed images count too (STAND_IN on mesh or material)
+// v0.5.0 — runtime surface audit of every visible mesh (GLB + code-built)
 // User (2026-12-05): "모든 요소 전수 조사해서 텍스처 이미지가 적용되지 않은 면 … 찾아". For each visible mesh the
 // viewer actually draws, report which image covers it and flag:
 //   NO_IMAGE    material has no albedo/emissive image (flat colour only)
@@ -79,13 +80,16 @@ export function auditSurfaces(root) {
     const mat = Array.isArray(o.material) ? o.material[0] : o.material;
     const name = o.name || o.parent?.name || '(unnamed)';
     if (mat.isShaderMaterial || mat.userData?.runtime) {   // light cone shader / live screens drawn every frame
-      rows.push({ name, material: mat.name || mat.type, image: mat.isShaderMaterial ? 'shader' : 'runtime canvas', flags: [] }); return;
+      // live screens: digits/hearts are code, the panel under them must be an image (STAND_IN until it arrives)
+      const f = mat.userData?.standIn ? [`STAND_IN(${mat.userData.standIn})`] : [];
+      rows.push({ name, material: mat.name || mat.type, image: mat.isShaderMaterial ? 'shader' : (f.length ? 'runtime canvas (code only)' : 'runtime canvas + image'), flags: f }); return;
     }
     const tex = mat.map || mat.emissiveMap;
     const info = imageInfo(tex);
     const flags = [];
     let density = null, extra = '';
-    if (mat.userData?.standIn) flags.push(`STAND_IN(${mat.userData.standIn})`);   // borrowed image until the proper one arrives
+    const want = o.userData?.standIn || mat.userData?.standIn;
+    if (want) flags.push(`STAND_IN(${want})`);   // borrowed image until the proper one arrives
     if (!info) flags.push('NO_IMAGE');
     else {
       // flat = almost no grain at 128 px (std < 2.5), or near-black with little grain (mean < 25, std < 6) —

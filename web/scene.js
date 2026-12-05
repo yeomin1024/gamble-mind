@@ -1,4 +1,5 @@
-// VERSION: v0.5.0 — 2026-12-05 — 합선기 (short_circuiter) built in code for slots without GLB meshes (items.js); data-driven checks
+// VERSION: v0.5.1 — 2026-12-05 — 2nd audit: own images for borrowed parts (pending), translucent liquid, stand-in marks on meshes
+// v0.5.0 — 합선기 (short_circuiter) built in code for slots without GLB meshes (items.js); data-driven checks
 // v0.4.0 — keep GLB embedded images everywhere, unlit back wall only, decor + cable/chain fixes (decor.js)
 // v0.3.1 — model loading without data:/blob: fetches (claude.ai artifact CSP)
 // v0.3.0 — GLB-based room + table (latest main) with textured surfaces
@@ -205,7 +206,7 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   // d) thin parts whose blockout UVs stretch the image > 4× (cage bars, leads, chair arms/straps, bands, grip ribs):
   //    same embedded image, world-space triplanar at a small tile so the grain runs evenly
   const STRETCH = [[/^cage_|^ceiling_pipe|^divider|^lamp_cage|_chair_leg|^cctv_wall_arm|^pendant_stem|^wall_rib|^wall_runner/, 0.35], [/_decorative_lead|^sagging_overhead_bundle/, 0.2],
-    [/_chair_(arm|strap)/, 0.4], [/_notebook_band$/, 0.08], [/_grip_rib$/, 0.06], [/^phone_handset/, 0.08]];
+    [/_chair_(arm|strap)/, 0.4], [/^tool_rack_body$/, 0.6], [/_notebook_band$/, 0.08], [/_grip_rib$/, 0.06], [/^phone_handset/, 0.08]];
   root.traverse(o => {
     if (!o.isMesh || o.material.userData?.triScale) return;
     const hit = STRETCH.find(([re]) => re.test(o.name));
@@ -265,8 +266,41 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
     if (!o.isMesh) return;
     const mn = o.material.name;
     if (mn === 'item_translucent_glass') { o.material.roughness = 0.08; o.material.depthWrite = false; o.castShadow = false; }
-    if (mn === 'liquid_amber') { o.material.roughness = 0.15; }
+    // liquid: its own image (prop_amber_liquid) drawn opaque read as sand in the close-up check → translucent
+    // amber with the same image as a faint glow, so it reads as whisky through the glass
+    if (mn === 'liquid_amber' && !o.material.userData.liquidDone) {
+      Object.assign(o.material, { roughness: 0.08, transparent: true, opacity: 0.78, depthWrite: false, emissive: new THREE.Color('#5a2a08'), emissiveMap: o.material.map, emissiveIntensity: 0.6 });
+      o.material.color.set('#e8a050'); o.material.userData.liquidDone = true; o.material.needsUpdate = true;
+    }
   });
+
+  // e) 2nd pass — parts that borrowed an unrelated shared image (rust on a lighter, paper on a cigarette pack …).
+  //    Runs after decor (its clones of table items get the same treatment) and after the glass tweak.
+  //    Until an image arrives the mesh keeps its borrowed image and is marked (mesh.userData.standIn → audit STAND_IN);
+  //    materials are never cloned here (a clone drops the triplanar shader hook).
+  const OWN = [
+    [/_lighter$|_lid$|_wheel$|_magnifier_rim$/, 'chrome', 'prop_worn_chrome'],
+    [/_bottle_cap$/, 'cork', 'prop_bottle_cork'],   // the bottle's 'cap' is a cork stopper (close-up check)
+    [/_cigarette_pack_(paper|cover)$/, 'pack', 'prop_cigarette_pack'],
+    [/_cigarette_pack_band$/, 'foil', 'prop_pack_foil'],
+    [/_notebook_band$/, 'elastic', 'prop_elastic_band'],
+    [/^intake_boxes_(body|panel)/, 'cardboard', 'decor_cardboard_box'],
+  ];
+  const own = {};
+  let brownGlass = null;
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    if (o.name.endsWith('bottle_glass_shell')) {   // brown bottle glass, not the tumbler's clear glass (keeps transparency)
+      if (L.uvTex.brownGlass) { brownGlass ||= Object.assign(o.material.clone(), { map: L.uvTex.brownGlass, name: 'prop_bottle_glass_brown' }); o.material = brownGlass; own.brownGlass = (own.brownGlass || 0) + 1; }
+      else o.userData.standIn = 'prop_bottle_glass_brown';
+      return;
+    }
+    const hit = OWN.find(([re]) => re.test(o.name));
+    if (!hit) return;
+    const [, key, want] = hit;
+    if (L[key]) { o.material = L[key]; own[key] = (own[key] || 0) + 1; } else o.userData.standIn = want;
+  });
+  log('TEXTURE', { step: 'own_images', applied: Object.entries(own).map(([k, v]) => `${k}:${v}`).join(',') || 'none (pending chatgpt)' });
 
   // ---------- face images (mapped once, on the face that looks into the room) ----------
   const box3 = new THREE.Box3();
@@ -304,7 +338,7 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   // CRT static inside the bezel's screen opening (opening ≈ x 7–93 %, y 7–76 % of the image)
   if (crtFace && dyn.staticScreen) {
     const { width: w, height: h } = crtFace.geometry.parameters;
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.84, h * 0.67), new THREE.MeshBasicMaterial({ map: dyn.staticScreen.texture, toneMapped: false, color: '#9aa6a0', name: 'runtime_crt_static', userData: { runtime: true } }));
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.84, h * 0.67), new THREE.MeshBasicMaterial({ map: dyn.staticScreen.texture, toneMapped: false, color: '#9aa6a0', name: 'runtime_crt_static', userData: { runtime: true, standIn: dyn.scrImg?.crt_static ? null : 'crt_screen_glass' } }));
     scr.position.set(0, h * 0.085, 0.002); crtFace.add(scr);
     const gl = new THREE.PointLight('#a9c4d0', 0.35, 1.6, 2); gl.position.set(0, 0, 0.4); crtFace.add(gl);
   }
@@ -341,7 +375,7 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   band(2.7, [2.102, 0.9, 0], Math.PI / 2); band(2.7, [-2.102, 0.9, 0], Math.PI / 2);
 
   // ---------- dynamic displays ----------
-  const swapScreen = (n, tex) => { for (const o of byName(n)) o.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, name: 'runtime_' + n, userData: { runtime: true } }); };
+  const swapScreen = (n, tex) => { for (const o of byName(n)) o.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, name: 'runtime_' + n, userData: { runtime: true, standIn: dyn.scrImg?.[n === 'stake_control_face' ? 'stake_display' : 'side_displays'] ? null : 'screen_led_panel' } }); };
   if (dyn.screens) { swapScreen('stock_screen', dyn.screens.stockTexture); swapScreen('life_screen', dyn.screens.lifeTexture); }
   if (dyn.stake) swapScreen('stake_control_face', dyn.stake.texture);
   for (const m of layout.monitors) {   // faint glow from each flush display

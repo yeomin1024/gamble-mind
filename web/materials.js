@@ -1,4 +1,4 @@
-// VERSION: v0.5.0 — 2026-12-05 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
+// VERSION: v0.5.1 — 2026-12-05 — 2nd audit images 27-36 (pending) · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
 // v0.4.0 — only the face/band images the GLBs do not carry are loaded here; all other
 //   surfaces keep the GLB's embedded images (docs/all-surface-texture-audit.md)
 // v0.3.0 — material set for the GLB-based scene
@@ -23,8 +23,14 @@ export const IMAGE_FILES = {
   darkGlass: 'prop_dark_glass', bakelite: 'prop_black_bakelite', blackout: 'room_blackout_concrete', cardboard: 'decor_cardboard_box',
   // already in the repo but never applied before v0.5.0 (docs/2026-12-05-final-implementation.md: coin tins)
   tin: 'tin_canister_side',
+  // 2nd full pass (user 2026-12-05 "술잔, 술병, 돋보기, 카드, 전광판 … 눈에 보이는 모든 부분"): code-drawn screens get an
+  // image underneath, and parts that borrowed an unrelated shared image get their own
+  chrome: 'prop_worn_chrome', cork: 'prop_bottle_cork', pack: 'prop_cigarette_pack', foil: 'prop_pack_foil', elastic: 'prop_elastic_band',
+  brownGlass: 'prop_bottle_glass_brown', ledPanel: 'screen_led_panel', crtGlass: 'crt_screen_glass',
+  drum: 'decor_oil_drum_side', galv: 'decor_galvanized_metal',
 };
-export const PENDING_IMAGES = ['shortPanel', 'copper', 'redWire', 'darkGlass', 'bakelite', 'blackout', 'cardboard'];
+export const PENDING_IMAGES = ['shortPanel', 'copper', 'redWire', 'darkGlass', 'bakelite', 'blackout', 'cardboard',
+  'chrome', 'cork', 'pack', 'foil', 'elastic', 'brownGlass', 'ledPanel', 'crtGlass', 'drum', 'galv'];
 
 function loadImage(src) {
   return new Promise(res => {
@@ -152,12 +158,18 @@ export function buildLibrary(imgs, aniso) {
   }
   if (imgs.shortPanel) face('shortPanel', { rough: 0.7, metal: 0.3 }); else L.shortPanel = null;
   if (imgs.cardboard) surf('cardboard', { scale: [0.6, 0.6, 0.6], rough: 0.95 }, '#000'); else L.cardboard = null;
+  for (const [key, opt] of [['chrome', { scale: [0.05, 0.05, 0.05], rough: 0.4, metal: 0.8 }], ['pack', { scale: [0.09, 0.09, 0.09], rough: 0.8 }], ['cork', { scale: [0.04, 0.04, 0.04], rough: 0.9 }],
+    ['foil', { scale: [0.04, 0.04, 0.04], rough: 0.35, metal: 0.6 }], ['elastic', { scale: [0.05, 0.05, 0.05], rough: 0.85 }],
+    ['galv', { scale: [0.35, 0.35, 0.35], rough: 0.6, metal: 0.6 }]]) {
+    if (imgs[key]) surf(key, opt, '#000'); else L[key] = null;
+  }
   // images laid on the GLB's own UVs (glTF convention: no vertical flip)
   L.uvTex = {};
-  for (const key of ['tin', 'darkGlass', 'bakelite', 'blackout']) {
+  for (const key of ['tin', 'darkGlass', 'bakelite', 'blackout', 'brownGlass', 'drum']) {
     if (!imgs[key]) continue;
     const t = makeTex(imgs[key], { aniso }); t.flipY = false; t.name = IMAGE_FILES[key]; L.uvTex[key] = t;
   }
+  L.screenImgs = { ledPanel: imgs.ledPanel || null, crtGlass: imgs.crtGlass || null };   // drawn under the live canvases (screens.js)
   L.bulb = new THREE.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb45a', emissiveIntensity: 6, roughness: 0.3 });
   return L;
 }
