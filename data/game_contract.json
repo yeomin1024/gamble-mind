@@ -25,7 +25,8 @@
     "life_monitor_side": "right",
     "opponent_color": "red",
     "player_color": "green",
-    "center_monitors": 0
+    "center_monitors": 0,
+    "shared_stake_control": true
   },
   "provisional_for_first_playable": {
     "commit_simultaneously": true,
@@ -39,6 +40,7 @@
     "cheat_skills": "not implemented until rules approved"
   },
   "open_decisions": [
+    "Confirm stake authorization, limits and how it modifies round damage.",
     "Confirm which of the ten tabletop items can contain a cheat device.",
     "Specify cheat actions, costs, counterplay and discovery penalties.",
     "Opponent model and AI difficulty are outside the final room/table images.",

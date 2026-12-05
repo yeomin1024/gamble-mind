@@ -797,6 +797,30 @@
       "color": "#e2dfd1"
     }
   ],
+  "stake_control": {
+    "id": "stake_control",
+    "position": [
+      0,
+      0.85,
+      0
+    ],
+    "size": [
+      0.52,
+      0.06,
+      0.23
+    ],
+    "face_y": 0.85,
+    "preview_range": [
+      1,
+      5
+    ],
+    "preview_default": 1,
+    "faces": [
+      "opponent",
+      "player"
+    ],
+    "texture": "stake_control.svg"
+  },
   "monitors": [
     {
       "id": "stock",

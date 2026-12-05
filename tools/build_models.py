@@ -60,7 +60,7 @@ def texmat(name):
     m=material('ui_'+name,'#ffffff',.9)
     n=m.node_tree.nodes.new('ShaderNodeTexImage'); n.image=bpy.data.images.load(str(R/'assets/ui'/f'{name}.png')); n.image.pack()
     p=m.node_tree.nodes.get('Principled BSDF'); m.node_tree.links.new(n.outputs['Color'],p.inputs['Base Color'])
-    if name.startswith('monitor') or name in ['clear','unchecked','found']:
+    if name=='stake_control' or name.startswith('monitor') or name in ['clear','unchecked','found']:
         m.node_tree.links.new(n.outputs['Color'],p.inputs['Emission Color']); p.inputs['Emission Strength'].default_value=.4
     m.node_tree.links.new(n.outputs['Alpha'],p.inputs['Alpha']); m.surface_render_method='DITHERED'; m.use_backface_culling=True
     T[name]=m; return m
@@ -82,7 +82,14 @@ for x in [-1.81,1.81]:
     box('leg',(x,.33,z),(.20,.66,.20),M['wood'],.025)
     box('corner_plate',(x,.958,z),(.30,.025,.30),M['iron'],.008)
 box('front_apron',(0,.58,1.25),(4.05,.25,.13),M['wood'],.01)
-box('divider',D['table']['divider_position'],D['table']['divider_size'],M['iron'])
+for sign in [-1,1]:
+    box('divider',(sign*.975,.862,0),(1.43,.008,.014),M['iron'])
+stake=D['stake_control']
+width,thickness,depth=stake['size']
+face_y=stake['face_y']
+box('stake_control_housing',(0,face_y-thickness/2,0),stake['size'],M['iron'],.004)
+quad('stake_control_face',(0,face_y+.0005,0),width-.012,depth-.008,
+     texmat('stake_control'),rx=-90)
 for x in [-1.05,1.05]:
     for j in range(5):ring('shackle_chain',(x,.57-j*.055,1.39),.035,.008,M['iron'],j%2==0)
     ring('front_shackle',(x,.23,1.39),.10,.018,M['iron'],True)
@@ -177,13 +184,13 @@ for x,w in [(-2.2875,3.225),(2.2875,3.225)]:
 box('door_header',(0,2.9,3.5),(1.35,.8,.20),M['concrete'])
 props=json.loads((R/'data/room_props.json').read_text())
 wall_fixtures={
-    'intake_lockers','evidence_drawers','service_cabinet','tool_rack',
+    'intake_lockers','evidence_drawers','shock_prop_cabinet','tool_rack',
     'breaker_column','intake_boxes','junction_stack',
 }
 for p in props:
     if p['id'] in wall_fixtures or p['id'].endswith('_chair'):
         continue
-    if p['id'] not in ['storage_cage','restraint_chair','pendant','chain_hoist','wall_cables','signal_console','relay_tower']:
+    if p['id'] not in ['storage_cage','restraint_chair','pendant','chain_hoist','wall_cables']:
         box(p['id'],p['position'],p['size'],M['iron'],.015)
 # Enclosed storage cage with continuous framing and barred returns.
 for x in [-3.55,-2.95]:
@@ -219,6 +226,8 @@ for p in props:
     inward=1 if x<0 else -1
     face=x+inward*w/2
     box(name+'_body',(x,y,z),(w,h,d),M['iron'],.018)
+    if name=='shock_prop_cabinet':
+        continue
     count=2 if name=='intake_lockers' else 4 if name=='evidence_drawers' else 3
     for j in range(count):
         across=(j-(count-1)/2)*d/count if name=='intake_lockers' else 0
@@ -227,40 +236,60 @@ for p in props:
         dh=h-.10 if name=='intake_lockers' else h/count-.036
         box(name+'_panel',(face,level,z+across),(.028,dh,dw),M['black'],.009)
         box(name+'_handle',(face+inward*.026,level+.04,z+across+dw*.27),(.039,.08,.037),M['iron'],.006)
-        if name in ('service_cabinet','breaker_column','junction_stack'):
+        if name in ('shock_prop_cabinet','breaker_column','junction_stack'):
             box(name+'_pilot',(face+inward*.019,level+.06,z-.14),(.009,.026,.025),M['red'])
         if name=='tool_rack':
             for offset in [-.33,0,.33]:
                 ring('rack_hanging_loop',(face+inward*.04,level,z+offset),.057,.010,M['iron'],True).rotation_euler.z=math.pi/2
 
-# Floor-standing silhouettes close to the opponent, with closed fictional housings.
-room_prop_by_id={p['id']:p for p in props}
-machine_finish=room_texture('iron_rust')
-for name in ['signal_console','relay_tower']:
-    p=room_prop_by_id[name]
-    x,y,z=p['position']
-    w,h,d=p['size']
-    face=z+d/2
-    box(name+'_plinth',(x,.055,z),(w,.11,d),M['iron'],.012)
-    box(name+'_body',(x,(h+.11)/2,z),(w-.045,h-.11,d-.035),M['iron'],.025)
-    quad(name+'_weathered_skin',(x,.86,face-.016),w-.09,1.30,machine_finish)
-    for dx in [-(w-.13)/2,(w-.13)/2]:
-        box(name+'_upright',(x+dx,h*.50,face-.005),(.06,h-.12,.056),M['iron'],.008)
-    box(name+'_panel',(x,h-.32,face-.022),(w-.09,.44,.045),M['black'],.012)
-    if name=='signal_console':
-        box(name+'_screen',(x,h-.25,face+.002),(.36,.15,.009),M['black'],.008)
-        for j in range(8):
-            box(name+'_trace_segment',(x-.135+j*.038,h-.26+math.sin(j*1.75)*.018,face+.009),(.025,.014,.008),M['red'])
-    else:
-        for dx in [-.13,.13]:
-            dial=cylinder(name+'_dial',(x+dx,h-.23,face+.009),.072,.022,M['paper'])
-            dial.rotation_euler.x=math.pi/2
-            needle=box(name+'_needle',(x+dx,h-.23,face+.025),(.012,.085,.008),M['black'])
-            needle.rotation_euler.y=.46
-    for dx in [-.14,0,.14]:
-        box(name+'_indicator',(x+dx,h-.46,face+.008),(.025,.022,.015),M['red'])
-    for j in range(4):
-        box(name+'_vent',(x,.29+j*.058,face-.006),(.34,.021,.018),M['black'])
+# Closed theatrical cabinet face. The leads are visual scene props.
+quad('shock_prop_face',(3.021,.98,-1.89),1.12,1.30,room_texture('relay_cabinet_front'),ry=-90)
+for z in [-2.23,-2.01,-1.79,-1.57]:
+    box('bundled_lead_cover',(3.015,.38,z),(.09,.12,.09),M['iron'],.008)
+
+def decorative_cable(name,points,radius,finish):
+    cable=bpy.data.curves.new(name,'CURVE')
+    cable.dimensions='3D'
+    cable.bevel_depth=radius
+    cable.bevel_resolution=2
+    spline=cable.splines.new('BEZIER')
+    spline.bezier_points.add(len(points)-1)
+    for point,position in zip(spline.bezier_points,points):
+        point.co=xyz(position)
+        point.handle_left_type=point.handle_right_type='AUTO'
+    obj=bpy.data.objects.new(name,cable)
+    active.objects.link(obj)
+    cable.materials.append(finish)
+    bpy.context.view_layer.objects.active=obj
+    obj.select_set(True)
+    bpy.ops.object.convert(target='MESH')
+    obj.select_set(False)
+
+cable_rubber=material('aged_cable_rubber','#35241e',.94)
+for direction,owner in [(-1,'opponent'),(1,'player')]:
+    for i in range(3):
+        offset=(i-1)*.10
+        decorative_cable(owner+'_decorative_lead',[
+            (3.00,.39,-1.93+offset),(2.84,.17,-1.83+offset),
+            (2.72+offset,.075,-1.28),(2.63+offset,.085,.37 if direction>0 else -1.95),
+            (2.53+offset,.07,direction*2.33),(1.62,.08,direction*2.65+offset),
+            (.78,.08,direction*2.42+offset),(.43,.21,direction*2.32+offset),
+            (.30,.46,direction*2.26+offset),
+        ],.018+i*.004,cable_rubber)
+for i in range(4):
+    shift=(i-1.5)*.13
+    decorative_cable('sagging_overhead_bundle',[
+        (3.45,3.08,-2.48+shift),(2.22,2.68+shift,-2.55),
+        (.43,2.48-shift,-2.78+shift),(-1.51,2.59+shift,-2.89),
+        (-3.52,3.07,-2.50+shift),
+    ],.018+i*.004,cable_rubber)
+for i in range(3):
+    decorative_cable('right_wall_droop',[
+        (3.51,2.97,.64+i*.18),(3.22,2.48,.23+i*.13),
+        (3.07,1.83,-.38+i*.16),(3.03,1.05,-1.22+i*.09),
+        (3.02,.43,-1.54-i*.14),
+    ],.019,cable_rubber)
+
 # Brackets and mounts tie the suspended props into the existing walls.
 for z in [-.43,-.07]:
     box('phone_shelf_bracket',(-3.52,.91,z),(.38,.24,.045),M['iron'])

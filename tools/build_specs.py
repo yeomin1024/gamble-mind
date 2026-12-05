@@ -37,12 +37,15 @@ layout={'version':'2026-12-04-final','units':'meters','coordinates':{'up':'+Y','
  'slots':slots,
  'cards':[{'id':f'{owner}_{choice}','owner':owner,'choice':choice,'position':[x,1.05,z],'rotation_y_degrees':rot,'visible_surface_from_player':'front' if owner=='player' else 'back'} for owner,z,rot in [('opponent',-1.02,180),('player',1.02,0)] for choice,x in zip(['rock','paper','scissors'],[-.25,0,.25])],
  'result_slots':[{'id':'opponent_result','position':[0,.853,-.32],'size':[.25,.002,.37],'color':'#e2dfd1'},{'id':'player_result','position':[0,.853,.32],'size':[.25,.002,.37],'color':'#e2dfd1'}],
+ 'stake_control':{'id':'stake_control','position':[0,.85,0],'size':[.52,.06,.23],
+                  'face_y':.85,'preview_range':[1,5],'preview_default':1,
+                  'faces':['opponent','player'],'texture':'stake_control.svg'},
  'monitors':[{'id':'stock','position':[-1.88, .82,0],'size':[.40,.06,1.86],'rotation_x_degrees':90,'texture':'monitor_stock.svg'},{'id':'life','position':[1.88, .82,0],'size':[.40,.06,1.86],'rotation_x_degrees':90,'texture':'monitor_life.svg'}],
  'room':{'interior_size':[7.4,3.3,6.8],'wall_thickness':.20,'floor_y':0,'rear_z':-3.4,'front_z':3.4},
  'cameras':{'table_review':{'position':[0,3.65,3.6],'target':[0,.75,0],'fov':45},'room_review':{'position':[0,1.75,3.0],'target':[0,1.6,-2.2],'fov':78}},
  'colors':{'opponent':'#db2d20','player':'#67c33b','unchecked':'#8c887d','clear':'#67c33b','found':'#db2d20'}}
 dump('data/layout.json',layout)
-dump('data/game_contract.json',{'confirmed':{'choices':['rock','paper','scissors'],'stock_per_choice':3,'life_per_side':5,'card_faces_visible_to_owner_only':True,'displayed_cards_per_side':3,'marked_item_slots':24,'groups':4,'slots_per_group':[3,2],'inspection_states':['unchecked','clear','found'],'monitor_count':2,'stock_monitor_side':'left','life_monitor_side':'right','opponent_color':'red','player_color':'green','center_monitors':0},'provisional_for_first_playable':{'commit_simultaneously':True,'reveal_only_after_both_locked':True,'consume_both_choices_on_tie':True,'loser_loses_life':1,'tie_life_loss':0,'all_stock_exhausted':'compare remaining life; equal = draw','inspection_budget_per_round':1,'inspection_scope':'10 occupied item slots per side; two spare slots per side','cheat_skills':'not implemented until rules approved'},'open_decisions':['Confirm which of the ten tabletop items can contain a cheat device.','Specify cheat actions, costs, counterplay and discovery penalties.','Opponent model and AI difficulty are outside the final room/table images.','Confirm stock exhaustion and tie policies before shipping.']})
+dump('data/game_contract.json',{'confirmed':{'choices':['rock','paper','scissors'],'stock_per_choice':3,'life_per_side':5,'card_faces_visible_to_owner_only':True,'displayed_cards_per_side':3,'marked_item_slots':24,'groups':4,'slots_per_group':[3,2],'inspection_states':['unchecked','clear','found'],'monitor_count':2,'stock_monitor_side':'left','life_monitor_side':'right','opponent_color':'red','player_color':'green','center_monitors':0,'shared_stake_control':True},'provisional_for_first_playable':{'commit_simultaneously':True,'reveal_only_after_both_locked':True,'consume_both_choices_on_tie':True,'loser_loses_life':1,'tie_life_loss':0,'all_stock_exhausted':'compare remaining life; equal = draw','inspection_budget_per_round':1,'inspection_scope':'10 occupied item slots per side; two spare slots per side','cheat_skills':'not implemented until rules approved'},'open_decisions':['Confirm stake authorization, limits and how it modifies round damage.','Confirm which of the ten tabletop items can contain a cheat device.','Specify cheat actions, costs, counterplay and discovery penalties.','Opponent model and AI difficulty are outside the final room/table images.','Confirm stock exhaustion and tie policies before shipping.']})
 
 # SVGs use fixed viewBoxes; standalone assets are editable and importable by Godot.
 def svg(w,h,body,bg=None):
@@ -50,6 +53,16 @@ def svg(w,h,body,bg=None):
 def rect(x,y,w,h,fill='none',stroke='#b9c5c1',sw=2,rx=0): return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"/>'
 def text(x,y,s,size=18,color='#dde5df'): return f'<text x="{x}" y="{y}" font-family="sans-serif" font-size="{size}" fill="{color}">{html.escape(str(s))}</text>'
 def line(x1,y1,x2,y2,color='#71857a',sw=2): return f'<path d="M{x1},{y1} L{x2},{y2}" stroke="{color}" stroke-width="{sw}" fill="none"/>'
+stake_face=''
+for j,mark in enumerate(['M 50 52 H 108','M 106 23 V 81','M 50 52 H 108 M 79 28 V 76']):
+ x=12+j*166
+ stake_face+=rect(x,5,158,98,'#101712','#67c33b',3,9)
+ stake_face+=f'<path transform="translate({x} 0)" d="{mark}" stroke="#67c33b" stroke-width="8" stroke-linecap="round" fill="none"/>'
+stake_art=stake_face.replace('#67c33b','#e8624f')
+stake_art=f'<g transform="translate(520 110) rotate(180)">{stake_art}</g>'
+stake_art+=f'<g transform="translate(0 120)">{stake_face}</g>'
+write('assets/ui/stake_control.svg',svg(520,230,stake_art,'#080c09'))
+
 paths={
  'rock':'M28 85 L19 63 Q14 52 22 48 L30 52 L30 30 Q30 20 39 23 L42 41 L43 20 Q46 12 54 20 L56 42 L60 21 Q66 15 71 23 L72 45 L78 30 Q85 26 89 34 L87 64 L75 85 Z M30 52 L55 54 L64 65 M41 42 L75 47',
  'paper':'M32 85 L13 55 Q10 48 17 46 L30 58 L28 26 Q28 18 36 20 L42 48 L42 15 Q44 7 51 13 L54 46 L59 15 Q64 9 70 17 L68 49 L77 26 Q83 20 88 28 L80 64 L68 85 Z',
@@ -96,12 +109,16 @@ for c in layout['cards']:
  b+=rect(x,y,.22*S,.09*S,'#9c8b68')+text(x,y-12,c['choice'][0].upper(),16)
 for r in layout['result_slots']:
  x,y=mapxz(-.125,r['position'][2]-.185); b+=rect(x,y,.25*S,.37*S,'none',r['color'],3)
-b+=line(*mapxz(-1.69,0),*mapxz(1.69,0),'#a68b5b',3)
+for left,right in [(-1.69,-.26),(.26,1.69)]:
+ b+=line(*mapxz(left,0),*mapxz(right,0),'#a68b5b',3)
+x,y=mapxz(-.26,-.115)
+b+=rect(x,y,.52*S,.23*S,'#111c16','#b99d68',3)+text(x+7,y+34,'STAKE',16)
+
 for m in layout['monitors']:
  x,y=mapxz(m['position'][0]-.20,-.90); b+=rect(x,y,.40*S,1.8*S,'#101914','#8c887d')+text(x+5,y+200,m['id'].upper(),15)
 b+=line(125,95,1175,95)+text(555,83,'4.20 m',22)+text(36,470,'2.70 m',20)
 b+=text(35,865,'24 WHITE LINE slots = 4 banks x (3 columns x 2 rows). Each slot 0.36 x 0.44 m. Numbers match the tabletop item sheet.',18)
-b+=text(35,898,'Cards upright: 0.22 x 0.34 m. Flat result outlines: 0.25 x 0.37 m. See layout.json for all center coordinates.',18)
+b+=text(35,898,'Cards upright: 0.22 x 0.34 m. Flat result outlines: 0.25 x 0.37 m. Shared stake control: 0.52 x 0.23 m, flush at Y = 0.85 m.',18)
 write('blueprints/table-top.svg',svg(1300,940,b,'#111b20'))
 
 b=text(35,38,'TABLE ELEVATIONS / SECTION | proposed modeling dimensions in meters',24)
@@ -129,15 +146,13 @@ room_props=[
  {'id':'player_chair','position':[0,.82,1.97],'size':[.79,1.64,.82]},
  {'id':'intake_lockers','position':[-3.36,1.02,1.68],'size':[.62,2.04,1.60]},
  {'id':'evidence_drawers','position':[-3.36,.52,.53],'size':[.60,1.04,.66]},
- {'id':'service_cabinet','position':[3.35,.85,-1.89],'size':[.62,1.70,1.26]},
+ {'id':'shock_prop_cabinet','position':[3.35,.85,-1.89],'size':[.62,1.70,1.26]},
  {'id':'tool_rack','position':[3.40,1.23,1.48],'size':[.50,2.46,1.43]},
  {'id':'breaker_column','position':[3.43,1.22,2.76],'size':[.43,2.44,.72]},
  {'id':'intake_boxes','position':[-3.39,.40,2.95],'size':[.54,.80,.70]},
  {'id':'junction_stack','position':[3.48,1.19,-2.96],'size':[.34,2.38,.66]},
  {'id':'cctv','position':[3.1,2.8,-2.0],'size':[.22,.18,.40]},
  {'id':'pendant','position':[0,2.8,.0],'size':[.50,.30,.50]},
- {'id':'signal_console','position':[-1.93,1.055,-2.09],'size':[1.08,2.11,.78]},
- {'id':'relay_tower','position':[1.93,1.15,-2.09],'size':[1.02,2.30,.78]},
  {'id':'wall_cables','position':[3.41,2.63,-.90],'size':[.20,.48,3.1]}]
 dump('data/room_props.json',room_props)
 b=text(35,38,'ENCLOSED ROOM PLAN | 7.40 x 6.80 x 3.30 m | NO CORRIDOR',24)
@@ -150,24 +165,18 @@ for p in room_props:
   continue
  label=p['id'].replace('_',' ')
  b+=rect(rx+(x-w/2)*rs,rz+(z-d/2)*rs,w*rs,d*rs,'#494940','#8d9d91')+text(rx+x*rs-30,rz+z*rs,label,11)
-for x,label in [(-1.93,'A'),(1.93,'B')]:
- b+=text(rx+x*rs-7,rz-2.62*rs,label,24,'#f6c986')
 b+=text(rx-54,rz-2.57*rs,'OPPONENT',16)+text(rx-39,rz+2.60*rs,'PLAYER',16)
+for z in [-1.97,1.97]:
+ points=[(rx+x*rs,rz+zz*rs) for x,zz in [(3.0,-1.89),(2.80,-1.89),(2.80,z),(.38,z)]]
+ b+='<polyline points="'+' '.join(f'{x},{y}' for x,y in points)+'" fill="none" stroke="#ecc47c" stroke-width="3" stroke-dasharray="7 5"/>'
 b+=text(55,835,'Centered door on +Z wall. Two chairs align with the table centerline.',18)
-b+=text(55,865,'A and B have independent floor bases. The black central sightline remains open.',18)
-b+=text(980,35,'OPPONENT-SIDE EQUIPMENT',20)
-for i,(label,width,height) in enumerate([('A  Signal console',1.08,2.11),('B  Relay tower',1.02,2.30)]):
- x=980+i*255
- top=435-height*170
- b+=rect(x,top,width*170,height*170,'#404745','#c4a676',3)
- b+=rect(x+12,top+20,width*170-24,50,'#101914','#8c887d')
- if i==1:
-  for dx in [58,112]:
-   b+=f'<circle cx="{x+dx}" cy="{top+45}" r="13" fill="#c4a676"/>'
-   b+=line(x+dx,top+45,x+dx+6,top+36,color='#283335')
- for j in range(3): b+=rect(x+15+j*22,top+85,12,10,'#c9884f','#c9884f')
- b+=line(x-12,435,x+width*170+12,435)
- b+=text(x,468,label,17)+text(x,493,f'{width:.2f} W × {height:.2f} H × 0.78 D m',14)
+b+=text(55,865,'Dashed lines: decorative cable bundles along the right wall and behind the chairs.',18)
+b+=text(980,35,'SHARED STAKE CONTROL | TOP',20)
+b+=f'<g transform="translate(980 102) scale(.91)">{stake_art}</g>'
+b+=text(980,85,'Opponent reads the far row from the other side.',17)
+b+=text(980,338,'Player reads the near row. Both show the same stake.',17)
+b+=text(980,378,'− / + adjust stake in the Godot viewer.',17)
+b+=text(980,410,'520 × 230 mm. Surface flush with felt at Y = 0.85 m.',17)
 b+=text(980,570,'STORAGE CAGE | PLAN DETAIL',20)
 cx,cy=1010,610
 b+=rect(cx,cy,120,232,'#283335','#c4a676',4)

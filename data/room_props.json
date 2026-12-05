@@ -156,7 +156,7 @@
     ]
   },
   {
-    "id": "service_cabinet",
+    "id": "shock_prop_cabinet",
     "position": [
       3.35,
       0.85,
@@ -244,32 +244,6 @@
       0.5,
       0.3,
       0.5
-    ]
-  },
-  {
-    "id": "signal_console",
-    "position": [
-      -1.93,
-      1.055,
-      -2.09
-    ],
-    "size": [
-      1.08,
-      2.11,
-      0.78
-    ]
-  },
-  {
-    "id": "relay_tower",
-    "position": [
-      1.93,
-      1.15,
-      -2.09
-    ],
-    "size": [
-      1.02,
-      2.3,
-      0.78
     ]
   },
   {

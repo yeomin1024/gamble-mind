@@ -9,6 +9,16 @@ var work_light := false
 var mode := 0
 var key_light: SpotLight3D
 var layout: Dictionary
+var stake_value: int
+var stake_face_material: StandardMaterial3D
+var stake_svg: String
+const STAKE_DIGITS := {
+	1: "M 106 23 V 81",
+	2: "M 55 23 H 106 V 52 H 55 V 81 H 106",
+	3: "M 55 23 H 106 V 81 H 55 M 55 52 H 106",
+	4: "M 55 23 V 52 H 106 M 106 23 V 81",
+	5: "M 106 23 H 55 V 52 H 106 V 81 H 55",
+}
 
 func vector(value: Array) -> Vector3:
 	return Vector3(value[0], value[1], value[2])
@@ -18,6 +28,13 @@ func _ready() -> void:
 	table = load("res://assets/models/table_blockout.glb").instantiate()
 	table.name = "Table"
 	add_child(table)
+	var stake_face := table.find_child("stake_control_face", true, false) as MeshInstance3D
+	if stake_face:
+		stake_face_material = StandardMaterial3D.new()
+		stake_face_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		stake_face.material_override = stake_face_material
+		stake_svg = FileAccess.get_file_as_string("res://assets/ui/stake_control.svg")
+		set_preview_stake(int(layout.stake_control.preview_default))
 	room = load("res://assets/models/room_blockout.glb").instantiate()
 	room.name = "Room"
 	add_child(room)
@@ -30,7 +47,7 @@ func _ready() -> void:
 	var anchors := Node3D.new()
 	anchors.name = "InteractionAnchors"
 	add_child(anchors)
-	for item in layout.slots + layout.cards + layout.result_slots:
+	for item in layout.slots + layout.cards + layout.result_slots + [layout.stake_control]:
 		var marker := Marker3D.new()
 		marker.name = item.id
 		marker.position = vector(item.position)
@@ -64,13 +81,13 @@ func _ready() -> void:
 		side_light.omni_range = 4.2
 		side_light.shadow_enabled = true
 		add_child(side_light)
-		var equipment_light := OmniLight3D.new()
-		equipment_light.position = Vector3(side * 1.88, 2.26, -1.12)
-		equipment_light.light_color = Color("e7aa6e") if side < 0 else Color("a5b1c2")
-		equipment_light.light_energy = 0.7
-		equipment_light.omni_range = 2.55
-		equipment_light.shadow_enabled = true
-		add_child(equipment_light)
+	var cabinet_light := OmniLight3D.new()
+	cabinet_light.position = Vector3(2.62, 1.71, -1.19)
+	cabinet_light.light_color = Color("ce9e80")
+	cabinet_light.light_energy = 0.65
+	cabinet_light.omni_range = 2.2
+	cabinet_light.shadow_enabled = true
+	add_child(cabinet_light)
 	camera = Camera3D.new()
 	camera.near = 0.05
 	camera.far = 30
@@ -85,11 +102,16 @@ func _ready() -> void:
 	add_child(canvas)
 	var args := OS.get_cmdline_user_args()
 	if "--smoke" in args:
-		assert(anchors.get_child_count() == 32, "Expected 24 item anchors, 6 cards and 2 result slots")
+		assert(anchors.get_child_count() == 33, "Expected 24 item anchors, 6 cards, 2 result slots and a stake control")
 		assert(table.get_child_count() > 0 and room.get_child_count() > 0)
+		assert(stake_face_material and stake_face_material.albedo_texture)
+		set_preview_stake(99)
+		assert(stake_value == int(layout.stake_control.preview_range[1]))
+		set_preview_stake(-1)
+		assert(stake_value == int(layout.stake_control.preview_range[0]))
 		for view in range(3):
 			set_view(view)
-		print("HANDOFF_SMOKE_OK: models loaded; 32 interaction anchors; 3 views")
+		print("HANDOFF_SMOKE_OK: models loaded; 33 interaction anchors and adjustable stake preview; 3 views")
 		get_tree().quit()
 	if "--capture" in args:
 		var index := args.find("--capture")
@@ -134,3 +156,25 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_F2: set_view(1)
 			KEY_F3: set_view(2)
 			KEY_L: toggle_work_light()
+
+func set_preview_stake(value: int) -> void:
+	var limits: Array = layout.stake_control.preview_range
+	stake_value = clampi(value, int(limits[0]), int(limits[1]))
+	var image := Image.new()
+	if image.load_svg_from_string(stake_svg.replace(STAKE_DIGITS[1], STAKE_DIGITS[stake_value])) == OK:
+		stake_face_material.albedo_texture = ImageTexture.create_from_image(image)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if not table.visible or not stake_face_material:
+		return
+	var plane := Plane(Vector3.UP, float(layout.stake_control.face_y))
+	var point = plane.intersects_ray(camera.project_ray_origin(event.position), camera.project_ray_normal(event.position))
+	if point == null or absf(point.x) > 0.25 or absf(point.z) > 0.105:
+		return
+	if absf(point.z) < 0.006 or absf(point.x) < 0.085:
+		return
+	var increase: bool = point.x * point.z > 0.0
+	set_preview_stake(stake_value + (1 if increase else -1))
+	get_viewport().set_input_as_handled()
