@@ -1,4 +1,5 @@
-// VERSION: v0.4.0 — 2026-12-05 — only the face/band images the GLBs do not carry are loaded here; all other
+// VERSION: v0.5.0 — 2026-12-05 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
+// v0.4.0 — only the face/band images the GLBs do not carry are loaded here; all other
 //   surfaces keep the GLB's embedded images (docs/all-surface-texture-audit.md)
 // v0.3.0 — material set for the GLB-based scene
 // Source of truth for geometry is now assets/models/{room,table}_blockout.glb (docs/2026-12-05-final-implementation.md).
@@ -16,7 +17,14 @@ export const IMAGE_FILES = {
   iron: 'iron_rust', plate: 'iron_plate_rivets', door: 'door_steel_front', relay: 'relay_cabinet_front',
   apron: 'apron_suits', band: 'iron_band_rivets', vent: 'vent_grille', fan: 'wall_fan_housing',
   crt: 'crt_monitor_front', cashbox: 'cashbox_front', jbox: 'junction_box_front',
+  // 합선기 (v0.5.0) — requested from ChatGPT (assets/textures/textures_chatgpt_v2.md); missing = pending, falls back
+  shortPanel: 'prop_short_circuit_panel', copper: 'prop_copper_terminal', redWire: 'prop_jumper_insulation_red',
+  // surface audit (audit.js, v0.5.0) — replace near-flat images and a stand-in
+  darkGlass: 'prop_dark_glass', bakelite: 'prop_black_bakelite', blackout: 'room_blackout_concrete', cardboard: 'decor_cardboard_box',
+  // already in the repo but never applied before v0.5.0 (docs/2026-12-05-final-implementation.md: coin tins)
+  tin: 'tin_canister_side',
 };
+export const PENDING_IMAGES = ['shortPanel', 'copper', 'redWire', 'darkGlass', 'bakelite', 'blackout', 'cardboard'];
 
 function loadImage(src) {
   return new Promise(res => {
@@ -35,8 +43,9 @@ export async function loadImages(onProgress) {
     out[k] = await loadImage(`assets/textures/${IMAGE_FILES[k]}.jpg`);
     onProgress?.(++done, keys.length);
   }));
-  const missing = keys.filter(k => !out[k]);
-  log('TEXTURE', { images_found: keys.length - missing.length, images_expected: keys.length, missing: missing.join(',') || 'none' },
+  const missing = keys.filter(k => !out[k] && !PENDING_IMAGES.includes(k));
+  const pending = PENDING_IMAGES.filter(k => !out[k]);
+  log('TEXTURE', { images_found: keys.length - missing.length - pending.length, images_expected: keys.length, missing: missing.join(',') || 'none', pending_chatgpt: pending.map(k => IMAGE_FILES[k]).join(',') || 'none' },
     missing.length ? 'WARNING' : 'INFO');
   return out;
 }
@@ -81,6 +90,7 @@ export function makeTex(src, { srgb = true, repeat = true, aniso = 8 } = {}) {
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   t.anisotropy = aniso;
+  if (!t.name && src.dataset?.key) t.name = src.dataset.key;
   t.needsUpdate = true;
   return t;
 }
@@ -115,7 +125,8 @@ export function buildLibrary(imgs, aniso) {
   const L = {};
   const surf = (key, opts, fallback) => {
     if (imgs[key]) {
-      L[key] = triplanar(makeTex(seamFixed(imgs[key], key), { aniso }), { ...opts, name: key });
+      const tx = makeTex(seamFixed(imgs[key], key), { aniso }); tx.name = IMAGE_FILES[key];
+      L[key] = triplanar(tx, { ...opts, name: key });
       L[key].userData.source = 'image';
     } else {
       L[key] = new THREE.MeshStandardMaterial({ color: fallback, roughness: opts.rough ?? 0.9, metalness: opts.metal ?? 0 });
@@ -128,13 +139,25 @@ export function buildLibrary(imgs, aniso) {
   // one-piece face images
   const face = (key, opts = {}) => {
     if (!imgs[key]) { L[key] = null; return; }
-    L[key] = new THREE.MeshStandardMaterial({ map: makeTex(imgs[key], { repeat: false, aniso }), roughness: opts.rough ?? 0.8, metalness: opts.metal ?? 0.2, color: opts.color ?? '#ffffff' });
+    const tx = makeTex(imgs[key], { repeat: false, aniso }); tx.name = IMAGE_FILES[key];
+    L[key] = new THREE.MeshStandardMaterial({ map: tx, roughness: opts.rough ?? 0.8, metalness: opts.metal ?? 0.2, color: opts.color ?? '#ffffff' });
     L[key].userData.source = 'image';
     if (opts.redGlow) addRedGlow(L[key], imgs[key], aniso);
   };
   face('door'); face('relay', { redGlow: true }); face('crt', { rough: 0.6, metal: 0 }); face('fan');
   face('cashbox'); face('apron', { rough: 0.85, metal: 0 }); face('plate'); face('vent'); face('jbox', { color: '#8a8a8a' });
 
+  for (const [key, opt] of [['copper', { scale: [0.04, 0.04, 0.04], rough: 0.45, metal: 0.7 }], ['redWire', { scale: [0.05, 0.05, 0.05], rough: 0.6 }]]) {
+    if (imgs[key]) surf(key, opt, '#000'); else L[key] = null;
+  }
+  if (imgs.shortPanel) face('shortPanel', { rough: 0.7, metal: 0.3 }); else L.shortPanel = null;
+  if (imgs.cardboard) surf('cardboard', { scale: [0.6, 0.6, 0.6], rough: 0.95 }, '#000'); else L.cardboard = null;
+  // images laid on the GLB's own UVs (glTF convention: no vertical flip)
+  L.uvTex = {};
+  for (const key of ['tin', 'darkGlass', 'bakelite', 'blackout']) {
+    if (!imgs[key]) continue;
+    const t = makeTex(imgs[key], { aniso }); t.flipY = false; t.name = IMAGE_FILES[key]; L.uvTex[key] = t;
+  }
   L.bulb = new THREE.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb45a', emissiveIntensity: 6, roughness: 0.3 });
   return L;
 }

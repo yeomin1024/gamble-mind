@@ -1,4 +1,5 @@
-// VERSION: v0.4.0 — 2026-12-05 — keep GLB embedded images everywhere, unlit back wall only, decor + cable/chain fixes (decor.js)
+// VERSION: v0.5.0 — 2026-12-05 — 합선기 (short_circuiter) built in code for slots without GLB meshes (items.js); data-driven checks
+// v0.4.0 — keep GLB embedded images everywhere, unlit back wall only, decor + cable/chain fixes (decor.js)
 // v0.3.1 — model loading without data:/blob: fetches (claude.ai artifact CSP)
 // v0.3.0 — GLB-based room + table (latest main) with textured surfaces
 // Geometry = assets/models/room_blockout.glb + table_blockout.glb exactly as committed (they already
@@ -10,6 +11,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { buildDecor } from './decor.js';
+import { buildShortCircuiter } from './items.js';
 import { log } from './log.js';
 
 // Loading never fetch()es a data: or blob: URL — the claude.ai artifact page blocks both (connect-src),
@@ -81,6 +83,30 @@ export async function loadGLB(url, onProgress) {
 
 const SLOT_RE = /^(opponent|player)_(left|right)_r\dc\d_/;
 
+// cylindrical unwrap for an upright cylinder (u = angle around Y, v = height); caps get the top/bottom rows
+function cylUV(geo) {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  g.computeBoundingBox();
+  const p = g.attributes.position, bb = g.boundingBox, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, h = bb.max.y - bb.min.y || 1;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { uv[i * 2] = Math.atan2(p.getX(i) - cx, p.getZ(i) - cz) / (2 * Math.PI) + 0.5; uv[i * 2 + 1] = (p.getY(i) - bb.min.y) / h; }
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < p.count; t += 3) {   // caps (normal ≈ ±Y): planar patch from the image's middle third
+    a.fromBufferAttribute(p, t); b.fromBufferAttribute(p, t + 1); c.fromBufferAttribute(p, t + 2);
+    const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+    if (Math.abs(n.y) < 0.9) continue;
+    const r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) || 1;
+    for (let k = 0; k < 3; k++) { uv[(t + k) * 2] = 0.4 + (p.getX(t + k) - cx) / r * 0.3; uv[(t + k) * 2 + 1] = 0.5 + (p.getZ(t + k) - cz) / r * 0.45; uv[(t + k) * 2 + 1] += 9; }
+  }
+  for (let t = 0; t < p.count; t += 3) {   // triangles across the seam: lift the small-u corners by one turn
+    if (uv[t * 2 + 1] > 5) { for (let k = 0; k < 3; k++) uv[(t + k) * 2 + 1] -= 9; continue; }   // cap (already mapped)
+    const us = [uv[t * 2], uv[t * 2 + 2], uv[t * 2 + 4]];
+    if (Math.max(...us) - Math.min(...us) > 0.5) for (let k = 0; k < 3; k++) if (us[k] < 0.5) uv[(t + k) * 2] += 1;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
 export function dressWorld({ room, table }, L, layout, props, dyn) {
   const root = new THREE.Group(); root.name = 'World';
   root.add(room, table);
@@ -97,6 +123,7 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
     for (const k of new Set([orig, base, base2])) (meshes[k] ||= []).push(o);
   });
   const anim = [];
+  const meshesFor = (slotId) => Object.keys(meshes).some(k => k.startsWith(slotId + '_') && !/^_(paint(_\d)?|tag|badge|badge_plate)$/.test(k.slice(slotId.length)));
   const lights = {};
   const stats = { retextured: 0, faces: 0 };
 
@@ -152,8 +179,86 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   });
   L.bulb = L.bulbFrom || L.bulb;
 
+  // ---------- audit fixes (audit.js, v0.5.0) ----------
+  // a) coin tins: their own image (tin_canister_side.jpg, wrapped around X as the docs say) was never applied.
+  //    The blockout cylinder UVs are per-face, so lay a cylindrical unwrap: u = angle, v = height.
+  const audit = { tins: 0, darkGlass: 0, bakelite: 0, stretchFixed: 0, wall: 'glb image' };
+  if (L.uvTex.tin) {
+    const tinMat = new THREE.MeshStandardMaterial({ map: L.uvTex.tin, roughness: 0.55, metalness: 0.45, name: 'tin_canister_side' });
+    for (const o of byName('coin_tin')) { o.geometry = cylUV(o.geometry); o.material = tinMat; audit.tins++; }
+  }
+  // b) near-black 'dark_screen' image (prop_dark_lens.jpg reads as flat black): glass parts vs. plastic parts
+  root.traverse(o => {
+    if (!o.isMesh || o.material.name !== 'dark_screen') return;
+    const glass = /display|lens|screen/.test(o.name);
+    const t = glass ? L.uvTex.darkGlass : L.uvTex.bakelite;
+    if (!t) { o.material.userData.standIn = glass ? 'prop_dark_glass' : 'prop_dark_glass / prop_black_bakelite'; return; }
+    const key = glass ? 'darkGlass' : 'bakelite';
+    L['_' + key] ||= Object.assign(o.material.clone(), { map: t, name: t.name, roughness: glass ? 0.15 : 0.55, metalness: 0 });
+    o.material = L['_' + key]; audit[key]++;
+  });
+  // c) opponent back wall: textured near-black concrete instead of a flat black image (stays unlit, stays dark)
+  if (L.uvTex.blackout) {
+    L.uvTex.blackout.repeat.set(2, 1);   // left/right seamless image twice across → ~88 px/m (once = 62, audit limit 70)
+    for (const o of byName('opponent_wall')) { o.material.map = L.uvTex.blackout; o.material.needsUpdate = true; audit.wall = L.uvTex.blackout.name; }
+  }
+  // d) thin parts whose blockout UVs stretch the image > 4× (cage bars, leads, chair arms/straps, bands, grip ribs):
+  //    same embedded image, world-space triplanar at a small tile so the grain runs evenly
+  const STRETCH = [[/^cage_|^ceiling_pipe|^divider|^lamp_cage|_chair_leg|^cctv_wall_arm|^pendant_stem|^wall_rib|^wall_runner/, 0.35], [/_decorative_lead|^sagging_overhead_bundle/, 0.2],
+    [/_chair_(arm|strap)/, 0.4], [/_notebook_band$/, 0.08], [/_grip_rib$/, 0.06], [/^phone_handset/, 0.08]];
+  root.traverse(o => {
+    if (!o.isMesh || o.material.userData?.triScale) return;
+    const hit = STRETCH.find(([re]) => re.test(o.name));
+    if (!hit || !o.material.map) return;
+    const m = o.material, k = hit[1];
+    o.material = triFromEmbedded(m, [k, k, k], m.roughness, m.metalness); audit.stretchFixed++;
+  });
+  log('TEXTURE', { step: 'audit_fixes', coin_tins: audit.tins, dark_glass: audit.darkGlass, bakelite: audit.bakelite, back_wall: audit.wall, stretch_triplanar: audit.stretchFixed,
+    pending: ['darkGlass', 'bakelite', 'blackout'].filter(k => !L.uvTex[k]).join(',') || 'none' });
+
   // set dressing, cable re-routing and chain fix (decor.js)
   const decor = buildDecor({ root, table, byName, L, props, log, cuffs: dyn.cuffs, tri: (name, ...a) => triFromEmbedded(glbMat[name], ...a) });
+
+  // ---------- code-built items: prop slots whose GLB has no meshes for that prop (items.js) ----------
+  // The 합선기 is not in table_blockout.glb yet (tools/build_models.py branch needs a Blender run). Its slot only
+  // has the 4 white outline strips, so the viewer adds the item plus a tag and badge cloned from the left
+  // neighbour (r2c2), shifted by the slot offset. Materials: the ChatGPT images when present (materials.js
+  // PENDING_IMAGES), otherwise existing GLB images on triplanar so no face is drawn without an image.
+  const tiny = [0.08, 0.08, 0.08];
+  const standIn = (m, want) => { if (m) { m.userData.standIn = want; } return m; };   // audit.js flags STAND_IN
+  const scMats = () => ({
+    case: triFromEmbedded(glbMat.prop_blackened_steel, [0.12, 0.12, 0.12], 0.75, 0.45),
+    panel: L.shortPanel || standIn(triFromEmbedded(glbMat.prop_blackened_steel, tiny, 0.7, 0.4, '#9a958c'), 'prop_short_circuit_panel'),
+    copper: L.copper || standIn(triFromEmbedded(glbMat.iron_rust, [0.05, 0.05, 0.05], 0.45, 0.7, '#e0915a'), 'prop_copper_terminal'),
+    steel: triFromEmbedded(glbMat.iron, [0.05, 0.05, 0.05], 0.5, 0.8),
+    redGuard: triFromEmbedded(glbMat.red, tiny, 0.55, 0.1),
+    redWire: L.redWire || standIn(triFromEmbedded(glbMat.room_cable_jacket, [0.05, 0.05, 0.05], 0.6, 0, '#d03020'), 'prop_jumper_insulation_red'),
+    blackWire: triFromEmbedded(glbMat.room_cable_jacket, [0.05, 0.05, 0.05], 0.6, 0),
+  });
+  const built = [];
+  for (const slot of layout.slots) {
+    if (!slot.prop || byName(`${slot.id}_${slot.prop}`).length || meshesFor(slot.id, slot.prop)) continue;
+    if (slot.prop !== 'short_circuiter') { log('ITEM', { slot: slot.id, prop: slot.prop, built: 'no builder' }, 'WARNING'); continue; }
+    const dims = dyn.itemDims?.[slot.prop];
+    if (!dims) { log('ITEM', { slot: slot.id, prop: slot.prop, error: 'size missing in data/table_items.json' }, 'WARNING'); continue; }
+    const g = buildShortCircuiter(slot, dims, scMats());
+    table.add(g);
+    // tag + badge from the neighbour slot in the same row
+    const nb = layout.slots.find(x => x.group === slot.group && x.row === slot.row && x.column === slot.column - 1);
+    let extras = 0;
+    if (nb) {
+      const dx = slot.position[0] - nb.position[0], dz = slot.position[2] - nb.position[2];
+      for (const part of ['tag', 'badge_plate', 'badge']) for (const src of byName(`${nb.id}_${part}`)) {
+        const c = src.clone(); c.name = `${slot.id}_${part}`;
+        src.getWorldPosition(c.position); c.position.x += dx; c.position.z += dz;
+        src.getWorldQuaternion(c.quaternion); src.getWorldScale(c.scale);
+        root.add(c); extras++;
+      }
+    }
+    built.push(slot.id);
+    log('ITEM', { slot: slot.id, prop: slot.prop, source: 'code (items.js)', parts: g.children.length, tag_badge: extras,
+      images: ['shortPanel', 'copper', 'redWire'].map(k => `${k}:${L[k] ? 'image' : 'fallback'}`).join(',') });
+  }
 
   // glass / liquid: keep the GLB's transparent material + image, just make it read as glass
   table.traverse(o => {
@@ -199,7 +304,7 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   // CRT static inside the bezel's screen opening (opening ≈ x 7–93 %, y 7–76 % of the image)
   if (crtFace && dyn.staticScreen) {
     const { width: w, height: h } = crtFace.geometry.parameters;
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.84, h * 0.67), new THREE.MeshBasicMaterial({ map: dyn.staticScreen.texture, toneMapped: false, color: '#9aa6a0' }));
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.84, h * 0.67), new THREE.MeshBasicMaterial({ map: dyn.staticScreen.texture, toneMapped: false, color: '#9aa6a0', name: 'runtime_crt_static', userData: { runtime: true } }));
     scr.position.set(0, h * 0.085, 0.002); crtFace.add(scr);
     const gl = new THREE.PointLight('#a9c4d0', 0.35, 1.6, 2); gl.position.set(0, 0, 0.4); crtFace.add(gl);
   }
@@ -236,7 +341,7 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   band(2.7, [2.102, 0.9, 0], Math.PI / 2); band(2.7, [-2.102, 0.9, 0], Math.PI / 2);
 
   // ---------- dynamic displays ----------
-  const swapScreen = (n, tex) => { for (const o of byName(n)) o.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); };
+  const swapScreen = (n, tex) => { for (const o of byName(n)) o.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, name: 'runtime_' + n, userData: { runtime: true } }); };
   if (dyn.screens) { swapScreen('stock_screen', dyn.screens.stockTexture); swapScreen('life_screen', dyn.screens.lifeTexture); }
   if (dyn.stake) swapScreen('stake_control_face', dyn.stake.texture);
   for (const m of layout.monitors) {   // faint glow from each flush display
@@ -289,7 +394,7 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   const check = {
     meshes: names.length, retextured: stats.retextured, face_images: stats.faces, decor: decor.group.children.length, decor_overlaps: decor.overlaps.length,
     cards: cardsFront, item_slots_filled: itemSlots.size, item_slots_expected: propSlots.length,
-    empty_slots: layout.slots.length - propSlots.length, outlines, missingProps,
+    empty_slots: layout.slots.length - propSlots.length, slots_total: layout.slots.length, code_built: built, outlines, missingProps,
     opponentFaceVisible: false,
   };
   return {

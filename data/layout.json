@@ -211,7 +211,7 @@
         0.002,
         0.44
       ],
-      "prop": null,
+      "prop": "short_circuiter",
       "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",
@@ -535,7 +535,7 @@
         0.002,
         0.44
       ],
-      "prop": null,
+      "prop": "short_circuiter",
       "reference_badge": "unchecked",
       "initial_game_badge": "unchecked",
       "marking": "white_line_only",

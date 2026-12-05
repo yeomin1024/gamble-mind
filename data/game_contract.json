@@ -36,7 +36,7 @@
     "tie_life_loss": 0,
     "all_stock_exhausted": "compare remaining life; equal = draw",
     "inspection_budget_per_round": 1,
-    "inspection_scope": "10 occupied item slots per side; two spare slots per side",
+    "inspection_scope": "11 occupied item slots per side (short_circuiter added 2026-12-05); one spare slot per side",
     "cheat_skills": "not implemented until rules approved"
   },
   "open_decisions": [

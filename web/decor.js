@@ -1,4 +1,5 @@
-// VERSION: v0.4.0 — 2026-12-05 — set dressing around the walls + re-routed cables + chain link fix
+// VERSION: v0.5.0 — 2026-12-05 — cartons use the cardboard image once it arrives (audit: paper was a stand-in)
+// v0.4.0 — set dressing around the walls + re-routed cables + chain link fix
 // User (2026-12-05): "전선, 쇠사슬 수갑이 어색한 부분이 있는데 수정하고 오브젝트들 좀 더 적절하게 많이 사용해서
 // 배경이 허전하지 않게 해봐".
 // * Every surface here reuses an image already embedded in the repo GLBs (wood, rusted iron, aged paper,
@@ -53,10 +54,11 @@ export function buildDecor(ctx) {
     const m = new THREE.Mesh(geo, mat); m.position.set(...pos); m.rotation.y = ry;
     m.castShadow = m.receiveShadow = true; group.add(m); return m;
   };
+  const markStandIn = (m, want) => { if (m) m.userData.standIn = want; return m; };   // audit.js: STAND_IN
   const M = {
     wood: tri('wood_planks_dark', [0.55, 0.55, 0.55], 0.85, 0) || tri('wood', [0.55, 0.55, 0.55], 0.85, 0),
     iron: tri('iron', [0.5, 0.5, 0.5], 0.75, 0.35),
-    paper: tri('prop_aged_paper', [0.5, 0.5, 0.5], 0.95, 0, '#c9b48e'),
+    paper: L.cardboard || markStandIn(tri('prop_aged_paper', [0.5, 0.5, 0.5], 0.95, 0, '#c9b48e'), 'decor_cardboard_box'),
     steel: tri('prop_blackened_steel', [0.45, 0.45, 0.45], 0.7, 0.4),
     cable: tri('room_cable_jacket', [0.22, 0.22, 0.22], 0.55, 0),
   };

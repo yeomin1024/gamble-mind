@@ -1,4 +1,5 @@
-// VERSION: v0.4.0 — 2026-12-05 — brighter room (only the back wall stays dark), no dust particles, decor
+// VERSION: v0.5.0 — 2026-12-05 — 합선기 item (items.js), full surface audit (audit.js), data-driven hand-off check
+// v0.4.0 — brighter room (only the back wall stays dark), no dust particles, decor
 // v0.3.1 — fix artifact load error (CSP blocked data: buffer fetch) via scene.js loadGLB
 // v0.3.0 — latest repo (GLB room + table with 6 cards / 20 items / shared stake dial) + look-down full-table view
 // Pipeline: LOAD data json → TEXTURE images → MODEL glb → BUILD dress + checks → LIGHT → RENDER loop.
@@ -10,9 +11,10 @@ import * as THREE from 'three';
 import { log, timed, onLog, lines } from './log.js';
 import { loadImages, buildLibrary, triplanar } from './materials.js';
 import { loadGLB, dressWorld } from './scene.js';
+import { auditSurfaces } from './audit.js';
 import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 
-export const VERSION = 'v0.4.0';
+export const VERSION = 'v0.5.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -167,13 +169,21 @@ async function main() {
   for (const t of [screens.stockTexture, screens.lifeTexture, stake.texture]) { t.flipY = false; t.needsUpdate = true; }
   stake.set(layout.stake_control.preview_default ?? 1);
   const W = timed('BUILD', 'dress_world', () => dressWorld({ room, table }, L, layout, props, {
-    triplanar, screens, staticScreen: stat, stake, cuffs, shadowSize: lowQ ? 1024 : 2048,
+    triplanar, screens, staticScreen: stat, stake, cuffs, itemDims: items, shadowSize: lowQ ? 1024 : 2048,
   }));
   scene.add(W.root);
   const c = W.check;
   log('BUILD', { meshes: c.meshes, retextured: c.retextured, face_images: c.face_images, cards: c.cards, item_slots: `${c.item_slots_filled}/${c.item_slots_expected}`, empty_slots: c.empty_slots, white_outlines: c.outlines, room_props_missing: c.missingProps.join(',') || 'none' });
-  const ok = c.cards === 6 && c.item_slots_filled === 20 && c.item_slots_expected === 20 && c.empty_slots === 4 && !c.missingProps.length;
-  log('BUILD', { check: 'handoff_2026-12-05 (6 cards / 20 items / 4 empty / all room props)', result: ok ? 'PASS' : 'FAIL' }, ok ? 'INFO' : 'WARNING');
+  // expected counts come from data/layout.json (v0.5.0: 22 item slots / 2 spare after the 합선기 was added)
+  const ok = c.cards === 6 && c.item_slots_filled === c.item_slots_expected && c.empty_slots === c.slots_total - c.item_slots_expected && !c.missingProps.length;
+  log('BUILD', { check: `handoff (6 cards / ${c.item_slots_expected} items / ${c.empty_slots} empty / all room props)`, code_built: c.code_built.join(',') || 'none', result: ok ? 'PASS' : 'FAIL' }, ok ? 'INFO' : 'WARNING');
+
+  // full surface audit (audit.js): every visible mesh → which image covers it; flagged rows feed the ChatGPT request
+  const audit = timed('AUDIT', 'surfaces', () => auditSurfaces(W.root));
+  const byFlag = {};
+  for (const r of audit.flagged) for (const f of r.flags) { const k = f.replace(/\(.*/, ''); byFlag[k] = (byFlag[k] || 0) + 1; }
+  log('AUDIT', { meshes: audit.total, flagged: audit.flagged.length, ...byFlag }, audit.flagged.length ? 'WARNING' : 'INFO');
+  for (const r of audit.flagged.slice(0, 40)) log('AUDIT', { mesh: r.name, material: r.material, image: r.image, density: r.density, flags: r.flags.join('|') }, 'DEBUG');
 
   // light shaft under the pendant (no dust)
   const pc = W.lights.pendantCenter;
@@ -374,7 +384,7 @@ async function main() {
   status('완료', 1);
   log('LOAD', { stage: 'ready', total_ms: performance.now() - t0 });
   $('loader').classList.add('done');
-  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, ready: true };
+  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, ready: true, audit };
   frame();
 }
 
