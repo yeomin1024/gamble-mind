@@ -1,4 +1,6 @@
-// VERSION: v0.7.0 — 2026-12-05 — table re-arrangement + wooden board (data/table_arrangement.json)
+// VERSION: v0.8.0 — 2026-12-05 — opponent side mirrored (symmetric with the player across the table centre line);
+//   paper tags + status badge plates removed everywhere (user: "아이템별 종이태그, 상태 표시 나무판 없애기 … 아이템 위치는 상대,나 대칭으로")
+// v0.7.0 — 2026-12-05 — table re-arrangement + wooden board (data/table_arrangement.json)
 // User (2026-12-05): "왼쪽 6칸에는 거짓말탐지기, 합선기, 돋보기, 전파 차단기, 테이저건, 탐지기 놓고 오른쪽 아래 3칸 영역은
 // 나무판으로 대체해서 나무판을 하얀색 테두리 6칸으로 다시 나눠서 물건 6개 올려놓고 오른쪽 위에 3칸 영역은 경보 스위치,
 // 리모컨, 탐지 차단 스티커를 놓는걸로".
@@ -12,6 +14,12 @@ import * as THREE from 'three';
 
 const MARKER = /_(paint_\d|tag|badge|badge_plate)(\.\d+)?$/;
 export const ARR_SLOT_RE = /^(opponent|player)_(left|right|board)_r\dc\d_/;
+
+// Mirror (v0.8.0): the opponent's rows are swapped so that every item faces the same item across the centre line
+// (player row 1 = near the centre ↔ opponent row 2 = near the centre). The board therefore sits on the opponent's
+// far row (right_r1) and its cell rows are flipped too. Ids stay in the player's row terms for both owners
+// (opponent_board_r1c1 = the cell facing player_board_r1c1).
+const flipRow = (key) => key.replace(/r(\d)/, (_, r) => `r${3 - Number(r)}`);
 
 export function applyArrangement({ table, layout, arr, mats, log }) {
   const legacy = layout.slots;
@@ -28,19 +36,20 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
   const board = arr.board, bh = board.size[1];
   for (const owner of ['opponent', 'player']) {
     // plain slots keep their legacy position and markers
+    const mir = owner === 'opponent' && arr.mirror_opponent !== false;
     for (const [key, prop] of Object.entries(arr.slots)) {
-      const s = byId[`${owner}_${key}`];
-      slots.push({ ...s, prop, base_y: top });
+      const s = byId[`${owner}_${mir ? flipRow(key) : key}`];
+      slots.push({ ...s, id: `${owner}_${key}`, prop, base_y: top, legacy_id: s.id });
     }
     // board cells: x of the replaced slots, two rows around the replaced row's centre
-    const rep = board.replaces.map(k => byId[`${owner}_${k}`]);
+    const rep = board.replaces.map(k => byId[`${owner}_${mir ? flipRow(k) : k}`]);
     const cz = rep[0].position[2], cx = rep.reduce((a, s) => a + s.position[0], 0) / rep.length;
     for (const [key, prop] of Object.entries(board.cells)) {
       const [, r, c] = key.match(/r(\d)c(\d)/).map(Number);
       slots.push({ id: `${owner}_board_${key}`, owner, group: `${owner}_board`, row: r, column: c,
-        position: [rep[c - 1].position[0], top + bh, cz + board.cell_rows_offset_z[r - 1]], size: board.cell_size, prop, base_y: top + bh, cell: true });
+        position: [rep[c - 1].position[0], top + bh, cz + board.cell_rows_offset_z[r - 1] * (mir ? -1 : 1)], size: board.cell_size, prop, base_y: top + bh, cell: true });
     }
-    // wooden board + white cell lines + a small unchecked badge per cell (cloned from the replaced slot's badge)
+    // wooden board + white cell lines (v0.8.0: no badge per cell — the cell's game state is drawn by play.js marks)
     const g = new THREE.Group(); g.name = `${owner}_board`; table.add(g);
     const wood = new THREE.Mesh(new THREE.BoxGeometry(...board.size), mats.wood);
     wood.name = `${owner}_board_wood`; wood.position.set(cx, top + bh / 2, cz); wood.castShadow = wood.receiveShadow = true; g.add(wood);
@@ -51,25 +60,14 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
         const l = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.0015, sz), mats.chalk); l.name = `${s.id}_paint_${i}`;
         l.position.set(px, y + 0.0008, pz); l.receiveShadow = true; g.add(l);
       }
-      // badge: the replaced slot's unchecked badge, half size, laid flat in the cell's far-left corner (a standing
-      // badge per shallow cell hid the items in the close-up check)
-      // (the replaced c3 slot was the empty spare and has no badge → borrow the nearest replaced slot's)
-      const src = [rep[s.column - 1], ...rep].map(r => parts[r.id]?.markers).find(m => m?.some(o => o.name.endsWith('_badge_plate'))) || [];
-      const plate = src.find(o => o.name.endsWith('_badge_plate')), badge = src.find(o => o.name.endsWith('_badge'));
-      if (plate) {
-        const holder = new THREE.Group(); holder.name = `${s.id}_badge_holder`;
-        holder.position.set(x - w / 2 + 0.045, y + 0.004, z - d / 2 + 0.03); holder.rotation.x = -Math.PI / 2; holder.scale.setScalar(0.5);
-        for (const m of [plate, badge]) {
-          if (!m) continue;
-          const b = m.clone(); b.name = `${s.id}_${m === plate ? 'badge_plate' : 'badge'}`;
-          b.quaternion.copy(m.quaternion); b.position.set(0, 0, m === plate ? 0 : m.position.z - plate.position.z); holder.add(b);
-        }
-        g.add(holder);
-      }
     }
     // markers of the replaced slots go away (their area is the board now)
-    for (const s of rep) for (const m of parts[s.id]?.markers || []) { m.parent.remove(m); removed.push(m.name); }
+    for (const s of rep) for (const m of parts[s.id]?.markers || []) { if (m.parent) { m.parent.remove(m); removed.push(m.name); } }
   }
+  // v0.8.0: paper tags + badge plates go everywhere; the white outlines of plain slots stay and take the new id
+  const TAGLIKE = /_(tag|badge|badge_plate)(\.\d+)?$/;
+  for (const p of Object.values(parts)) for (const m of p.markers) if (TAGLIKE.test(m.name) && m.parent) { m.parent.remove(m); removed.push(m.name); }
+  for (const s of slots.filter(x => !x.cell && x.legacy_id !== x.id)) for (const m of parts[s.legacy_id]?.markers || []) if (m.parent) m.name = s.id + m.name.slice(s.legacy_id.length);
   // move GLB items to their new slot (polygraph: GLB form dropped, the hand-rest one is code-built)
   for (const s of slots) {
     if (!s.prop) continue;
@@ -87,7 +85,7 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
     moved.push(`${s.prop}:${src.id.replace(/^(opponent|player)_/, '')}→${s.id.replace(/^(opponent|player)_/, '')}`);
   }
   log('ARRANGE', { version: arr.version, slots: slots.length, item_slots: slots.filter(s => s.prop).length, empty: slots.filter(s => !s.prop).map(s => s.id).join(','),
-    board_cells: slots.filter(s => s.cell).length, moved: moved.length, removed_meshes: removed.length });
+    board_cells: slots.filter(s => s.cell).length, moved: moved.length, removed_meshes: removed.length, opponent: arr.mirror_opponent !== false ? 'mirrored' : 'same rows', tags_badges: 'removed' });
   log('ARRANGE', { moved: [...new Set(moved)].join(' ') }, 'DEBUG');
   return { slots };
 }

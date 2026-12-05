@@ -1,4 +1,6 @@
-// VERSION: v0.5.1 — 2026-12-05 — screens draw a panel image underneath (screen_led_panel / crt_screen_glass) once it exists
+// VERSION: v0.8.0 — 2026-12-05 — live game values: card counts + lives come from the match (setState); lost lives are
+//   dark outlines; stake display shows a lightning bolt instead of the heart (user: "전기충격 조절기 하트를 번개 표시로 수정")
+// v0.5.1 — 2026-12-05 — screens draw a panel image underneath (screen_led_panel / crt_screen_glass) once it exists
 // v0.3.0 — live canvas content: two flush side displays + shared stake display
 // Left (stock):  top half opponent RED, bottom half player GREEN — rock/paper/scissors counts.
 // Right (life):  top half opponent RED, bottom half player GREEN — scrolling ECG + hearts.
@@ -26,7 +28,9 @@ function ecg(p) {
 
 export function makeScreens(icons, contract) {
   const stockN = contract?.confirmed?.stock_per_choice ?? 3;
-  const lifeN = contract?.confirmed?.life_per_side ?? 5;
+  let lifeN = contract?.confirmed?.life_per_side ?? 5;
+  // live values (play.js → setState): [opponent, player]
+  let stockV = [[stockN, stockN, stockN], [stockN, stockN, stockN]], lifeV = [lifeN, lifeN], hit = [0, 0];
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
   const stock = mk(), life = mk();
   const ts = new THREE.CanvasTexture(stock), tl = new THREE.CanvasTexture(life);
@@ -62,15 +66,18 @@ export function makeScreens(icons, contract) {
     const x = stock.getContext('2d');
     frame(x, glow);
     const half = H / 2;
-    [['opp', RED, 0], ['ply', GREEN, half]].forEach(([s, col, y0]) => {
+    [['opp', RED, 0], ['ply', GREEN, half]].forEach(([s, col, y0], who) => {
       ['rock', 'paper', 'scissors'].forEach((k, i) => {
+        const n = stockV[who][i];
         const cy = y0 + half * (0.2 + i * 0.3);
         x.shadowColor = col; x.shadowBlur = 14 * glow;
+        x.globalAlpha = n > 0 ? 1 : 0.28;
         if (ic[s + k]) x.drawImage(ic[s + k], 26, cy - 48, 96, 96);
         x.fillStyle = col;
         x.font = 'italic 900 104px "Arial Black", Impact, sans-serif';
         x.textAlign = 'center'; x.textBaseline = 'middle';
-        x.fillText(String(stockN), 186, cy + 4);
+        x.fillText(String(n), 186, cy + 4);
+        x.globalAlpha = 1;
       });
     });
     x.shadowBlur = 0;
@@ -82,13 +89,15 @@ export function makeScreens(icons, contract) {
     const x = life.getContext('2d');
     frame(x, glow);
     const half = H / 2;
-    [['opp', RED, 0, 1.05], ['ply', GREEN, half, 1.25]].forEach(([s, col, y0, rate]) => {
+    [['opp', RED, 0, 1.05], ['ply', GREEN, half, 1.25]].forEach(([s, col, y0, rate], who) => {
+      rate *= 1 + 0.5 * (lifeN - lifeV[who]) / lifeN;   // fewer lives → faster pulse
+      const shock = Math.max(0, hit[who] - t);          // a just-lost life: the trace spikes for 1.2 s
       const base = y0 + half * 0.36, amp = 120;
       x.strokeStyle = col; x.lineWidth = 4; x.shadowColor = col; x.shadowBlur = 16 * glow;
       x.beginPath();
       for (let px = 14; px <= W - 14; px += 2) {
         const p = (((px / W) * 1.6 - t * rate) % 1 + 1) % 1;
-        const y = base - ecg(p) * amp;
+        const y = base - ecg(p) * amp - (shock > 0 ? (Math.sin(px * 0.9 + t * 60) * 60 * shock) : 0);
         px === 14 ? x.moveTo(px, y) : x.lineTo(px, y);
       }
       x.stroke();
@@ -98,7 +107,9 @@ export function makeScreens(icons, contract) {
       x.fillRect(W - 18, base - 3, 6, 6); x.globalAlpha = 1;
       for (let i = 0; i < lifeN; i++) {
         const hx = 18 + i * ((W - 36) / lifeN) + 3, hy = y0 + half * 0.68;
+        x.globalAlpha = i < lifeV[who] ? 1 : 0.16;
         if (ic[s + 'heart']) x.drawImage(ic[s + 'heart'], hx, hy, 40, 40);
+        x.globalAlpha = 1;
       }
       x.shadowBlur = 0;
       void head;
@@ -124,6 +135,14 @@ export function makeScreens(icons, contract) {
       drawStock(t, glow); drawLife(t, glow);
     },
     counts: { stock: stockN, life: lifeN },
+    // stock = [[opp rock,paper,scissors],[player …]], life = [opp, player], max lives; lostAt = [opp, player] time a life was lost
+    setState({ stock, life, max, lostAt }) {
+      if (stock) stockV = stock.map(a => a.slice());
+      if (life) lifeV = life.slice();
+      if (max) lifeN = max;
+      if (lostAt) hit = lostAt.map((v, i) => v || hit[i]);
+      last = -1;
+    },
   };
 }
 
@@ -161,16 +180,17 @@ export function makeStatic() {
   };
 }
 
-// Shared stake display (assets/ui/stake_control.svg, 244×198): one heart + one number, nothing else.
-// The number is a PREVIEW value 1–5 driven by the dial; betting/settlement rules are still open
-// in data/game_contract.json.
+// Shared stake display (assets/ui/stake_control.svg, 244×198): one lightning bolt + one number, nothing else.
+// v0.8.0: the number is the shock dial — lives the loser of the round loses (1–5, rules.js). Drawn only when the
+// value changes (no per-frame redraw).
 export function makeStakeDisplay() {
   const c = document.createElement('canvas');
   c.width = 488; c.height = 396; // 2× the SVG for crisp digits
   const x = c.getContext('2d');
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const heart = new Path2D('M66 147 C57 136 28 113 28 85 C28 57 59 53 66 75 C76 53 104 57 104 85 C104 112 78 136 66 147 Z');
+  // lightning bolt in the old heart's box (28–104 × 53–147)
+  const bolt = new Path2D('M78 50 L36 108 L62 108 L50 150 L98 84 L70 84 L86 50 Z');
   let value = 1, panel = null;
   function draw(glow = 1) {
     x.setTransform(2, 0, 0, 2, 0, 0);
@@ -179,7 +199,8 @@ export function makeStakeDisplay() {
     x.strokeStyle = '#bc9f71'; x.lineWidth = 4;
     x.beginPath(); x.roundRect(2, 2, 240, 194, 11); x.stroke();
     x.shadowColor = '#f58458'; x.shadowBlur = 10 * glow;
-    x.fillStyle = '#f58458'; x.fill(heart);
+    x.fillStyle = '#ffd25a'; x.shadowColor = '#ffb020'; x.fill(bolt);
+    x.lineWidth = 3; x.strokeStyle = '#7a3c10'; x.stroke(bolt);
     x.shadowColor = '#ffca86';
     x.fillStyle = '#ffca86';
     x.font = '700 118px "Arial Black", Impact, sans-serif';

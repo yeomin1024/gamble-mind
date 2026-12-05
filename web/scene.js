@@ -1,4 +1,5 @@
-// VERSION: v0.7.0 — 2026-12-05 — table re-arrangement + board (arrange.js), new code-built items, wall fan rebuilt
+// VERSION: v0.8.0 — 2026-12-05 — no tag/badge cloning (removed), stake face z-fight fix (flicker), returns slots + table for play.js
+// v0.7.0 — 2026-12-05 — table re-arrangement + board (arrange.js), new code-built items, wall fan rebuilt
 // v0.6.3 — bottle glass reads as brown glass (opacity), bottle label, tumbler grime mask
 // v0.6.0 — surveillance cameras (cctv.js), mood v2 image swaps
 // v0.5.1 — 2nd audit: own images for borrowed parts (pending), translucent liquid, stand-in marks on meshes
@@ -290,22 +291,11 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
     log('ITEM', { slot: slot.id, prop: slot.prop, source: 'code (items.js)', parts: g.children.length,
       images: b[2].map(k => `${k}:${L[k] ? 'image' : 'stand-in'}`).join(',') });
   }
-  // tag + badge for plain slots that have none in the GLB: cloned from the left neighbour in the same row
-  names0 = tableNames();
-  let extras = 0;
-  for (const slot of slots.filter(x => !x.cell && !names0.has(`${x.id}_badge`))) {
-    const nb = slots.find(x => x.group === slot.group && x.row === slot.row && x.column === slot.column - 1);
-    if (!nb) continue;
-    const dx = slot.position[0] - nb.position[0], dz = slot.position[2] - nb.position[2];
-    for (const part of ['tag', 'badge_plate', 'badge']) for (const src of byName(`${nb.id}_${part}`)) {
-      if (!src.parent) continue;
-      const c = src.clone(); c.name = `${slot.id}_${part}`;
-      src.getWorldPosition(c.position); c.position.x += dx; c.position.z += dz;
-      src.getWorldQuaternion(c.quaternion); src.getWorldScale(c.scale);
-      root.add(c); extras++;
-    }
-  }
-  log('ITEM', { step: 'markers', cloned_tag_badge: extras });
+  // v0.8.0: no paper tags / status badge plates (user: "아이템별 종이태그, 상태 표시 나무판 없애기") — arrange.js removes
+  // the GLB ones; nothing is cloned for the code-built items any more
+  const leftTags = []; root.traverse(o => { if (o.isMesh && /_(tag|badge|badge_plate)(\.\d+)?$/.test(o.name)) leftTags.push(o); });
+  for (const o of leftTags) o.parent.remove(o);
+  log('ITEM', { step: 'markers', tags_badges_removed_late: leftTags.length });
 
   // glass / liquid: keep the GLB's transparent material + image, just make it read as glass
   table.traverse(o => {
@@ -485,7 +475,13 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   band(2.7, [2.102, 0.9, 0], Math.PI / 2); band(2.7, [-2.102, 0.9, 0], Math.PI / 2);
 
   // ---------- dynamic displays ----------
-  const swapScreen = (n, tex) => { for (const o of byName(n)) o.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, name: 'runtime_' + n, userData: { runtime: true, standIn: dyn.scrImg?.[n === 'stake_control_face' ? 'stake_display' : 'side_displays'] ? null : 'screen_led_panel' } }); };
+  // v0.8.0: the stake face sat 0.5 mm over the housing top and z-fought with it at the seat's grazing angle
+  // (user: "깜박거리는 현상 고치지") → polygon offset + 1.5 mm lift for that face
+  const swapScreen = (n, tex) => { for (const o of byName(n)) {
+    const flat = n === 'stake_control_face';
+    o.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, name: 'runtime_' + n, polygonOffset: flat, polygonOffsetFactor: flat ? -4 : 0, polygonOffsetUnits: flat ? -4 : 0, userData: { runtime: true, standIn: dyn.scrImg?.[flat ? 'stake_display' : 'side_displays'] ? null : 'screen_led_panel' } });
+    if (flat) { o.position.y += 0.0015; o.castShadow = false; o.receiveShadow = false; }
+  } };
   if (dyn.screens) { swapScreen('stock_screen', dyn.screens.stockTexture); swapScreen('life_screen', dyn.screens.lifeTexture); }
   if (dyn.stake) swapScreen('stake_control_face', dyn.stake.texture);
   for (const m of layout.monitors) {   // faint glow from each flush display
@@ -542,7 +538,7 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
     opponentFaceVisible: false,
   };
   return {
-    root, lights, anim, check, dialHit, pendant,
+    root, lights, anim, check, dialHit, pendant, slots, table,
     setDial(v) { dialTarget = angleFor(v); },
   };
 }

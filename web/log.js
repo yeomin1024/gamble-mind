@@ -1,4 +1,5 @@
-// VERSION: v0.1.0 — 2026-12-04 — structured stage logger for the web room viewer
+// VERSION: v0.1.1 — 2026-12-05 — setLogLevel() (rule tests / sims run quiet)
+// v0.1.0 — 2026-12-04 — structured stage logger for the web room viewer
 // Format: [STAGE] [ISO-TIMESTAMP] key=value key=value
 // Level: localStorage 'gm_log_level' = DEBUG | INFO | WARNING | ERROR (default INFO).
 
@@ -13,6 +14,7 @@ const listeners = [];
 export const lines = [];
 
 export function onLog(fn) { listeners.push(fn); }
+export function setLogLevel(name) { if (LEVELS[name]) threshold = LEVELS[name]; }
 
 export function log(stage, fields = {}, level = 'INFO') {
   if ((LEVELS[level] ?? 20) < threshold) return;

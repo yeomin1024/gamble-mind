@@ -1,4 +1,6 @@
-// VERSION: v0.7.0 — 2026-12-05 — new table arrangement + board, taser/remote/sticker/hand polygraph, fan, horror filter, dim lighting + brightness option
+// VERSION: v0.8.0 — 2026-12-05 — playable: web game v0.26.1 rules (rules.js) staged in the room (play.js) — tooltips, board
+//   marks, rising card racks, item use (items vanish), lights-out swap, shock dial; tags/badges gone; mirrored opponent side
+// v0.7.0 — 2026-12-05 — new table arrangement + board, taser/remote/sticker/hand polygraph, fan, horror filter, dim lighting + brightness option
 // v0.6.0 — surveillance cameras, mood (eerie) texture pass, MOOD audit flag
 // v0.5.1 — screen panel images (pending), 2nd full audit
 // v0.5.0 — 합선기 item (items.js), full surface audit (audit.js), data-driven hand-off check
@@ -8,8 +10,8 @@
 // Pipeline: LOAD data json → TEXTURE images → MODEL glb → BUILD dress + checks → LIGHT → RENDER loop.
 // Look: drag / arrow keys · zoom: wheel / pinch · R or double-click: face the table ·
 // look down (drag down, ↓, T or the button) → camera rises over the player's edge until the whole table is on screen.
-// Stake dial: click it (or wheel over it) to change the PREVIEW number 1–5; no betting rules are implied.
-// Research/educational build — not a gameplay implementation.
+// Game (v0.8.0): click cards / items / board objects (play.js); the shock dial = lives the loser loses (1–5).
+// Research/educational build — no money, no cash-out.
 import * as THREE from 'three';
 import { log, timed, onLog, lines } from './log.js';
 import { loadImages, buildLibrary, triplanar } from './materials.js';
@@ -17,6 +19,8 @@ import { loadGLB, dressWorld } from './scene.js';
 import { makeHorrorFilter } from './post.js';
 import { auditSurfaces } from './audit.js';
 import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
+import { makeGame } from './play.js';
+import { CARD_KEYS } from './rules.js';
 
 export const VERSION = 'v0.7.0';
 const $ = (id) => document.getElementById(id);
@@ -243,32 +247,30 @@ async function main() {
     log('INPUT', { action: 'table_overview', on, fov: over?.vfov, fits_whole_table: over?.fits });
   };
 
-  // ---------- input: look, zoom, stake dial ----------
+  // ---------- game (play.js) + HUD ----------
   const canvas = renderer.domElement;
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  const dialUnder = (e) => {
-    const r = canvas.getBoundingClientRect();
-    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, cam);
-    return ray.intersectObjects(W.dialHit, false).length > 0;
-  };
-  const setStake = (v, via) => {
-    const before = stake.value, after = stake.set(v);
-    W.setDial(after);
-    log('INPUT', { action: 'stake_preview', via, before, after, note: 'preview only — no bet/settlement rule' });
-  };
+  let dark = 1;   // 0–1 multiplier on exposure (lights-out swap, shock flicker)
+  const hud = makeHud(icons);
+  const game = makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, setDark: (k) => { dark = k; } });
+  $('b-new').onclick = () => { log('INPUT', { action: 'new_match' }); game.newMatch(); };
+  $('b-again').onclick = () => { log('INPUT', { action: 'new_match', via: 'result' }); game.newMatch(); };
+  $('b-pass').onclick = () => { log('INPUT', { action: 'judge_pass' }); game.pass(); };
+  $('b-cancel').onclick = () => game.cancel();
+  // test/screenshot hook only: shows a number on the dial without touching the rules
+  const setStake = (v, via) => { const after = stake.set(v); W.setDial(after); log('INPUT', { action: 'stake_display', via, after }); };
   const pts = new Map();
   let pinch0 = 0, zoom0 = 1, downAt = null;
   canvas.addEventListener('pointerdown', e => {
-    canvas.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* capture can be refused (synthetic / inactive pointer); dragging still works inside the canvas */ }
     downAt = pts.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); zoom0 = look.tZoom; }
     $('hint').classList.add('dim');
   });
   canvas.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId);
-    if (!p) { canvas.style.cursor = dialUnder(e) ? 'pointer' : ''; return; }
+    if (!p) { game.onMove(e); return; }
+    if (Math.hypot(e.clientX - downAt?.x, e.clientY - downAt?.y) > 6) { hud.tip(null); game.setDrag(true); }
     if (pts.size === 1) {
       const k = 0.0042 * look.zoom;
       look.tYaw += (e.clientX - p.x) * k; look.tPitch += (e.clientY - p.y) * k;
@@ -277,19 +279,23 @@ async function main() {
     if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) look.tZoom = zoom0 * pinch0 / d; }
     clampLook();
   });
+  let lastGameClick = 0;
   const up = e => {
-    if (downAt && pts.size === 1 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && performance.now() - downAt.t < 400 && dialUnder(e)) {
-      setStake(stake.value % 5 + 1, 'click');
+    // a click = press + release without dragging (no time limit: slow frames delayed the release past the old 400 ms window)
+    if (downAt && pts.size === 1 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) {
+      if (game.onClick(e)) lastGameClick = performance.now();
+      game.onMove(e);
     }
-    pts.delete(e.pointerId); if (pts.size < 2) pinch0 = 0; downAt = null;
+    pts.delete(e.pointerId); if (pts.size < 2) pinch0 = 0; downAt = null; game.setDrag(false);
   };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', e => { pts.delete(e.pointerId); downAt = null; });
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
-    if (dialUnder(e)) { setStake(stake.value + (e.deltaY < 0 ? 1 : -1), 'wheel'); return; }
+    if (game.onWheel(e)) return;
     look.tZoom *= Math.exp(e.deltaY * 0.001); clampLook();
   }, { passive: false });
-  canvas.addEventListener('dblclick', e => { if (!dialUnder(e)) resetView(); });
+  canvas.addEventListener('dblclick', () => { if (performance.now() - lastGameClick > 600) resetView(); });
+  canvas.addEventListener('pointerleave', () => { hud.tip(null); game.setDrag(true); game.setDrag(false); });
 
   const setWork = (on) => {
     work = on;
@@ -317,15 +323,15 @@ async function main() {
   addEventListener('keydown', e => {
     if (e.target.closest?.('button, details, input')) return;
     const k = e.key.toLowerCase();
-    if (k === 'r') resetView();
+    if (k === 'escape') game.cancel();
+    else if (k === 'enter') game.pass();
+    else if (k === 'r') resetView();
     else if (k === 't') tableView();
     else if (k === 'l') setWork(!work);
     else if (k === 'f') setFlicker(!flicker);
     else if (k === 'h') setFilter(!filter.on);
     else if (k === '[') setLight(lightLevel - 0.1, 'key');
     else if (k === ']') setLight(lightLevel + 0.1, 'key');
-    else if (k === '+' || k === '=') setStake(stake.value + 1, 'key');
-    else if (k === '-') setStake(stake.value - 1, 'key');
     else if (k.startsWith('arrow')) { keys.add(k); e.preventDefault(); }
   });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -338,7 +344,7 @@ async function main() {
   $('b-filter').onclick = () => setFilter(!filter.on);
   const setLight = (v, src) => {
     lightLevel = THREE.MathUtils.clamp(+v, 0.5, 1.8);
-    renderer.toneMappingExposure = EXPOSURE * lightLevel;
+    renderer.toneMappingExposure = EXPOSURE * lightLevel * dark;
     $('r-light').value = lightLevel; $('r-light-val').textContent = Math.round(lightLevel * 100) + '%';
     try { localStorage.setItem('gm_light', String(lightLevel)); } catch (_) { /* ignore */ }
     if (src) log('LIGHT', { action: 'brightness', level: lightLevel, exposure: +renderer.toneMappingExposure.toFixed(3), source: src });
@@ -367,7 +373,7 @@ async function main() {
   let frames = 0, fpsT = 0, nextFlick = 2, flickT = 0, lastView = null;
   const spotBase = W.lights.spot.intensity;
   function frame() {
-    const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+    const rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05), t = clock.elapsedTime;
     if (keys.has('arrowleft')) look.tYaw += dt * 1.2;
     if (keys.has('arrowright')) look.tYaw -= dt * 1.2;
     if (keys.has('arrowup')) look.tPitch += dt * 0.9;
@@ -408,6 +414,9 @@ async function main() {
     W.lights.bulbGlow.intensity = 0.9 * glow;
     L.bulb.emissiveIntensity = 6 * glow;
     shaft.mat.uniforms.uStrength.value = 0.05 * glow;
+    game.update(t, Math.min(rawDt, 0.5));   // the match clock runs on real time (AI think time), not the 0.05 s look clamp
+    renderer.toneMappingExposure = EXPOSURE * lightLevel * dark;
+    if (game.shake > 0) { const a = game.shake * 0.03; cam.position.x += (Math.random() - 0.5) * a; cam.position.y += (Math.random() - 0.5) * a; }
     for (const f of W.anim) f(t, dt);
     screens.update(t, glow);
     stat.update(t);
@@ -419,8 +428,46 @@ async function main() {
   status('완료', 1);
   log('LOAD', { stage: 'ready', total_ms: performance.now() - t0 });
   $('loader').classList.add('done');
-  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, ready: true, audit };
+  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, game, ready: true, audit };
+  game.newMatch();
   frame();
+}
+
+// HUD (index.html #game-*): notices, phase banner/prompt, tooltip, peeked card, zap flash, result overlay
+function makeHud(icons) {
+  const notes = $('game-notes'), tipEl = $('tip'), peekEl = $('peek'), flashEl = $('flash');
+  let lastStatus = '';
+  return {
+    note(text, tone = 'info') {
+      const d = document.createElement('div'); d.className = 'note-' + tone; d.textContent = text; notes.prepend(d);
+      while (notes.childNodes.length > 4) notes.lastChild.remove();
+      setTimeout(() => d.classList.add('old'), 6000);
+      log('HUD', { note: text, tone });
+    },
+    tip(t, x, y) {
+      if (!t) { tipEl.hidden = true; return; }
+      tipEl.hidden = false;
+      tipEl.querySelector('b').textContent = t.title; tipEl.querySelector('p').textContent = t.body || '';
+      const f = tipEl.querySelector('small'); f.textContent = t.foot || ''; f.hidden = !t.foot;
+      const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+      tipEl.style.left = Math.min(innerWidth - w - 8, x + 16) + 'px'; tipEl.style.top = Math.max(8, Math.min(innerHeight - h - 8, y + 18)) + 'px';
+    },
+    peek(card) {
+      if (card < 0) { peekEl.hidden = true; return; }
+      peekEl.hidden = false; const ic = icons[CARD_KEYS[card]];
+      peekEl.querySelector('img').src = ic ? ic.src : ''; peekEl.querySelector('span').textContent = ['바위', '보', '가위'][card];
+    },
+    flash(v) { flashEl.style.opacity = v.toFixed(3); },
+    status(st) {
+      const key = JSON.stringify(st); if (key === lastStatus) return; lastStatus = key;
+      $('game-banner').textContent = st.banner || ''; $('game-prompt').textContent = st.prompt || '';
+      $('b-pass').hidden = !st.judge; $('b-cancel').hidden = !st.cancel;
+    },
+    over(title, sub) {
+      const el = $('match-over'); if (!title) { el.hidden = true; return; }
+      el.hidden = false; el.querySelector('h2').textContent = title; el.querySelector('p').textContent = sub || '';
+    },
+  };
 }
 
 // diagnostics panel mirrors the structured log

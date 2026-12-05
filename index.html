@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gamble Mind 도박방</title>
-<!-- VERSION: v0.3.0 — 2026-12-05 — player-seat web viewer of the latest room + table GLBs (cards, 20 items, stake dial) + look-down full-table view. Code: web/ -->
+<!-- VERSION: v0.8.0 — 2026-12-05 — playable room: game HUD (banner, prompt, notices, tooltip, peeked card, result), 넘어가기/취소/새 경기 buttons. Code: web/ -->
+<!-- v0.3.0 — 2026-12-05 — player-seat web viewer of the latest room + table GLBs (cards, 20 items, stake dial) + look-down full-table view -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -44,6 +45,24 @@ summary::-webkit-details-marker{display:none}
 #load-text{color:var(--dim);font-size:14px}
 #loader.error #load-text{color:var(--red)}
 .note{color:var(--dim);font-size:13px;max-width:34ch;margin:0 auto}
+#game{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;width:min(760px,calc(100vw - 340px))}
+#game-banner{display:inline-block;padding:6px 14px;border-radius:8px;background:var(--glass);border:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+#game-prompt{margin-top:6px;color:#e8dcc0;font-size:13.5px;text-shadow:0 1px 3px #000}
+#game-prompt:empty,#game-banner:empty{display:none}
+#game-notes{position:fixed;left:14px;bottom:76px;display:flex;flex-direction:column-reverse;gap:6px;max-width:min(440px,calc(100vw - 28px));pointer-events:none}
+#game-notes div{padding:7px 11px;border-radius:8px;background:var(--glass);border-left:3px solid var(--dim);font-size:13.5px;transition:opacity 1.2s}
+#game-notes div.old{opacity:.45}
+#game-notes .note-good{border-left-color:#c9a46a}#game-notes .note-bad{border-left-color:var(--red)}#game-notes .note-warn{border-left-color:#d07a2a}
+#tip{position:fixed;z-index:5;max-width:320px;padding:10px 12px;border-radius:10px;background:rgba(8,6,5,.9);border:1px solid var(--line);pointer-events:none;font-size:13px}
+#tip b{display:block;font-size:14.5px;margin-bottom:3px}#tip p{margin:0;color:#cfc8b6}#tip small{display:block;margin-top:6px;color:#c9a46a}
+#peek{position:fixed;right:14px;top:72px;padding:8px 12px;border-radius:10px;background:var(--glass);border:1px solid #c9a46a;display:flex;align-items:center;gap:8px;pointer-events:none}
+#peek img{width:30px;height:30px;filter:invert(.9) sepia(.5)}
+#flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(220,235,255,.85),rgba(120,160,255,.5));opacity:0;mix-blend-mode:screen}
+#match-over{position:fixed;inset:0;display:grid;place-content:center;gap:10px;text-align:center;background:rgba(0,0,0,.55)}
+#match-over h2{margin:0;font-size:40px;letter-spacing:.06em}#match-over p{margin:0;color:var(--dim)}
+.act{border-color:#c9a46a}
+[hidden]{display:none!important}
+@media (max-width:900px){#game{width:calc(100vw - 24px);top:64px}#peek{top:120px}}
 @media (max-width:600px){#hint{bottom:118px;white-space:normal;text-align:center;width:max-content;max-width:90vw}h1{font-size:16px}}
 @media (prefers-reduced-motion:reduce){#loader,#hint{transition:none}}
 </style>
@@ -59,8 +78,17 @@ summary::-webkit-details-marker{display:none}
   <summary>진단</summary>
   <div id="log-lines"></div>
 </details>
-<div id="hint">드래그로 둘러보기 · 아래로 끌면 테이블 전체 · 다이얼을 누르면 숫자 미리보기</div>
-<nav class="bar" aria-label="보기 조작">
+<div id="game" aria-live="polite"><div id="game-banner"></div><div id="game-prompt"></div></div>
+<div id="game-notes" aria-live="polite"></div>
+<div id="tip" hidden><b></b><p></p><small></small></div>
+<div id="peek" hidden>엿본 상대 카드 <img alt=""><span></span></div>
+<div id="flash"></div>
+<div id="match-over" hidden><h2></h2><p></p><div><button id="b-again" type="button" class="act">다시 하기</button></div></div>
+<div id="hint">드래그로 둘러보기 · 물건에 커서를 올리면 설명 · 클릭으로 카드·아이템 사용 · Esc 취소</div>
+<nav class="bar" aria-label="게임·보기 조작">
+  <button id="b-pass" type="button" class="act" hidden>넘어가기</button>
+  <button id="b-cancel" type="button" hidden>취소</button>
+  <button id="b-new" type="button">새 경기</button>
   <button id="b-reset" type="button">정면 보기</button>
   <button id="b-table" type="button">테이블 전체 보기</button>
   <button id="b-work" type="button" aria-pressed="false">작업 조명</button>
@@ -72,7 +100,7 @@ summary::-webkit-details-marker{display:none}
 <div id="loader">
   <div class="track"><div id="load-bar"></div></div>
   <div id="load-text">불러오는 중…</div>
-  <p class="note">연구·제작 확인용 화면입니다. 게임 규칙은 아직 없고, 가운데 다이얼 숫자는 미리보기만 바뀝니다.</p>
+  <p class="note">연구·교육용 데모입니다 — 실제 돈·현금화와 관계없습니다. 규칙은 최종 웹 게임(가위바위보 속임수)을 따릅니다.</p>
 </div>
 <script type="importmap">{"imports":{"three":"./web/vendor/three.module.min.js"}}</script>
 <script type="module" src="web/main.js"></script>
