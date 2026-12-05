@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gamble Mind 도박방</title>
-<!-- VERSION: v0.2.0 — 2026-12-04 — player-seat web viewer of the room + table (no table items). Code: web/ -->
+<!-- VERSION: v0.3.0 — 2026-12-05 — player-seat web viewer of the latest room + table GLBs (cards, 20 items, stake dial) + look-down full-table view. Code: web/ -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -50,15 +50,16 @@ summary::-webkit-details-marker{display:none}
 <div class="grain"></div>
 <header>
   <h1>GAMBLE MIND · 도박방</h1>
-  <p>플레이어 자리 시점 · 테이블 위 물건은 아직 없음</p>
+  <p>플레이어 자리 시점 · 고개를 내리면 테이블 전체</p>
 </header>
 <details>
   <summary>진단</summary>
   <div id="log-lines"></div>
 </details>
-<div id="hint">드래그로 둘러보기 · 휠/두 손가락으로 확대 · 두 번 눌러 정면</div>
+<div id="hint">드래그로 둘러보기 · 아래로 끌면 테이블 전체 · 다이얼을 누르면 숫자 미리보기</div>
 <nav class="bar" aria-label="보기 조작">
   <button id="b-reset" type="button">정면 보기</button>
+  <button id="b-table" type="button">테이블 전체 보기</button>
   <button id="b-work" type="button" aria-pressed="false">작업 조명</button>
   <button id="b-flicker" type="button" aria-pressed="true">전등 깜빡임</button>
   <button id="b-quality" type="button">화질</button>
@@ -66,8 +67,9 @@ summary::-webkit-details-marker{display:none}
 <div id="loader">
   <div class="track"><div id="load-bar"></div></div>
   <div id="load-text">불러오는 중…</div>
-  <p class="note">연구·제작 확인용 화면입니다. 질감 이미지가 아직 없는 표면은 코드로 그린 임시 질감으로 보입니다.</p>
+  <p class="note">연구·제작 확인용 화면입니다. 게임 규칙은 아직 없고, 가운데 다이얼 숫자는 미리보기만 바뀝니다.</p>
 </div>
+<script type="importmap">{"imports":{"three":"./web/vendor/three.module.min.js"}}</script>
 <script type="module" src="web/main.js"></script>
 </body>
 </html>

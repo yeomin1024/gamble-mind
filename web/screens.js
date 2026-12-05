@@ -1,8 +1,8 @@
-// VERSION: v0.1.0 — 2026-12-04 — live canvas content for the two table CRTs
+// VERSION: v0.3.0 — 2026-12-05 — live canvas content: two flush side displays + shared stake display
 // Left (stock):  top half opponent RED, bottom half player GREEN — rock/paper/scissors counts.
 // Right (life):  top half opponent RED, bottom half player GREEN — scrolling ECG + hearts.
 // Values come from data/game_contract.json (stock_per_choice, life_per_side); no gameplay yet.
-import * as THREE from './vendor/three.module.min.js';
+import * as THREE from 'three';
 
 const W = 256, H = 1334; // matches the .33 × 1.72 m screen quad
 const RED = '#db2d20', GREEN = '#67c33b';
@@ -141,5 +141,39 @@ export function makeStatic() {
       x.putImageData(img, 0, 0);
       tex.needsUpdate = true;
     },
+  };
+}
+
+// Shared stake display (assets/ui/stake_control.svg, 244×198): one heart + one number, nothing else.
+// The number is a PREVIEW value 1–5 driven by the dial; betting/settlement rules are still open
+// in data/game_contract.json.
+export function makeStakeDisplay() {
+  const c = document.createElement('canvas');
+  c.width = 488; c.height = 396; // 2× the SVG for crisp digits
+  const x = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const heart = new Path2D('M66 147 C57 136 28 113 28 85 C28 57 59 53 66 75 C76 53 104 57 104 85 C104 112 78 136 66 147 Z');
+  let value = 1;
+  function draw(glow = 1) {
+    x.setTransform(2, 0, 0, 2, 0, 0);
+    x.fillStyle = '#120e0a'; x.fillRect(0, 0, 244, 198);
+    x.strokeStyle = '#bc9f71'; x.lineWidth = 4;
+    x.beginPath(); x.roundRect(2, 2, 240, 194, 11); x.stroke();
+    x.shadowColor = '#f58458'; x.shadowBlur = 10 * glow;
+    x.fillStyle = '#f58458'; x.fill(heart);
+    x.shadowColor = '#ffca86';
+    x.fillStyle = '#ffca86';
+    x.font = '700 118px "Arial Black", Impact, sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(String(value), 166, 104);
+    x.shadowBlur = 0;
+    tex.needsUpdate = true;
+  }
+  draw();
+  return {
+    texture: tex,
+    get value() { return value; },
+    set(v) { value = Math.max(1, Math.min(5, Math.round(v))); draw(); return value; },
   };
 }
