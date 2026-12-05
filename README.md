@@ -13,7 +13,7 @@
 4. **F1** 방+테이블 / **F2** 방만 / **F3** 테이블만 / **L** 작업 조명으로 전환합니다.
 5. Blender에서 `assets/models/layout_blockout.blend`를 열어 named parts를 교체해 모델링합니다.
 
-## 웹 판 — 플레이어 시점 도박방 (v0.3.0, 2026-12-05)
+## 웹 판 — 플레이어 시점 도박방 (v0.4.0, 2026-12-05)
 
 Godot 없이 브라우저에서 보는 확인용 판이다. `index.html` + `web/` (Three.js r170 동봉). 모양은 저장소 GLB(`assets/models/room_blockout.glb`·`table_blockout.glb`) 그대로, 좌표 점검은 같은 `data/*.json`.
 
@@ -21,7 +21,8 @@ Godot 없이 브라우저에서 보는 확인용 판이다. `index.html` + `web/
 - 실행: 저장소 맨 위에서 정적 서버로 `index.html` 을 연다 (예: `python3 -m http.server`).
 - 조작: 드래그 둘러보기 · **아래로 끌기·↓·T·[테이블 전체 보기] = 테이블 전체가 화면에 들어오는 시점** · 휠/핀치 확대 · 더블클릭·R 정면 · 가운데 다이얼 누르기/휠/+·- = 숫자 미리보기(1–5, 규칙 없음) · L 작업 조명 · F 전등 깜빡임 · '진단'에 단계 로그.
 - 앉은 시점 = `scripts/handoff_viewer.gd` 플레이어 카메라와 같은 값. 테이블 전체 시점의 시야각은 화면 비율마다 자동 계산(로그 `CAMERA fits_whole_table`).
-- 재질 = `assets/textures/*.jpg` + GLB 안 이미지. 점검 로그 `BUILD check=handoff_2026-12-05 … result=PASS`(카드 6·물건 20·빈 칸 4·방 소품 20).
+- 배경 물건·다시 깐 전선·수갑 = `web/decor.js` (표 한 곳에서 위치를 고침). 뒷벽만 무조명으로 어둡고 나머지 방은 보조광으로 보임.
+- 재질 = GLB 안 이미지 그대로(`docs/all-surface-texture-audit.md`) + GLB에 없는 정면 그림(`assets/textures/*_front.jpg` 등). 점검 로그 `BUILD check=handoff_2026-12-05 … result=PASS`(카드 6·물건 20·빈 칸 4·방 소품 20).
 
 ## 최종 외형 기준
 

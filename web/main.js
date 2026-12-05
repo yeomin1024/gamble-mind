@@ -1,4 +1,5 @@
-// VERSION: v0.3.1 — 2026-12-05 — fix artifact load error (CSP blocked data: buffer fetch) via scene.js loadGLB
+// VERSION: v0.4.0 — 2026-12-05 — brighter room (only the back wall stays dark), no dust particles, decor
+// v0.3.1 — fix artifact load error (CSP blocked data: buffer fetch) via scene.js loadGLB
 // v0.3.0 — latest repo (GLB room + table with 6 cards / 20 items / shared stake dial) + look-down full-table view
 // Pipeline: LOAD data json → TEXTURE images → MODEL glb → BUILD dress + checks → LIGHT → RENDER loop.
 // Look: drag / arrow keys · zoom: wheel / pinch · R or double-click: face the table ·
@@ -11,7 +12,7 @@ import { loadImages, buildLibrary, triplanar } from './materials.js';
 import { loadGLB, dressWorld } from './scene.js';
 import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 
-export const VERSION = 'v0.3.1';
+export const VERSION = 'v0.4.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -42,24 +43,15 @@ async function getJSON(path) {
 function loadIcon(src) {
   return new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
 }
-function softDot(size = 64) {
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  const x = c.getContext('2d');
-  const g = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, size, size);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-// Additive cone of light under the pendant (fake volumetric) + floating dust.
-function makeShaft(dot, from, toY, radius) {
+// Additive cone of light under the pendant (fake volumetric). v0.4.0: the floating dust particles are gone
+// (user: "조명 키면 눈 내리는 것 같은 게 있는데 없애").
+function makeShaft(from, toY, radius) {
   const h = from[1] - toY;
   const g = new THREE.CylinderGeometry(0.12, radius, h, 40, 1, true);
   g.translate(0, -h / 2, 0);
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { uColor: { value: new THREE.Color('#ffb36a') }, uStrength: { value: 0.06 }, uH: { value: h } },
+    uniforms: { uColor: { value: new THREE.Color('#ffb36a') }, uStrength: { value: 0.05 }, uH: { value: h } },
     vertexShader: `varying float vY; varying vec3 vN; varying vec3 vV;
       void main(){ vY = position.y; vec4 wp = modelViewMatrix*vec4(position,1.0);
         vN = normalize(normalMatrix*normal); vV = normalize(-wp.xyz); gl_Position = projectionMatrix*wp; }`,
@@ -69,28 +61,18 @@ function makeShaft(dot, from, toY, radius) {
         gl_FragColor = vec4(uColor * uStrength * edge * along * along, 1.0); }`,
   });
   const cone = new THREE.Mesh(g, mat); cone.position.set(...from); cone.name = 'light_shaft';
-  const N = 400, pos = new Float32Array(N * 3), seeds = new Float32Array(N);
-  for (let i = 0; i < N; i++) {
-    const r = Math.sqrt(Math.random()) * radius * 0.9, a = Math.random() * Math.PI * 2;
-    pos[i * 3] = from[0] + Math.cos(a) * r; pos[i * 3 + 1] = toY + Math.random() * h; pos[i * 3 + 2] = from[2] + Math.sin(a) * r; seeds[i] = Math.random() * 100;
-  }
-  const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const dust = new THREE.Points(dg, new THREE.PointsMaterial({ map: dot, size: 0.012, color: '#ffcf9a', transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
-  dust.name = 'dust';
-  return {
-    cone, dust, mat,
-    update(t, dt) {
-      const p = dg.attributes.position.array;
-      for (let i = 0; i < N; i++) {
-        p[i * 3 + 1] -= dt * 0.012;
-        p[i * 3] += Math.sin(t * 0.3 + seeds[i]) * dt * 0.006;
-        p[i * 3 + 2] += Math.cos(t * 0.25 + seeds[i]) * dt * 0.006;
-        if (p[i * 3 + 1] < toY) p[i * 3 + 1] = from[1] - 0.1;
-      }
-      dg.attributes.position.needsUpdate = true;
-    },
-  };
+  return { cone, mat };
 }
+
+// Room fill (v0.4.0). The opponent back wall is unlit (scene.js), so these never reach it; they exist so the
+// side walls, wall equipment, cables, ceiling chains and cuffs read clearly. [x, y, z, intensity, range, why]
+const FILL = [
+  [-2.75, 2.2, -2.2, 9, 3.6, 'left back: relay cabinet, cage, CRT'], [-2.75, 2.2, 0.0, 8, 3.4, 'left middle: phone shelf, drawers'],
+  [-2.75, 2.0, 2.2, 8, 3.4, 'left front: lockers, boxes'], [2.75, 2.2, -2.2, 9, 3.6, 'right back: fan, shock cabinet, junction'],
+  [2.75, 2.2, 0.0, 8, 3.4, 'right middle: cash shelf, cables'], [2.75, 2.0, 2.2, 8, 3.4, 'right front: tool rack, breakers'],
+  [-1.5, 2.45, -1.1, 3, 2.4, 'ceiling left: chains, cuffs'], [1.6, 2.45, -1.0, 3, 2.4, 'ceiling right: chains, cuffs, hoist'],
+  [0, 2.4, 3.0, 5, 3.0, 'door wall'], [0, 1.1, 2.0, 4, 2.6, 'table front apron'],
+];
 
 // Points that must all be on screen in the full-table view: table footprint at rail height and under the
 // rail, plus the tops of the standing cards.
@@ -128,10 +110,11 @@ async function main() {
   const t0 = performance.now();
   log('LOAD', { stage: 'start', version: VERSION, ua: navigator.userAgent.split(') ')[0] + ')' });
   status('좌표 데이터 읽는 중…', 0.03);
-  const [layout, props, contract, items] = await Promise.all([
+  const [layout, props, contract, items, cuffs] = await Promise.all([
     getJSON('data/layout.json'), getJSON('data/room_props.json'), getJSON('data/game_contract.json'), getJSON('data/table_items.json'),
+    getJSON('data/ceiling_cuffs.json'),
   ]);
-  log('LOAD', { stage: 'data', layout_version: layout.version, slots: layout.slots.length, item_slots: layout.slots.filter(s => s.prop).length, cards: layout.cards.length, monitors: layout.monitors.length, room_props: props.length, item_types: Object.keys(items).length });
+  log('LOAD', { stage: 'data', layout_version: layout.version, slots: layout.slots.length, item_slots: layout.slots.filter(s => s.prop).length, cards: layout.cards.length, monitors: layout.monitors.length, room_props: props.length, item_types: Object.keys(items).length, ceiling_cuff_bundles: cuffs.length });
 
   status('재질 이미지 확인 중…', 0.06);
   const imgs = await loadImages((d, n) => status(`재질 이미지 확인 중… ${d}/${n}`, 0.06 + 0.24 * d / n));
@@ -164,7 +147,7 @@ async function main() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowQ ? 1 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.3;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const aniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
@@ -176,16 +159,15 @@ async function main() {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#000000');
-  scene.fog = new THREE.FogExp2('#050403', 0.035);
+  scene.fog = new THREE.FogExp2('#050403', 0.012);
   const screens = makeScreens(icons, contract);
   const stat = makeStatic();
   const stake = makeStakeDisplay();
   // GLB UVs follow glTF (no vertical flip) → canvas textures put on GLB meshes must not flip either
   for (const t of [screens.stockTexture, screens.lifeTexture, stake.texture]) { t.flipY = false; t.needsUpdate = true; }
   stake.set(layout.stake_control.preview_default ?? 1);
-  const dot = softDot();
   const W = timed('BUILD', 'dress_world', () => dressWorld({ room, table }, L, layout, props, {
-    triplanar, screens, staticScreen: stat, stake, shadowSize: lowQ ? 1024 : 2048,
+    triplanar, screens, staticScreen: stat, stake, cuffs, shadowSize: lowQ ? 1024 : 2048,
   }));
   scene.add(W.root);
   const c = W.check;
@@ -193,20 +175,18 @@ async function main() {
   const ok = c.cards === 6 && c.item_slots_filled === 20 && c.item_slots_expected === 20 && c.empty_slots === 4 && !c.missingProps.length;
   log('BUILD', { check: 'handoff_2026-12-05 (6 cards / 20 items / 4 empty / all room props)', result: ok ? 'PASS' : 'FAIL' }, ok ? 'INFO' : 'WARNING');
 
-  // light shaft + dust under the pendant
+  // light shaft under the pendant (no dust)
   const pc = W.lights.pendantCenter;
-  const shaft = makeShaft(dot, [pc.x, pc.y - 0.1, pc.z], layout.table.top_y + 0.01, 1.3);
-  scene.add(shaft.cone, shaft.dust);
+  const shaft = makeShaft([pc.x, pc.y - 0.1, pc.z], layout.table.top_y + 0.01, 1.3);
+  scene.add(shaft.cone);
 
-  // Fill: the pendant is the key; the far (opponent) wall stays black — only weak spills on the side walls.
-  const hemi = new THREE.HemisphereLight('#4a3e30', '#0b0806', 0.55);
+  // Fill: the pendant stays the key light; the room around it is readable (user: "전체적으로 너무 어두워서 주위 물건들이 안 보여").
+  const HEMI = { color: '#7a6a55', ground: '#1c150f', intensity: 1.25 };
+  const hemi = new THREE.HemisphereLight(HEMI.color, HEMI.ground, HEMI.intensity);
   scene.add(hemi);
   const bounce = new THREE.PointLight('#6a7a40', 0.6, 4, 2); bounce.position.set(0, 1.0, 0); scene.add(bounce);
-  const near = new THREE.PointLight('#8a6440', 5, 2.6, 2); near.position.set(0, 1.1, 2.0); scene.add(near);
-  for (const [x, y, z, i] of [[-2.6, 2.1, -1.2, 6], [2.6, 2.1, -1.0, 6], [-2.6, 1.7, 1.6, 3.5], [2.6, 1.7, 1.6, 3.5]]) {
-    const l = new THREE.PointLight('#8a6440', i, 3.2, 2); l.position.set(x, y, z); scene.add(l);
-  }
-  log('LIGHT', { key: 'pendant_spot', color: '#ffb36a', intensity: W.lights.spot.intensity, shadow_map: W.lights.spot.shadow.mapSize.x, exposure: renderer.toneMappingExposure, fog_density: scene.fog.density, back_wall: 'black (unlit)' });
+  for (const [x, y, z, i, r] of FILL) { const l = new THREE.PointLight('#a07a52', i, r, 2); l.position.set(x, y, z); scene.add(l); }
+  log('LIGHT', { key: 'pendant_spot', color: '#ffb36a', intensity: W.lights.spot.intensity, shadow_map: W.lights.spot.shadow.mapSize.x, exposure: renderer.toneMappingExposure, fog_density: scene.fog.density, back_wall: 'unlit 0.30 x blackout image', hemi: HEMI.intensity, fill_lights: FILL.length, fill_total: FILL.reduce((a, f) => a + f[3], 0) });
 
   // ---------- camera: seat pose ↔ full-table pose, blended by how far the head is tilted down ----------
   const cam = new THREE.PerspectiveCamera(SEAT.vfov, 1, 0.03, 30);
@@ -290,11 +270,11 @@ async function main() {
 
   const setWork = (on) => {
     work = on;
-    hemi.intensity = on ? 2.2 : 0.55;
-    hemi.color.set(on ? '#ffffff' : '#4a3e30');
+    hemi.intensity = on ? 2.4 : HEMI.intensity;
+    hemi.color.set(on ? '#ffffff' : HEMI.color);
     W.lights.spot.color.set(on ? '#ffffff' : '#ffb36a');
-    scene.fog.density = on ? 0.01 : 0.035;
-    shaft.cone.visible = shaft.dust.visible = !on;
+    scene.fog.density = on ? 0.004 : 0.012;
+    shaft.cone.visible = !on;
     $('b-work').setAttribute('aria-pressed', on);
     log('LIGHT', { action: 'work_light', on, hemi: hemi.intensity, fog: scene.fog.density });
   };
@@ -361,6 +341,9 @@ async function main() {
     cam.position.x += Math.sin(t * 0.37) * 0.006 * breathe; cam.position.y += Math.sin(t * 0.8) * 0.004 * breathe;
     cam.quaternion.slerpQuaternions(qSeat, over.quat, b);
     cam.fov = THREE.MathUtils.lerp(seatVfov(cam.aspect) * look.zoom, over.vfov, b);
+    if (window.__gm?.freeCam) {   // debug/screenshot hook: { pos:[x,y,z], target:[x,y,z], fov }
+      const f = window.__gm.freeCam; cam.position.set(...f.pos); cam.lookAt(new THREE.Vector3(...f.target)); cam.fov = f.fov || 60;
+    }
     cam.updateProjectionMatrix();
     const hideChair = b > 0.5;
     if (myChair[0] && myChair[0].visible === hideChair) for (const o of myChair) o.visible = !hideChair;
@@ -379,9 +362,8 @@ async function main() {
     W.lights.spot.intensity = spotBase * glow * (work ? 1.4 : 1);
     W.lights.bulbGlow.intensity = 0.9 * glow;
     L.bulb.emissiveIntensity = 6 * glow;
-    shaft.mat.uniforms.uStrength.value = 0.06 * glow;
+    shaft.mat.uniforms.uStrength.value = 0.05 * glow;
     for (const f of W.anim) f(t, dt);
-    shaft.update(t, dt);
     screens.update(t, glow);
     stat.update(t);
     renderer.render(scene, cam);

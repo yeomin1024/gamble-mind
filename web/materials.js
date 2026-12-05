@@ -1,4 +1,6 @@
-// VERSION: v0.3.0 — 2026-12-05 — material set for the GLB-based scene
+// VERSION: v0.4.0 — 2026-12-05 — only the face/band images the GLBs do not carry are loaded here; all other
+//   surfaces keep the GLB's embedded images (docs/all-surface-texture-audit.md)
+// v0.3.0 — material set for the GLB-based scene
 // Source of truth for geometry is now assets/models/{room,table}_blockout.glb (docs/2026-12-05-final-implementation.md).
 // This module only decides SURFACES:
 //   * tileable photos (assets/textures/*.jpg, or the GLB's own embedded albedo) → world-space triplanar
@@ -11,11 +13,9 @@ import * as THREE from 'three';
 import { log } from './log.js';
 
 export const IMAGE_FILES = {
-  felt: 'felt_green', wood: 'wood_planks_dark', iron: 'iron_rust', plate: 'iron_plate_rivets',
-  wall: 'wall_peeling', floor: 'floor_concrete', ceiling: 'ceiling_concrete', door: 'door_steel_front',
-  relay: 'relay_cabinet_front', apron: 'apron_suits', band: 'iron_band_rivets', vent: 'vent_grille',
-  fan: 'wall_fan_housing', crt: 'crt_monitor_front', cashbox: 'cashbox_front', tin: 'tin_canister_side',
-  jbox: 'junction_box_front', leather: 'leather_worn',
+  iron: 'iron_rust', plate: 'iron_plate_rivets', door: 'door_steel_front', relay: 'relay_cabinet_front',
+  apron: 'apron_suits', band: 'iron_band_rivets', vent: 'vent_grille', fan: 'wall_fan_housing',
+  crt: 'crt_monitor_front', cashbox: 'cashbox_front', jbox: 'junction_box_front',
 };
 
 function loadImage(src) {
@@ -122,15 +122,8 @@ export function buildLibrary(imgs, aniso) {
       L[key].userData.source = 'missing';
     }
   };
-  surf('wood', { scale: [1.0, 1.0, 1.0], rough: 0.82 }, '#3a2e22');
-  surf('felt', { scale: [0.9, 0.9, 0.9], rough: 0.98, color: '#9aa290' }, '#2c3a22');
   surf('iron', { scale: [0.6, 0.6, 0.6], rough: 0.8, metal: 0.35 }, '#302b25');
-  surf('wall', { scale: [2.2, 3.3, 2.2], rough: 0.92 }, '#38362e');
-  surf('floor', { scale: [1.8, 1.8, 1.8], rough: 0.9 }, '#38362e');
-  surf('ceiling', { scale: [2.2, 2.2, 2.2], rough: 0.95, color: '#a09a90' }, '#2a2824');
   surf('band', { scale: [0.075, 0.05, 0.075], rough: 0.8, metal: 0.35 }, '#302b25');
-  surf('tin', { scale: [0.7, 0.22, 0.7], rough: 0.6, metal: 0.4 }, '#6a5a3a');
-  surf('leather', { scale: [0.5, 0.5, 0.5], rough: 0.7 }, '#2a1e18');
 
   // one-piece face images
   const face = (key, opts = {}) => {
@@ -142,10 +135,7 @@ export function buildLibrary(imgs, aniso) {
   face('door'); face('relay', { redGlow: true }); face('crt', { rough: 0.6, metal: 0 }); face('fan');
   face('cashbox'); face('apron', { rough: 0.85, metal: 0 }); face('plate'); face('vent'); face('jbox', { color: '#8a8a8a' });
 
-  L.chalk = new THREE.MeshStandardMaterial({ color: '#ddd8c4', roughness: 1, emissive: '#2a2822', emissiveIntensity: 0.4 });
-  L.black = new THREE.MeshBasicMaterial({ color: '#000000' });
   L.bulb = new THREE.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb45a', emissiveIntensity: 6, roughness: 0.3 });
-  L.redLed = new THREE.MeshStandardMaterial({ color: '#3a0603', emissive: '#ff2414', emissiveIntensity: 3, roughness: 0.4 });
   return L;
 }
 

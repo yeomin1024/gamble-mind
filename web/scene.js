@@ -1,4 +1,5 @@
-// VERSION: v0.3.1 — 2026-12-05 — model loading without data:/blob: fetches (claude.ai artifact CSP)
+// VERSION: v0.4.0 — 2026-12-05 — keep GLB embedded images everywhere, unlit back wall only, decor + cable/chain fixes (decor.js)
+// v0.3.1 — model loading without data:/blob: fetches (claude.ai artifact CSP)
 // v0.3.0 — GLB-based room + table (latest main) with textured surfaces
 // Geometry = assets/models/room_blockout.glb + table_blockout.glb exactly as committed (they already
 // contain the 2026-12-05 layout: centred door on +Z, black opponent wall, 4-sided cage, wall fixtures,
@@ -8,6 +9,8 @@
 // docs/2026-12-05-final-implementation.md (web step 2–3).
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
+import { buildDecor } from './decor.js';
+import { log } from './log.js';
 
 // Loading never fetch()es a data: or blob: URL — the claude.ai artifact page blocks both (connect-src),
 // which broke v0.3.0 there ("Failed to load buffer data:application/octet-stream…"):
@@ -97,53 +100,66 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   const lights = {};
   const stats = { retextured: 0, faces: 0 };
 
-  // ---------- re-surface by GLB material name ----------
-  const embedTri = new Map(); // embedded albedo → triplanar (one material per GLB material)
-  const triFromEmbedded = (mat, scale, rough, metal) => {
-    if (!mat.map) return mat;
-    if (!embedTri.has(mat)) {
-      const t = mat.map; t.colorSpace = THREE.SRGBColorSpace;
-      const m = dyn.triplanar(t, { scale, rough, metal, name: mat.name });
-      embedTri.set(mat, m);
+  // ---------- surfaces: keep every GLB material and its embedded image (docs/all-surface-texture-audit.md) ----------
+  // Only three kinds of change, none of which drops the embedded `map`:
+  //  1. big room/table surfaces whose blockout UVs are per-face unwraps → same embedded image, world-space triplanar;
+  //  2. opponent back wall → unlit (MeshBasic) with its blackout image at 0.30 grey, like the Godot viewer;
+  //  3. bulb / red LEDs / chalk → emissive driven by their own image.
+  const glbMat = {};
+  root.traverse(o => { if (o.isMesh && !(o.material.name in glbMat)) glbMat[o.material.name] = o.material; });
+  const embedTri = new Map();
+  const triFromEmbedded = (mat, scale, rough, metal, color = '#ffffff') => {
+    if (!mat?.map) return null;
+    const key = mat.uuid + scale.join(',') + color;
+    if (!embedTri.has(key)) {
+      mat.map.colorSpace = THREE.SRGBColorSpace;
+      const m = dyn.triplanar(mat.map, { scale, rough, metal, color, name: mat.name + '_tri' });
+      m.userData.source = 'glb_embedded';
+      embedTri.set(key, m);
     }
-    return embedTri.get(mat);
+    return embedTri.get(key);
   };
-  const roomRule = (o) => {
-    const mn = o.material.name, n = o.name;
-    if (n.startsWith('opponent_wall')) return L.black;                     // unlit black far wall
-    if (mn === 'concrete') return n.startsWith('floor') ? L.floor : n.startsWith('ceiling') ? L.ceiling : L.wall;
-    if (mn === 'wall_peeling') return L.wall;
-    if (mn === 'iron') return n.startsWith('coin_tin') ? L.tin : L.iron;
-    if (mn === 'room_cable_jacket') return triFromEmbedded(o.material, [0.25, 0.25, 0.25], 0.55, 0);
-    if (['room_intake_enamel', 'room_evidence_steel', 'prop_blackened_steel', 'room_tool_rack_finish', 'room_chair_upholstery', 'wood_planks_dark'].includes(mn)) {
-      return triFromEmbedded(o.material, [0.7, 0.7, 0.7], mn === 'room_chair_upholstery' ? 0.75 : 0.8, mn.includes('steel') ? 0.3 : 0);
+  const TRI = {   // GLB material name → triplanar tile size (m), roughness, metalness, tint
+    floor_concrete: [[1.8, 1.8, 1.8], 0.9, 0], ceiling_concrete: [[2.2, 2.2, 2.2], 0.95, 0],
+    concrete: [[2.2, 3.3, 2.2], 0.92, 0], wall_peeling: [[2.2, 3.3, 2.2], 0.92, 0],
+    wood: [[1.0, 1.0, 1.0], 0.82, 0], felt: [[0.9, 0.9, 0.9], 0.98, 0, '#b4bca8'],
+  };
+  const emissiveFromMap = (mat, color, intensity) => {
+    const m = mat.clone();
+    m.emissive = new THREE.Color(color); m.emissiveMap = m.map; m.emissiveIntensity = intensity;
+    return m;
+  };
+  const chalk = new Map(), leds = [];
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const mat = o.material, mn = mat.name, n = o.name;
+    let next = null;
+    if (n.startsWith('opponent_wall')) {
+      next = new THREE.MeshBasicMaterial({ map: mat.map, color: new THREE.Color(0.30, 0.30, 0.30), name: 'room_blackout_unlit' });
+      o.castShadow = o.receiveShadow = false;
+    } else if (TRI[mn] && !SLOT_RE.test(n)) {
+      next = triFromEmbedded(mat, ...TRI[mn]);
+    } else if (mn === 'room_frosted_bulb' || n.startsWith('pendant_bulb')) {
+      next = L.bulbFrom ||= emissiveFromMap(mat, '#ffb45a', 6);
+      o.castShadow = false;
+    } else if (mn === 'red') {
+      next = emissiveFromMap(mat, '#ff2414', 3); leds.push(o);
+    } else if (mn === 'chalk_white') {
+      if (!chalk.has(mat)) chalk.set(mat, emissiveFromMap(mat, '#2a2822', 1));
+      next = chalk.get(mat);
     }
-    if (n.startsWith('pendant_bulb')) return L.bulb;
-    if (mn === 'red') return L.redLed;
-    return null;
-  };
-  const tableRule = (o) => {
-    const mn = o.material.name, n = o.name;
-    if (SLOT_RE.test(n)) {                       // items, tags, badges, white outlines inside slots
-      if (/_paint_\d/.test(n)) return L.chalk;
-      if (mn === 'red') return L.redLed;
-      return null;                               // item surfaces keep their GLB materials (prop textures)
-    }
-    if (/_result_paint_\d/.test(n)) return L.chalk;
-    if (mn === 'wood') return L.wood;
-    if (mn === 'felt') return L.felt;
-    if (mn === 'iron') return L.iron;
-    return null;
-  };
-  room.traverse(o => { if (o.isMesh) { const m = roomRule(o); if (m) { o.material = m; stats.retextured++; } } });
-  table.traverse(o => { if (o.isMesh) { const m = tableRule(o); if (m) { o.material = m; stats.retextured++; } } });
-  for (const o of byName('opponent_wall')) { o.castShadow = false; o.receiveShadow = false; }
+    if (next) { o.material = next; stats.retextured++; }
+  });
+  L.bulb = L.bulbFrom || L.bulb;
 
-  // glass / liquid / lens: soften so they read as glass, not grey plastic
+  // set dressing, cable re-routing and chain fix (decor.js)
+  const decor = buildDecor({ root, table, byName, L, props, log, cuffs: dyn.cuffs, tri: (name, ...a) => triFromEmbedded(glbMat[name], ...a) });
+
+  // glass / liquid: keep the GLB's transparent material + image, just make it read as glass
   table.traverse(o => {
     if (!o.isMesh) return;
     const mn = o.material.name;
-    if (mn === 'item_translucent_glass') { o.material.transparent = true; o.material.opacity = Math.min(o.material.opacity ?? 1, 0.35); o.material.roughness = 0.08; o.material.depthWrite = false; o.castShadow = false; }
+    if (mn === 'item_translucent_glass') { o.material.roughness = 0.08; o.material.depthWrite = false; o.castShadow = false; }
     if (mn === 'liquid_amber') { o.material.roughness = 0.15; }
   });
 
@@ -258,10 +274,8 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   for (const n of ['pendant_stem', 'pendant_shade', 'pendant_bulb', 'lamp_cage', 'lamp_cage_ring']) for (const o of byName(n)) pendant.attach(o);
   pendant.attach(spot); pendant.attach(bulbGlow); root.add(spot.target);
   lights.spot = spot; lights.bulbGlow = bulbGlow; lights.pendantCenter = pc;
-  // red pilots / LEDs blink softly
-  const leds = [...byName('cctv_indicator'), ...byName('breaker_column_pilot'), ...byName('junction_stack_pilot')];
-  for (const o of leds) o.material = L.redLed.clone();
-  anim.push((t) => { leds.forEach((o, i) => { o.material.emissiveIntensity = ((t + i * 0.7) % 2.2) < 1.5 ? 3 : 0.3; }); });
+  // red pilots / LEDs blink softly (each keeps its own image; only the emissive strength moves)
+  anim.push((t) => { leds.forEach((o, i) => { o.material.emissiveIntensity = ((t + i * 0.7) % 2.2) < 1.5 ? 3 : 0.4; }); });
 
   // ---------- hand-off checks (docs/2026-12-05-final-implementation.md, web step 2–3) ----------
   const names = [];
@@ -273,7 +287,7 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   const prefix = { storage_cage: 'cage_', chain_hoist: 'hoist_', wall_cables: 'wall_cable', pendant: 'pendant_', telephone_shelf: 'telephone_shelf' };
   const missingProps = props.map(p => p.id).filter(id => !names.some(n => n.startsWith(prefix[id] || id)));
   const check = {
-    meshes: names.length, retextured: stats.retextured, face_images: stats.faces,
+    meshes: names.length, retextured: stats.retextured, face_images: stats.faces, decor: decor.group.children.length, decor_overlaps: decor.overlaps.length,
     cards: cardsFront, item_slots_filled: itemSlots.size, item_slots_expected: propSlots.length,
     empty_slots: layout.slots.length - propSlots.length, outlines, missingProps,
     opponentFaceVisible: false,
