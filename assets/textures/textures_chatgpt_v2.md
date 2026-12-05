@@ -1,6 +1,6 @@
-# Gamble Mind 재질 이미지 추가 37장 — ChatGPT용 (읽고 그대로 만들고 각 저장 경로에 올리기)
+# Gamble Mind 재질 이미지 추가 42장 — ChatGPT용 (읽고 그대로 만들고 각 저장 경로에 올리기)
 
-작성 2026-12-05 v3.4 · Claude — v3.4: 거짓말 탐지기를 손을 얹는 간단한 형태로 바꿈 — 손 얹는 판 55번·바늘 계기 56번 (몸통은 기존 `prop_blackened_steel`, 옛 기록지 45번은 새 형태에서 안 씀) · v3.3: 새 아이템 테이저건·리모컨·탐지 차단 스티커용 51~54번 (몸통·손잡이·방아쇠·종이 받침은 기존 이미지 `prop_molded_polymer`·`prop_grip_rubber`·`prop_black_bakelite`·`prop_aged_paper` 를 씀) · v3.2: 사용자 지적 "술잔, 술병은 그대로인데?" — 술잔 유리 때 마스크 49번 · 술병 상표 50번 추가 (20~48번은 다 올라와 있으니 **49·50번 두 장만** 만들면 됨) · v3.1: 20번 프롬프트가 이미지 도구의 폭력 관련 심사에서 거절돼 다시 씀 ('손으로 만든 합선 장치'·'불에 탄 자국이 뿜어져 나감'·'불법'·'피' 낱말을 빼고 '옛날 전기 시험 상자 윗판'·'검붉은 얼룩'으로 — 배치·크기 그대로) · v3.0: 모든 장에 공포·섬뜩한 분위기 + 옅은 마른 핏자국 규칙, 분위기 안 맞는 기존 이미지 10장을 다시 만드는 37~47번(`_v2`), 감시카메라 몸통 48번 · v2.1: 2차 전수 조사로 27~36번 10장 추가 (전광판·판돈 표시창·CRT 화면 바탕, 라이터·돋보기 테, 술병 코르크·갈색 유리, 담뱃갑·은박 띠, 수첩 고무줄, 드럼통, 양동이) · v2.0: 합선기 3장 + 한 색·빌린 이미지 면 4장
+작성 2026-12-05 v3.5 · Claude — v3.5: 블라인드 다이스용 주사위·주사위 통 57~61번 (20~56번은 다 올라와 있으니 **57~61번 다섯 장만** 만들면 됨) · v3.4: 거짓말 탐지기를 손을 얹는 간단한 형태로 바꿈 — 손 얹는 판 55번·바늘 계기 56번 (몸통은 기존 `prop_blackened_steel`, 옛 기록지 45번은 새 형태에서 안 씀) · v3.3: 새 아이템 테이저건·리모컨·탐지 차단 스티커용 51~54번 (몸통·손잡이·방아쇠·종이 받침은 기존 이미지 `prop_molded_polymer`·`prop_grip_rubber`·`prop_black_bakelite`·`prop_aged_paper` 를 씀) · v3.2: 사용자 지적 "술잔, 술병은 그대로인데?" — 술잔 유리 때 마스크 49번 · 술병 상표 50번 추가 (20~48번은 다 올라와 있으니 **49·50번 두 장만** 만들면 됨) · v3.1: 20번 프롬프트가 이미지 도구의 폭력 관련 심사에서 거절돼 다시 씀 ('손으로 만든 합선 장치'·'불에 탄 자국이 뿜어져 나감'·'불법'·'피' 낱말을 빼고 '옛날 전기 시험 상자 윗판'·'검붉은 얼룩'으로 — 배치·크기 그대로) · v3.0: 모든 장에 공포·섬뜩한 분위기 + 옅은 마른 핏자국 규칙, 분위기 안 맞는 기존 이미지 10장을 다시 만드는 37~47번(`_v2`), 감시카메라 몸통 48번 · v2.1: 2차 전수 조사로 27~36번 10장 추가 (전광판·판돈 표시창·CRT 화면 바탕, 라이터·돋보기 테, 술병 코르크·갈색 유리, 담뱃갑·은박 띠, 수첩 고무줄, 드럼통, 양동이) · v2.0: 합선기 3장 + 한 색·빌린 이미지 면 4장
 
 이 이미지들은 3D 모델 **표면에 씌우는 재질 사진**이다. 장면 그림이 아니다. 조명·그림자·원근은 게임이 따로 계산하므로 이미지에는 넣지 않는다. (1~19번 이미지는 `textures_chatgpt.md` v1.1 — 이미 다 올라와 있으니 만들지 않는다.)
 
@@ -43,11 +43,16 @@
 | 54 | `assets/textures/prop_block_sticker.jpg` | 1024×1024 | 없음 (한 장) | 탐지 차단 스티커 앞면 |
 | 55 | `assets/textures/prop_polygraph_hand_plate.jpg` | 1536×1024 가로 | 없음 (한 장) | 거짓말 탐지기 윗면 — 손바닥 얹는 판 |
 | 56 | `assets/textures/prop_polygraph_gauge.jpg` | 1024×1024 | 없음 (한 장) | 거짓말 탐지기 바늘 계기 |
+| 57 | `assets/textures/prop_dice_faces.jpg` | 1536×1024 가로 | 없음 (한 장 — 3×2 칸) | 주사위 여섯 면 (1~6 눈) |
+| 58 | `assets/textures/prop_dice_bone.jpg` | 1024×1024 | 상하좌우 | 주사위 둥근 모서리·눈 없는 면 바탕 (낡은 뼈·상아색) |
+| 59 | `assets/textures/prop_dice_cup_leather.jpg` | 1536×1024 가로 | 좌우만 | 주사위 통 바깥 옆면 (낡은 가죽) |
+| 60 | `assets/textures/prop_dice_cup_inside.jpg` | 1024×1024 | 상하좌우 | 주사위 통 안쪽 벽·바닥 (닳은 검은 펠트) |
+| 61 | `assets/textures/prop_dice_cup_rim.jpg` | 1024×1024 | 상하좌우 | 주사위 통 입구·바닥 테두리 띠 (낡은 황동) |
 
 ## ChatGPT에게 — 이 파일을 읽으면 할 일
 
 0. 이 주소를 지금 새로 열어 그 내용만 쓴다. 답의 첫 줄에 이 파일 맨 위 '작성' 줄을 그대로 적는다. 저장소 `assets/textures/` 에 이미 있는 파일 이름은 건너뛴다.
-1. 아래 31장을 **20번부터 차례로 모두** 만든다. (v3.3 기준 20~48번은 이미 올라와 있으니 49번부터) (저장소에 이미 있는 번호는 건너뛴다) 질문하지 말고, 한 장을 만든 뒤 멈추지 말고 다음 장으로 넘어간다. 이미지 한도로 멈추면 사용자가 `계속`이라고 보낸다 → 아직 안 만든 번호부터 이어서.
+1. 아래 그림을 **20번부터 차례로 모두** 만든다. (v3.5 기준 20~56번은 이미 올라와 있으니 **57번부터 61번까지**) (저장소에 이미 있는 번호는 건너뛴다) 질문하지 말고, 한 장을 만든 뒤 멈추지 말고 다음 장으로 넘어간다. 이미지 한도로 멈추면 사용자가 `계속`이라고 보낸다 → 아직 안 만든 번호부터 이어서.
 2. 각 장은 그 칸의 **프롬프트(``` 안)를 바꾸지 않고 그대로** 쓴다. 크기는 위 표대로.
 3. **공통 규칙 (모든 장)**
    - 정면·수직으로 내려다본 **평면 사진** (정사영). 원근·기울기·소실점 없음.
@@ -298,6 +303,36 @@ Horizontal texture, 1536x1024 (landscape), straight-on top-down orthographic pho
 
 ```
 Square texture, 1024x1024, straight-on orthographic photo of the round face of an old analog needle gauge, the round face filling the image (the circle touches all four edges, corners dark grey metal). Yellowed cream dial face with age stains, a semicircular scale of plain tick marks across the upper half, the right third of the scale painted in faded dark red and the left in faded green, no numbers. A single black needle pivoting from the centre, pointing straight up. Scratched, slightly cloudy glass cover with dust. Flat even diffuse lighting, no glare, no highlights, no vignette, no perspective. No text, no numbers, no letters, no logos. Mood: grim, eerie horror atmosphere of an underground gambling den - old, grimy, desaturated, nothing clean or new, with a few small faint dark reddish-brown stains.
+```
+
+## 57. prop_dice_faces.jpg — 주사위 여섯 면 (1536×1024 가로, 3×2 칸)
+
+```
+Horizontal texture sheet, 1536x1024 (landscape), divided into an exact 3 columns x 2 rows grid of six equal square tiles (each tile exactly 512x512 pixels, no gaps, no gutters, no borders between them). Each tile is a straight-on top-down orthographic photo of ONE flat face of an old six-sided die, the face filling the whole tile edge to edge. Top row from left to right: one pip, two pips, three pips. Bottom row from left to right: four pips, five pips, six pips. Standard die pip layouts, pips centred inside each tile, every pip a round shallow drilled hole filled with worn dark brown-black paint; the single pip of the one-face is larger and filled with faded dark red. The face material is old yellowed bone / aged ivory with fine grain, hairline cracks, grime in the pip holes and small chips near the tile edges. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective, no rounded 3D corners shown (flat faces only). No text, no numbers, no letters, no logos, no background, no hands. Mood: grim, eerie horror atmosphere of an underground gambling den - old, grimy, desaturated, nothing clean or new, with a few small faint dark reddish-brown stains.
+```
+
+## 58. prop_dice_bone.jpg — 주사위 바탕 (1024×1024, 상하좌우 이어짐)
+
+```
+Square seamless tileable texture, 1024x1024, straight-on top-down orthographic photo of old yellowed bone / aged ivory material, the same material as an old die, filling the whole image edge to edge. Fine natural grain and tiny pores, faint hairline cracks, grey-brown grime settled into scratches, slightly uneven yellow-cream tone. No pips, no holes, no shapes. Must tile seamlessly in both directions with no visible seams and no single large central feature. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no numbers, no letters, no logos. Mood: grim, eerie horror atmosphere of an underground gambling den - old, grimy, desaturated, nothing clean or new, with a few small faint dark reddish-brown stains.
+```
+
+## 59. prop_dice_cup_leather.jpg — 주사위 통 바깥 (1536×1024 가로, 좌우만 이어짐)
+
+```
+Horizontal texture, 1536x1024 (landscape), straight-on orthographic photo of the unrolled outer side wall of an old leather dice cup, filling the whole image edge to edge. Dark oxblood-brown leather, cracked and scuffed, worn lighter along rubbed areas, dark grease from hands in the middle band, one vertical stitched seam with dark thread running from top to bottom near the left third. A thin plain darker band along the top edge and along the bottom edge (where metal rims will sit). The left and right edges must join seamlessly when wrapped around a cylinder. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective, no curvature. No text, no numbers, no letters, no logos, no embossed emblems. Mood: grim, eerie horror atmosphere of an underground gambling den - old, grimy, desaturated, nothing clean or new, with a few small faint dark reddish-brown stains and one smudged fingerprint.
+```
+
+## 60. prop_dice_cup_inside.jpg — 주사위 통 안쪽 (1024×1024, 상하좌우 이어짐)
+
+```
+Square seamless tileable texture, 1024x1024, straight-on top-down orthographic photo of worn dark felt lining, like the inside of an old dice cup, filling the whole image edge to edge. Very dark charcoal grey-green felt (not pure black, visible fibres around RGB 35-55), matted and pilled, rubbed bald in small patches, a few tiny bone-coloured dust specks and grit. Must tile seamlessly in both directions with no visible seams and no single large central feature. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no numbers, no letters, no logos, no objects. Mood: grim, eerie horror atmosphere of an underground gambling den - old, grimy, desaturated, nothing clean or new, with a few small faint dark reddish-brown stains.
+```
+
+## 61. prop_dice_cup_rim.jpg — 주사위 통 테두리 띠 (1024×1024, 상하좌우 이어짐)
+
+```
+Square seamless tileable texture, 1024x1024, straight-on orthographic photo of an old tarnished brass metal band surface, filling the whole image edge to edge. Dull brownish brass with dark green-black tarnish in patches, fine horizontal wear scratches, small dents, grime. Must tile seamlessly in both directions with no visible seams and no single large central feature. Flat even diffuse lighting, no shadows, no shiny highlights, no reflections, no vignette, no perspective. No text, no numbers, no letters, no logos, no rivets in a pattern. Mood: grim, eerie horror atmosphere of an underground gambling den - old, grimy, desaturated, nothing clean or new, with a few small faint dark reddish-brown stains.
 ```
 
 ---
