@@ -1,4 +1,4 @@
-// VERSION: v0.5.1 — 2026-12-05 — 2nd audit images 27-36 (pending) · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
+// VERSION: v0.6.0 — 2026-12-05 — mood v2 swaps (MOOD_V2), cctv housing image (pending) · v0.5.1 — 2nd audit images 27-36 · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
 // v0.4.0 — only the face/band images the GLBs do not carry are loaded here; all other
 //   surfaces keep the GLB's embedded images (docs/all-surface-texture-audit.md)
 // v0.3.0 — material set for the GLB-based scene
@@ -28,9 +28,20 @@ export const IMAGE_FILES = {
   chrome: 'prop_worn_chrome', cork: 'prop_bottle_cork', pack: 'prop_cigarette_pack', foil: 'prop_pack_foil', elastic: 'prop_elastic_band',
   brownGlass: 'prop_bottle_glass_brown', ledPanel: 'screen_led_panel', crtGlass: 'crt_screen_glass',
   drum: 'decor_oil_drum_side', galv: 'decor_galvanized_metal',
+  // v0.6.0 — surveillance camera housing (web/cctv.js)
+  cctvHousing: 'cctv_housing_metal',
+};
+// v0.6.0 mood pass (user 2026-12-05 "공포스럽고 섬뜩한 분위기랑 어울리지 않는 텍스처 모두 찾아서"): images that are too clean /
+// bright for the room. When `<name>_v2.jpg` exists the viewer swaps it in for the GLB's embedded image of that name
+// (scene.js) or for the face image (crt). crop = part of the v2 image that matches the original aspect (u0,v0,u1,v1).
+export const MOOD_V2 = {
+  card_rock: { crop: [0.015, 0, 0.985, 1] }, card_paper: { crop: [0.015, 0, 0.985, 1] }, card_scissors: { crop: [0.015, 0, 0.985, 1] },
+  card_back: { crop: [0.015, 0, 0.985, 1] }, felt_green: {}, table_chalk_marking: {},
+  detector_paddle: { crop: [0.215, 0, 0.785, 1] }, detector_panel: { crop: [0.0725, 0, 0.9275, 1] },
+  polygraph_trace: { crop: [0, 0.21875, 1, 0.78125] }, unchecked: {}, crt_monitor_front: {},
 };
 export const PENDING_IMAGES = ['shortPanel', 'copper', 'redWire', 'darkGlass', 'bakelite', 'blackout', 'cardboard',
-  'chrome', 'cork', 'pack', 'foil', 'elastic', 'brownGlass', 'ledPanel', 'crtGlass', 'drum', 'galv'];
+  'chrome', 'cork', 'pack', 'foil', 'elastic', 'brownGlass', 'ledPanel', 'crtGlass', 'drum', 'galv', 'cctvHousing'];
 
 function loadImage(src) {
   return new Promise(res => {
@@ -49,6 +60,12 @@ export async function loadImages(onProgress) {
     out[k] = await loadImage(`assets/textures/${IMAGE_FILES[k]}.jpg`);
     onProgress?.(++done, keys.length);
   }));
+  out.moodV2 = {};
+  await Promise.all(Object.keys(MOOD_V2).map(async n => { out.moodV2[n] = await loadImage(`assets/textures/${n}_v2.jpg`); }));
+  const moodGot = Object.keys(MOOD_V2).filter(n => out.moodV2[n]);
+  log('TEXTURE', { step: 'mood_v2', found: moodGot.length, expected: Object.keys(MOOD_V2).length,
+    pending_chatgpt: Object.keys(MOOD_V2).filter(n => !out.moodV2[n]).map(n => n + '_v2').join(',') || 'none' });
+  if (out.moodV2.crt_monitor_front) out.crt = out.moodV2.crt_monitor_front;   // face image, swapped at the source
   const missing = keys.filter(k => !out[k] && !PENDING_IMAGES.includes(k));
   const pending = PENDING_IMAGES.filter(k => !out[k]);
   log('TEXTURE', { images_found: keys.length - missing.length - pending.length, images_expected: keys.length, missing: missing.join(',') || 'none', pending_chatgpt: pending.map(k => IMAGE_FILES[k]).join(',') || 'none' },
@@ -169,6 +186,17 @@ export function buildLibrary(imgs, aniso) {
     if (!imgs[key]) continue;
     const t = makeTex(imgs[key], { aniso }); t.flipY = false; t.name = IMAGE_FILES[key]; L.uvTex[key] = t;
   }
+  if (imgs.cctvHousing) surf('cctvHousing', { scale: [0.12, 0.12, 0.12], rough: 0.65, metal: 0.4 }, '#000'); else L.cctvHousing = null;
+  // mood v2 textures for GLB embedded images (glTF UVs: no flip); crop → repeat/offset
+  L.moodTex = {};
+  for (const [n, cfg] of Object.entries(MOOD_V2)) {
+    const im = imgs.moodV2?.[n];
+    if (!im || n === 'crt_monitor_front') continue;
+    const t = makeTex(im, { aniso, repeat: !cfg.crop }); t.flipY = false; t.name = n + '_v2';
+    if (cfg.crop) { const [u0, v0, u1, v1] = cfg.crop; t.repeat.set(u1 - u0, v1 - v0); t.offset.set(u0, v0); }
+    L.moodTex[n] = t;
+  }
+  L.moodPending = new Set(Object.keys(MOOD_V2).filter(n => !imgs.moodV2?.[n]));
   L.screenImgs = { ledPanel: imgs.ledPanel || null, crtGlass: imgs.crtGlass || null };   // drawn under the live canvases (screens.js)
   L.bulb = new THREE.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb45a', emissiveIntensity: 6, roughness: 0.3 });
   return L;

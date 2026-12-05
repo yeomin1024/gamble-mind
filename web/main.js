@@ -1,4 +1,5 @@
-// VERSION: v0.5.1 — 2026-12-05 — screen panel images (pending), 2nd full audit
+// VERSION: v0.6.0 — 2026-12-05 — surveillance cameras, mood (eerie) texture pass, MOOD audit flag
+// v0.5.1 — screen panel images (pending), 2nd full audit
 // v0.5.0 — 합선기 item (items.js), full surface audit (audit.js), data-driven hand-off check
 // v0.4.0 — brighter room (only the back wall stays dark), no dust particles, decor
 // v0.3.1 — fix artifact load error (CSP blocked data: buffer fetch) via scene.js loadGLB
@@ -15,7 +16,7 @@ import { loadGLB, dressWorld } from './scene.js';
 import { auditSurfaces } from './audit.js';
 import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 
-export const VERSION = 'v0.5.1';
+export const VERSION = 'v0.6.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -183,7 +184,7 @@ async function main() {
   log('BUILD', { check: `handoff (6 cards / ${c.item_slots_expected} items / ${c.empty_slots} empty / all room props)`, code_built: c.code_built.join(',') || 'none', result: ok ? 'PASS' : 'FAIL' }, ok ? 'INFO' : 'WARNING');
 
   // full surface audit (audit.js): every visible mesh → which image covers it; flagged rows feed the ChatGPT request
-  const audit = timed('AUDIT', 'surfaces', () => auditSurfaces(W.root));
+  const audit = timed('AUDIT', 'surfaces', () => auditSurfaces(W.root, { moodPending: L.moodPending }));
   const byFlag = {};
   for (const r of audit.flagged) for (const f of r.flags) { const k = f.replace(/\(.*/, ''); byFlag[k] = (byFlag[k] || 0) + 1; }
   log('AUDIT', { meshes: audit.total, flagged: audit.flagged.length, ...byFlag }, audit.flagged.length ? 'WARNING' : 'INFO');

@@ -1,4 +1,5 @@
-// VERSION: v0.5.1 — 2026-12-05 — 2nd audit: own images for borrowed parts (pending), translucent liquid, stand-in marks on meshes
+// VERSION: v0.6.0 — 2026-12-05 — surveillance cameras (cctv.js), mood v2 image swaps
+// v0.5.1 — 2nd audit: own images for borrowed parts (pending), translucent liquid, stand-in marks on meshes
 // v0.5.0 — 합선기 (short_circuiter) built in code for slots without GLB meshes (items.js); data-driven checks
 // v0.4.0 — keep GLB embedded images everywhere, unlit back wall only, decor + cable/chain fixes (decor.js)
 // v0.3.1 — model loading without data:/blob: fetches (claude.ai artifact CSP)
@@ -13,6 +14,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { buildDecor } from './decor.js';
 import { buildShortCircuiter } from './items.js';
+import { buildCCTV } from './cctv.js';
 import { log } from './log.js';
 
 // Loading never fetch()es a data: or blob: URL — the claude.ai artifact page blocks both (connect-src),
@@ -133,6 +135,19 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   //  1. big room/table surfaces whose blockout UVs are per-face unwraps → same embedded image, world-space triplanar;
   //  2. opponent back wall → unlit (MeshBasic) with its blackout image at 0.30 grey, like the Godot viewer;
   //  3. bulb / red LEDs / chalk → emissive driven by their own image.
+  // mood v2 (v0.6.0): swap too-clean embedded images for their eerie `_v2` version when it exists (materials.js MOOD_V2)
+  const moodSwapped = new Set();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    for (const k of ['map', 'emissiveMap']) {
+      const t = o.material[k], n = t?.name;
+      if (n && L.moodTex?.[n]) {
+        o.material[k] = L.moodTex[n];   // wrap: repeat for tiling images, clamp for cropped one-piece images (makeTex)
+        o.material.needsUpdate = true; moodSwapped.add(n);
+      }
+    }
+  });
+  log('TEXTURE', { step: 'mood_v2_swap', swapped: [...moodSwapped].join(',') || 'none', still_original: [...(L.moodPending || [])].join(',') || 'none' });
   const glbMat = {};
   root.traverse(o => { if (o.isMesh && !(o.material.name in glbMat)) glbMat[o.material.name] = o.material; });
   const embedTri = new Map();
@@ -301,6 +316,22 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
     if (L[key]) { o.material = L[key]; own[key] = (own[key] || 0) + 1; } else o.userData.standIn = want;
   });
   log('TEXTURE', { step: 'own_images', applied: Object.entries(own).map(([k, v]) => `${k}:${v}`).join(',') || 'none (pending chatgpt)' });
+
+  // surveillance cameras (cctv.js) — the GLB box did not read as a camera
+  const camStand = (m) => { if (m && !L.cctvHousing) m.userData.standIn = 'cctv_housing_metal'; return m; };
+  const cctv = buildCCTV({ root, byName, log, mats: {
+    bracket: triFromEmbedded(glbMat.iron, [0.3, 0.3, 0.3], 0.7, 0.4),
+    housing: L.cctvHousing || camStand(triFromEmbedded(glbMat.monitor_housing_steel, [0.12, 0.12, 0.12], 0.65, 0.4, '#fffffd')),
+    housingSource: L.cctvHousing ? 'cctv_housing_metal' : 'borrowed monitor_housing_steel (pending)',
+    barrel: triFromEmbedded(L._bakelite || glbMat.dark_screen, [0.06, 0.06, 0.06], 0.55, 0), glass: L._darkGlass || glbMat.dark_screen,
+    led: emissiveFromMap(glbMat.red, '#ff2414', 3),
+    cable: triFromEmbedded(glbMat.room_cable_jacket, [0.2, 0.2, 0.2], 0.55, 0),
+  } });
+  leds.push(...cctv.leds);
+  cctv.group.traverse(o => {   // until 23/24 arrive the barrel/glass borrow prop_dark_lens
+    if (o.isMesh && /_(lens_barrel|rear_cap)$/.test(o.name) && !L._bakelite) o.userData.standIn = 'prop_black_bakelite';
+    if (o.isMesh && /_lens$/.test(o.name) && !L._darkGlass) o.userData.standIn = 'prop_dark_glass';
+  });
 
   // ---------- face images (mapped once, on the face that looks into the room) ----------
   const box3 = new THREE.Box3();

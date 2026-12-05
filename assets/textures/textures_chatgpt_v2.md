@@ -1,6 +1,6 @@
-# Gamble Mind 재질 이미지 추가 17장 — ChatGPT용 (읽고 그대로 만들고 각 저장 경로에 올리기)
+# Gamble Mind 재질 이미지 추가 29장 — ChatGPT용 (읽고 그대로 만들고 각 저장 경로에 올리기)
 
-작성 2026-12-05 v2.1 · Claude — v2.1: 2차 전수 조사로 27~36번 10장 추가 (전광판·판돈 표시창·CRT 화면 바탕, 라이터·돋보기 테, 술병 코르크·갈색 유리, 담뱃갑·은박 띠, 수첩 고무줄, 드럼통, 양동이) · v2.0: 합선기 3장 + 한 색·빌린 이미지 면 4장
+작성 2026-12-05 v3.0 · Claude — v3.0: 모든 장에 공포·섬뜩한 분위기 + 옅은 마른 핏자국 규칙, 분위기 안 맞는 기존 이미지 10장을 다시 만드는 37~47번(`_v2`), 감시카메라 몸통 48번 · v2.1: 2차 전수 조사로 27~36번 10장 추가 (전광판·판돈 표시창·CRT 화면 바탕, 라이터·돋보기 테, 술병 코르크·갈색 유리, 담뱃갑·은박 띠, 수첩 고무줄, 드럼통, 양동이) · v2.0: 합선기 3장 + 한 색·빌린 이미지 면 4장
 
 이 이미지들은 3D 모델 **표면에 씌우는 재질 사진**이다. 장면 그림이 아니다. 조명·그림자·원근은 게임이 따로 계산하므로 이미지에는 넣지 않는다. (1~19번 이미지는 `textures_chatgpt.md` v1.1 — 이미 다 올라와 있으니 만들지 않는다.)
 
@@ -23,11 +23,23 @@
 | 34 | `assets/textures/crt_screen_glass.jpg` | 1024×1024 | 없음 (한 장) | 벽 감시 CRT 화면 (지금 코드 지지직 화면만 — 지지직은 그 위에 반투명) |
 | 35 | `assets/textures/decor_oil_drum_side.jpg` | 1536×1024 가로 | 좌우만 | 배경 드럼통 옆면 (지금 녹슨 철) |
 | 36 | `assets/textures/decor_galvanized_metal.jpg` | 1024×1024 | 상하좌우 | 배경 양동이 (지금 그을린 철) |
+| 37 | `assets/textures/card_rock_v2.jpg` | 1024×1536 세로 | 없음 (한 장) | 바위(주먹) 카드 앞면 — 지금 깨끗한 벡터 그림·밝은 크림색 (분위기 안 맞음) |
+| 38 | `assets/textures/card_paper_v2.jpg` | 1024×1536 세로 | 없음 (한 장) | 보(손바닥) 카드 앞면 — 같은 이유 |
+| 39 | `assets/textures/card_scissors_v2.jpg` | 1024×1536 세로 | 없음 (한 장) | 가위 카드 앞면 — 같은 이유 |
+| 40 | `assets/textures/card_back_v2.jpg` | 1024×1536 세로 | 없음 (한 장) | 카드 뒷면 — 깨끗한 벡터 마름모 |
+| 41 | `assets/textures/felt_green_v2.jpg` | 1024×1024 | 상하좌우 | 테이블 펠트 — 카지노처럼 쨍한 초록 |
+| 42 | `assets/textures/table_chalk_marking_v2.jpg` | 1024×1024 | 상하좌우 | 테이블 흰 선 — 새 페인트처럼 깨끗함 |
+| 43 | `assets/textures/detector_paddle_v2.jpg` | 1024×1536 세로 | 없음 (한 장) | 탐지기 판 그림 — 깨끗한 UI 그림(SCANNER 글자) |
+| 44 | `assets/textures/detector_panel_v2.jpg` | 1536×1024 가로 | 없음 (한 장) | 탐지기 조작판 — 깨끗한 UI 그림(S-08 글자) |
+| 45 | `assets/textures/polygraph_trace_v2.jpg` | 1536×1024 가로 | 없음 (한 장) | 거짓말 탐지기 기록지 — 깨끗한 벡터 그래프 |
+| 46 | `assets/textures/unchecked_v2.jpg` | 1024×1024 | 없음 (한 장) | 물건 칸 이름표 배지(확인 전 표시 '—') — 회색 평면 사각형 |
+| 47 | `assets/textures/crt_monitor_front_v2.jpg` | 1024×1024 | 없음 (한 장) | 벽 감시 CRT 앞 테두리 — 밝고 깨끗한 플라스틱 |
+| 48 | `assets/textures/cctv_housing_metal.jpg` | 1024×1024 | 상하좌우 | 새로 단 감시카메라 2대의 몸통·차양 |
 
 ## ChatGPT에게 — 이 파일을 읽으면 할 일
 
 0. 이 주소를 지금 새로 열어 그 내용만 쓴다. 답의 첫 줄에 이 파일 맨 위 '작성' 줄을 그대로 적는다. 저장소 `assets/textures/` 에 이미 있는 파일 이름은 건너뛴다.
-1. 아래 17장을 **20번부터 차례로 모두** 만든다. (이미 20~26번을 올렸다면 27번부터) 질문하지 말고, 한 장을 만든 뒤 멈추지 말고 다음 장으로 넘어간다. 이미지 한도로 멈추면 사용자가 `계속`이라고 보낸다 → 아직 안 만든 번호부터 이어서.
+1. 아래 29장을 **20번부터 차례로 모두** 만든다. (저장소에 이미 있는 번호는 건너뛴다) 질문하지 말고, 한 장을 만든 뒤 멈추지 말고 다음 장으로 넘어간다. 이미지 한도로 멈추면 사용자가 `계속`이라고 보낸다 → 아직 안 만든 번호부터 이어서.
 2. 각 장은 그 칸의 **프롬프트(``` 안)를 바꾸지 않고 그대로** 쓴다. 크기는 위 표대로.
 3. **공통 규칙 (모든 장)**
    - 정면·수직으로 내려다본 **평면 사진** (정사영). 원근·기울기·소실점 없음.
@@ -36,6 +48,10 @@
    - '이어 붙이기'가 '상하좌우'인 장은 **같은 그림을 옆·위아래로 붙였을 때 이음매가 보이지 않게** (끝과 끝이 이어지는 무늬, 한가운데만 있는 큰 얼룩 없음). '좌우만'인 장은 왼쪽 끝과 오른쪽 끝만 이어지게.
    - **어두운 재질(23·24·25·33·34번)도 무늬가 보이게** — 완전한 검정 한 색 금지. 얼룩·긁힘·먼지·결이 눈에 보이는 짙은 회색(대략 RGB 30~60)으로. 게임이 조명으로 다시 어둡게 만든다.
    - 노출은 **중간 밝기**, 광택 나는 새것 없음 — 녹·때·마모로 낡은 느낌.
+   - **분위기 (모든 장)** — 지하 불법 도박방의 **공포스럽고 섬뜩한** 느낌. 깨끗하거나 새것 같은 것, 밝고 쨍한 색, 깔끔한 벡터·UI 그림 없음. 바랜 색·때·얼룩·긁힘.
+   - **옅은 핏자국 (모든 장)** — 오래되어 마른 핏자국을 **살짝**: 검붉은 작은 점 몇 개, 작게 문질러진 자국, 번진 지문 하나 정도. 드물고 은은하게. 잔인한 장면·피 웅덩이·튄 자국 많이·선명한 빨강 없음.
+   - '`_v2`' 이름의 장(37~47번)은 **기존 이미지를 대신하는 새 판**이다. 기존 파일은 지우거나 덮어쓰지 않는다.
+   - 가운데 일부만 쓰는 장(43·44·45번)은 프롬프트에 적힌 띠 **안에만** 그림을 넣고, 띠 바깥은 같은 바탕이 이어지게.
 4. 한 장마다 바로 위에 번호와 저장 경로를 한 줄 적는다 (예: `21. assets/textures/prop_copper_terminal.jpg`).
 5. **다 만들면 저장소에 넣는다 — 장마다 적힌 저장 경로 그대로.**
    - 저장소 `yeomin1024/gamble-mind` **main** 브랜치. 파일 이름·폴더는 표와 한 글자도 다르지 않게.
@@ -48,109 +64,199 @@
 ## 20. prop_short_circuit_panel.jpg — 합선기 윗판 (1536×1024 가로, 한 장)
 
 ```
-Horizontal texture, 1536x1024 (landscape), straight-on top-down orthographic photo of the stamped steel top plate of a crude hand-built electrical short-circuit device, filling the whole image edge to edge. Dark gunmetal steel plate with brushed scratches and chipped black paint, a countersunk screw in each of the four corners. Two round scorched socket rings centred at 20% and 80% of the width, both at 83% of the height from the top: blackened burn marks and soot spraying outward around each ring, a little melted residue. A small rectangular toggle mounting plate centred at 50% width, 28% height from the top, with two tiny screws. Between the two sockets, a simple embossed lightning-bolt hazard symbol (shape only). Grime in the seams, faint heat-tint blue and brown discoloration near the sockets. Matte. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no numbers, no letters, no labels, no wires, no objects.
+Horizontal texture, 1536x1024 (landscape), straight-on top-down orthographic photo of the stamped steel top plate of a crude hand-built electrical short-circuit device, filling the whole image edge to edge. Dark gunmetal steel plate with brushed scratches and chipped black paint, a countersunk screw in each of the four corners. Two round scorched socket rings centred at 20% and 80% of the width, both at 83% of the height from the top: blackened burn marks and soot spraying outward around each ring, a little melted residue. A small rectangular toggle mounting plate centred at 50% width, 28% height from the top, with two tiny screws. Between the two sockets, a simple embossed lightning-bolt hazard symbol (shape only). Grime in the seams, faint heat-tint blue and brown discoloration near the sockets. Matte. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no numbers, no letters, no labels, no wires, no objects. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 21. prop_copper_terminal.jpg — 합선기 구리 단자·너트·악어 집게 (1024×1024, 상하좌우 이어짐)
 
 ```
-Seamless tileable texture, 1024x1024, top-down orthographic photo of old worn copper metal surface. Reddish-orange copper (#9a5a32 to #c07a48) with darker brown oxidation, patches of dull green verdigris patina, black soot burn spots and fine scratches, slight hammered unevenness. Matte to satin, not polished, not shiny gold. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no objects. Edges wrap seamlessly in both directions. Mid exposure.
+Seamless tileable texture, 1024x1024, top-down orthographic photo of old worn copper metal surface. Reddish-orange copper (#9a5a32 to #c07a48) with darker brown oxidation, patches of dull green verdigris patina, black soot burn spots and fine scratches, slight hammered unevenness. Matte to satin, not polished, not shiny gold. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no objects. Edges wrap seamlessly in both directions. Mid exposure. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 22. prop_jumper_insulation_red.jpg — 합선기 빨간 점프선 피복 (1024×1024, 상하좌우 이어짐)
 
 ```
-Seamless tileable texture, 1024x1024, top-down orthographic photo of the surface of old thick red rubber electrical cable insulation, filling the image. Dull brick-red rubber (#8a2a20 to #a83a2a), fine lengthwise extrusion lines running horizontally, small cracks from age, black grease smudges and grey dust, a few slightly melted darker spots. Matte rubber, not glossy. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no stripes of other colours, no objects. Edges wrap seamlessly in both directions. Mid exposure.
+Seamless tileable texture, 1024x1024, top-down orthographic photo of the surface of old thick red rubber electrical cable insulation, filling the image. Dull brick-red rubber (#8a2a20 to #a83a2a), fine lengthwise extrusion lines running horizontally, small cracks from age, black grease smudges and grey dust, a few slightly melted darker spots. Matte rubber, not glossy. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no stripes of other colours, no objects. Edges wrap seamlessly in both directions. Mid exposure. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 23. prop_dark_glass.jpg — 아이템 화면·CCTV 렌즈 유리 (1024×1024, 상하좌우 이어짐)
 
 ```
-Seamless tileable texture, 1024x1024, top-down orthographic photo of an old dark smoked glass screen surface, turned off. Dark charcoal grey (around RGB 35-55, never pure black) with visible detail: greasy fingerprint smudges, wipe streaks, fine hairline scratches, specks of dust and a few small chips at random spots. Evenly spread detail, no single large mark in the centre. Flat even diffuse lighting, no reflections, no highlights, no glare, no vignette, no perspective. No text, no image on the screen, no objects. Edges wrap seamlessly in both directions.
+Seamless tileable texture, 1024x1024, top-down orthographic photo of an old dark smoked glass screen surface, turned off. Dark charcoal grey (around RGB 35-55, never pure black) with visible detail: greasy fingerprint smudges, wipe streaks, fine hairline scratches, specks of dust and a few small chips at random spots. Evenly spread detail, no single large mark in the centre. Flat even diffuse lighting, no reflections, no highlights, no glare, no vignette, no perspective. No text, no image on the screen, no objects. Edges wrap seamlessly in both directions. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 24. prop_black_bakelite.jpg — 이름표 받침·손잡이·스위치·테두리·전화기 (1024×1024, 상하좌우 이어짐)
 
 ```
-Seamless tileable texture, 1024x1024, top-down orthographic photo of old worn black bakelite plastic surface. Very dark brown-black (around RGB 35-55, never pure black) with visible detail: fine mottled moulding grain, scuffs and rubbed lighter grey-brown wear patches, small scratches, dust in tiny pits, faint grease. Evenly spread detail, no single large mark in the centre. Matte, not glossy. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no objects. Edges wrap seamlessly in both directions.
+Seamless tileable texture, 1024x1024, top-down orthographic photo of old worn black bakelite plastic surface. Very dark brown-black (around RGB 35-55, never pure black) with visible detail: fine mottled moulding grain, scuffs and rubbed lighter grey-brown wear patches, small scratches, dust in tiny pits, faint grease. Evenly spread detail, no single large mark in the centre. Matte, not glossy. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no objects. Edges wrap seamlessly in both directions. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 25. room_blackout_concrete.jpg — 상대 뒤 벽 (1536×1024 가로, 좌우만 이어짐)
 
 ```
-Horizontal texture, 1536x1024 (landscape), straight-on orthographic photo of an old soot-blackened concrete basement wall filling the image edge to edge. Very dark charcoal (around RGB 25-50, never pure black) with visible detail: rough cast concrete pores, faint horizontal formwork board lines, black soot staining heavier toward the top, dark water streaks running down, a few patches of scraped paint and small cracks. Evenly spread detail. Matte. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no graffiti, no doors, no objects. The left and right edges wrap seamlessly.
+Horizontal texture, 1536x1024 (landscape), straight-on orthographic photo of an old soot-blackened concrete basement wall filling the image edge to edge. Very dark charcoal (around RGB 25-50, never pure black) with visible detail: rough cast concrete pores, faint horizontal formwork board lines, black soot staining heavier toward the top, dark water streaks running down, a few patches of scraped paint and small cracks. Evenly spread detail. Matte. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no graffiti, no doors, no objects. The left and right edges wrap seamlessly. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 26. decor_cardboard_box.jpg — 벽 옆 종이 상자 (1024×1024, 상하좌우 이어짐)
 
 ```
-Seamless tileable texture, 1024x1024, top-down orthographic photo of the flat side of an old brown corrugated cardboard box. Dull brown kraft cardboard (#7a5a38 to #9a7650) with faint vertical corrugation ridges, water stains with darker rings, scuffed and torn surface fibres in spots, dirt smudges, a few strips of old yellowed packing-tape residue. Matte. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no printing, no logos, no labels, no box edges, no objects. Edges wrap seamlessly in both directions. Mid exposure.
+Seamless tileable texture, 1024x1024, top-down orthographic photo of the flat side of an old brown corrugated cardboard box. Dull brown kraft cardboard (#7a5a38 to #9a7650) with faint vertical corrugation ridges, water stains with darker rings, scuffed and torn surface fibres in spots, dirt smudges, a few strips of old yellowed packing-tape residue. Matte. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no printing, no logos, no labels, no box edges, no objects. Edges wrap seamlessly in both directions. Mid exposure. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 
 ## 27. prop_worn_chrome.jpg — 라이터 몸통·뚜껑·휠, 돋보기 테 (1024×1024, 상하좌우 이어짐)
 
 ```
-Seamless tileable texture, 1024x1024, top-down orthographic photo of old worn brushed chrome / nickel-plated metal. Mid grey metal (around RGB 110-150) with fine horizontal brushing lines, many small scratches and dents, the plating rubbed through to dull brass in a few small spots, dark grime in scratches, faint fingerprint smudges. Satin, not mirror-like. Flat even diffuse lighting, no reflections of a room, no highlights, no vignette, no perspective. No text, no logos, no engraving, no objects. Edges wrap seamlessly in both directions.
+Seamless tileable texture, 1024x1024, top-down orthographic photo of old worn brushed chrome / nickel-plated metal. Mid grey metal (around RGB 110-150) with fine horizontal brushing lines, many small scratches and dents, the plating rubbed through to dull brass in a few small spots, dark grime in scratches, faint fingerprint smudges. Satin, not mirror-like. Flat even diffuse lighting, no reflections of a room, no highlights, no vignette, no perspective. No text, no logos, no engraving, no objects. Edges wrap seamlessly in both directions. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 28. prop_bottle_cork.jpg — 술병 코르크 마개 (1024×1024, 상하좌우 이어짐)
 
 ```
-Seamless tileable texture, 1024x1024, top-down orthographic photo of natural bottle cork surface. Light tan to brown cork (#a07850 to #6a4a2a) with typical dark pores and pits, small granular specks, a few darker wine/whisky stained patches. Matte. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no stamps, no objects. Edges wrap seamlessly in both directions. Mid exposure.
+Seamless tileable texture, 1024x1024, top-down orthographic photo of natural bottle cork surface. Light tan to brown cork (#a07850 to #6a4a2a) with typical dark pores and pits, small granular specks, a few darker wine/whisky stained patches. Matte. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no stamps, no objects. Edges wrap seamlessly in both directions. Mid exposure. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 29. prop_cigarette_pack.jpg — 담뱃갑 몸통·뚜껑 (1024×1024, 상하좌우 이어짐)
 
 ```
-Seamless tileable texture, 1024x1024, top-down orthographic photo of the printed card surface of an old crumpled cigarette pack, plain and unbranded. Faded deep maroon-red printed paperboard (#6a1e1a to #8a2c24) with fine paper fibre, soft crease lines, scuffed corners showing white card underneath in small spots, grease marks and dirt. Matte. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no letters, no logos, no warning labels, no pictures, no objects. Edges wrap seamlessly in both directions. Mid exposure.
+Seamless tileable texture, 1024x1024, top-down orthographic photo of the printed card surface of an old crumpled cigarette pack, plain and unbranded. Faded deep maroon-red printed paperboard (#6a1e1a to #8a2c24) with fine paper fibre, soft crease lines, scuffed corners showing white card underneath in small spots, grease marks and dirt. Matte. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no letters, no logos, no warning labels, no pictures, no objects. Edges wrap seamlessly in both directions. Mid exposure. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 30. prop_pack_foil.jpg — 담뱃갑 은박 띠 (1024×1024, 상하좌우 이어짐)
 
 ```
-Seamless tileable texture, 1024x1024, top-down orthographic photo of crinkled old silver-gold foil paper as found inside a cigarette pack. Dull champagne-silver foil (around RGB 140-170) with many fine crinkles and fold lines, a few torn edges, darkened tarnish spots. Satin, not mirror-like. Flat even diffuse lighting, no reflections of a room, no bright highlights, no vignette, no perspective. No text, no embossed logos, no objects. Edges wrap seamlessly in both directions.
+Seamless tileable texture, 1024x1024, top-down orthographic photo of crinkled old silver-gold foil paper as found inside a cigarette pack. Dull champagne-silver foil (around RGB 140-170) with many fine crinkles and fold lines, a few torn edges, darkened tarnish spots. Satin, not mirror-like. Flat even diffuse lighting, no reflections of a room, no bright highlights, no vignette, no perspective. No text, no embossed logos, no objects. Edges wrap seamlessly in both directions. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 31. prop_elastic_band.jpg — 수첩 고무줄 (1024×1024, 상하좌우 이어짐)
 
 ```
-Seamless tileable texture, 1024x1024, top-down orthographic photo of old black woven elastic band fabric, filling the image. Charcoal black (around RGB 40-60) with fine woven ribbing running horizontally, stretched fibres, small frayed threads, grey dust and slight fading. Matte fabric. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no objects. Edges wrap seamlessly in both directions.
+Seamless tileable texture, 1024x1024, top-down orthographic photo of old black woven elastic band fabric, filling the image. Charcoal black (around RGB 40-60) with fine woven ribbing running horizontally, stretched fibres, small frayed threads, grey dust and slight fading. Matte fabric. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no objects. Edges wrap seamlessly in both directions. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 32. prop_bottle_glass_brown.jpg — 술병 유리 (1024×1024, 상하좌우 이어짐)
 
 ```
-Seamless tileable texture, 1024x1024, straight-on orthographic photo of old amber-brown bottle glass surface seen flat. Warm brown glass tone (#7a4a20 to #a06a30) with subtle uneven thickness tint, tiny trapped air bubbles, faint mould seams, greasy fingerprint smudges and dust specks, a few fine scratches. Flat even diffuse lighting, no reflections, no highlights, no glare, no vignette, no perspective. No label, no text, no logos, no liquid line, no objects. Edges wrap seamlessly in both directions. Mid exposure.
+Seamless tileable texture, 1024x1024, straight-on orthographic photo of old amber-brown bottle glass surface seen flat. Warm brown glass tone (#7a4a20 to #a06a30) with subtle uneven thickness tint, tiny trapped air bubbles, faint mould seams, greasy fingerprint smudges and dust specks, a few fine scratches. Flat even diffuse lighting, no reflections, no highlights, no glare, no vignette, no perspective. No label, no text, no logos, no liquid line, no objects. Edges wrap seamlessly in both directions. Mid exposure. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 33. screen_led_panel.jpg — 양쪽 전광판·가운데 판돈 표시창 바탕 (1024×1024, 상하좌우 이어짐)
 
 ```
-Seamless tileable texture, 1024x1024, straight-on orthographic photo of an old switched-off LED dot-matrix display panel behind dark smoked glass. A regular grid of small round unlit LED dots (dark grey-green, around RGB 30-55) on a near-black board, a faint fine dust layer, a few hairline scratches and smudges on the glass. All LEDs OFF — no glowing dots, no digits, no symbols. Evenly spread detail, no single large mark. Flat even diffuse lighting, no reflections, no highlights, no vignette, no perspective. No text, no numbers, no objects. Edges wrap seamlessly in both directions (the dot grid continues across the edges).
+Seamless tileable texture, 1024x1024, straight-on orthographic photo of an old switched-off LED dot-matrix display panel behind dark smoked glass. A regular grid of small round unlit LED dots (dark grey-green, around RGB 30-55) on a near-black board, a faint fine dust layer, a few hairline scratches and smudges on the glass. All LEDs OFF — no glowing dots, no digits, no symbols. Evenly spread detail, no single large mark. Flat even diffuse lighting, no reflections, no highlights, no vignette, no perspective. No text, no numbers, no objects. Edges wrap seamlessly in both directions (the dot grid continues across the edges). Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 34. crt_screen_glass.jpg — 벽 감시 CRT 화면 (1024×1024, 한 장)
 
 ```
-Square texture, 1024x1024, straight-on orthographic photo of the screen glass of an old switched-off CRT security monitor, filling the whole image edge to edge (only the glass, no bezel). Dark grey-green phosphor glass (around RGB 30-60) with very faint horizontal scanlines, slightly lighter centre fading darker toward the corners because of the curved tube, dust, smudges and a couple of fine scratches. Screen OFF — no picture, no glow, no static. Flat even diffuse lighting, no room reflections, no highlights, no perspective. No text, no numbers, no objects.
+Square texture, 1024x1024, straight-on orthographic photo of the screen glass of an old switched-off CRT security monitor, filling the whole image edge to edge (only the glass, no bezel). Dark grey-green phosphor glass (around RGB 30-60) with very faint horizontal scanlines, slightly lighter centre fading darker toward the corners because of the curved tube, dust, smudges and a couple of fine scratches. Screen OFF — no picture, no glow, no static. Flat even diffuse lighting, no room reflections, no highlights, no perspective. No text, no numbers, no objects. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 35. decor_oil_drum_side.jpg — 배경 드럼통 옆면 (1536×1024 가로, 좌우만 이어짐)
 
 ```
-Horizontal texture, 1536x1024 (landscape), straight-on orthographic photo of the unrolled side of an old 200-litre steel oil drum, filling the image edge to edge. Faded dark blue-grey paint (#3a4450 to #4a5460) heavily chipped and scratched, orange-brown rust bleeding through, dents, oil drips and dirt running down, two raised horizontal rolling hoops at 33% and 66% height. Matte. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no labels, no hazard signs, no stencils, no objects. The left and right edges wrap seamlessly.
+Horizontal texture, 1536x1024 (landscape), straight-on orthographic photo of the unrolled side of an old 200-litre steel oil drum, filling the image edge to edge. Faded dark blue-grey paint (#3a4450 to #4a5460) heavily chipped and scratched, orange-brown rust bleeding through, dents, oil drips and dirt running down, two raised horizontal rolling hoops at 33% and 66% height. Matte. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no labels, no hazard signs, no stencils, no objects. The left and right edges wrap seamlessly. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ## 36. decor_galvanized_metal.jpg — 배경 양동이 (1024×1024, 상하좌우 이어짐)
 
 ```
-Seamless tileable texture, 1024x1024, top-down orthographic photo of old galvanized steel sheet. Dull grey zinc coating (around RGB 110-140) with the typical crystalline spangle pattern, white oxidation patches, small dents, dark grime and a few rust spots. Matte. Flat even diffuse lighting, no reflections, no highlights, no vignette, no perspective. No text, no objects. Edges wrap seamlessly in both directions.
+Seamless tileable texture, 1024x1024, top-down orthographic photo of old galvanized steel sheet. Dull grey zinc coating (around RGB 110-140) with the typical crystalline spangle pattern, white oxidation patches, small dents, dark grime and a few rust spots. Matte. Flat even diffuse lighting, no reflections, no highlights, no vignette, no perspective. No text, no objects. Edges wrap seamlessly in both directions. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
+```
+
+
+## 37. card_rock_v2.jpg — 바위(주먹) 카드 앞면 (1024×1536 세로, 한 장)
+
+```
+Portrait image, 1024x1536, straight-on orthographic photo of the face of an old worn hand-made playing card filling the whole image edge to edge. Yellowed, dirty card stock (stained ivory #b8a888 to #7a6a4a) with a thin faded dark-red printed border inset 5% from the edges, soft creases, dog-eared corners, water rings and grime along the edges. In the centre, a large clenched fist (the "rock" hand gesture) printed like an old woodcut in faded dark-red ink, clearly recognisable as a fist, about 55% of the card height. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no numbers, no letters, no card suits, no other objects. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
+```
+
+## 38. card_paper_v2.jpg — 보(손바닥) 카드 앞면 (1024×1536 세로, 한 장)
+
+```
+Portrait image, 1024x1536, straight-on orthographic photo of the face of an old worn hand-made playing card filling the whole image edge to edge. Yellowed, dirty card stock (stained ivory #b8a888 to #7a6a4a) with a thin faded dark-blue printed border inset 5% from the edges, soft creases, dog-eared corners, water rings and grime along the edges. In the centre, a large open flat hand with five spread fingers (the "paper" hand gesture) printed like an old woodcut in faded dark indigo-blue ink, clearly recognisable as an open palm, about 55% of the card height. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no numbers, no letters, no card suits, no other objects. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
+```
+
+## 39. card_scissors_v2.jpg — 가위 카드 앞면 (1024×1536 세로, 한 장)
+
+```
+Portrait image, 1024x1536, straight-on orthographic photo of the face of an old worn hand-made playing card filling the whole image edge to edge. Yellowed, dirty card stock (stained ivory #b8a888 to #7a6a4a) with a thin faded dark-green printed border inset 5% from the edges, soft creases, dog-eared corners, water rings and grime along the edges. In the centre, a hand making the "scissors" gesture (index and middle finger extended in a V, other fingers folded) printed like an old woodcut in faded dark olive-green ink, clearly recognisable, about 55% of the card height. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no numbers, no letters, no card suits, no other objects. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
+```
+
+## 40. card_back_v2.jpg — 카드 뒷면 (1024×1536 세로, 한 장)
+
+```
+Portrait image, 1024x1536, straight-on orthographic photo of the back of an old worn playing card filling the whole image edge to edge. Very dark brown-black card (#2a1e16 to #3a2a1e) with a symmetrical pattern printed in faded bone-white ink: a thin border inset 5% from the edges and a large central diamond made of three nested diamond outlines, with a fine lattice of small diamonds filling the background. Scuffed and rubbed so the ink is worn away in patches, creases, dog-eared corners, grime. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no numbers, no letters, no logos, no faces, no other objects. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
+```
+
+## 41. felt_green_v2.jpg — 테이블 펠트 (1024×1024, 상하좌우 이어짐)
+
+```
+Seamless tileable texture, 1024x1024, top-down orthographic photo of old filthy dark green gambling-table felt. Murky dark olive-green (#1e2a18 to #2e3a22), short matted fibres, uneven fading, worn shiny patches where hands rubbed, several small round cigarette burn holes with scorched edges, dark spilled-drink stains, ash smudges, lint. Evenly spread detail, no single large mark in the centre. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No lines, no markings, no text, no objects. Edges wrap seamlessly in both directions. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
+```
+
+## 42. table_chalk_marking_v2.jpg — 테이블 흰 선 (1024×1024, 상하좌우 이어짐)
+
+```
+Seamless tileable texture, 1024x1024, top-down orthographic photo of old hand-painted off-white line paint on a dark surface, filling the whole image with paint only. Dirty bone-white paint (around RGB 185-215 — it must stay light so lines remain readable) with brush streaks, scuffed and chipped spots, grey grime rubbed into it, faint yellowing. Evenly spread detail. Matte. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no shapes, no objects. Edges wrap seamlessly in both directions. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
+```
+
+## 43. detector_paddle_v2.jpg — 탐지기 판 그림 (1024×1536 세로, 한 장 · 가운데 57% 띠만 씀)
+
+```
+Portrait image, 1024x1536, straight-on orthographic photo of the flat front face of an old handheld metal-detector paddle, worn dark charcoal plastic filling the whole image. Only inside the central vertical band (from 21% to 79% of the width, full height): a faded, chipped yellow painted border line inset a little from the band edges, and a long narrow recessed grip-texture panel down the middle of the band. Outside the band: the same plain dark plastic continues. Scratches, scuffs, grime in the corners. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no letters, no numbers, no logos, no objects. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
+```
+
+## 44. detector_panel_v2.jpg — 탐지기 조작판 (1536×1024 가로, 한 장 · 가운데 85% 띠만 씀)
+
+```
+Horizontal image, 1536x1024 (landscape), straight-on orthographic photo of the small control panel face of an old handheld detector, worn dark olive-black plastic filling the whole image. Only inside the central band (from 7% to 93% of the width, full height): a faded chipped yellow painted outline border with rounded corners, three small round worn indicator holes near the top right, a grid of small speaker holes on the left half, and a small rectangular worn rocker switch on the right. Outside the band: the same plain plastic continues. Scratches, grime. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no letters, no numbers, no logos, no objects. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
+```
+
+## 45. polygraph_trace_v2.jpg — 거짓말 탐지기 기록지 (1536×1024 가로, 한 장 · 가운데 56% 띠만 씀)
+
+```
+Horizontal image, 1536x1024 (landscape), straight-on orthographic photo of an old polygraph chart paper strip filling the whole image. Yellowed, stained graph paper with a faded red-brown millimetre grid. Only inside the central horizontal band (from 22% to 78% of the height, full width): one shaky dark ink trace running left to right — mostly a nervous wavering line with three sudden tall spikes — with small ink blots where the pen paused. Outside the band: the same plain grid paper continues. Creases, grime, a coffee ring. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no numbers, no letters, no objects. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
+```
+
+## 46. unchecked_v2.jpg — 물건 칸 이름표 배지 '확인 전' (1024×1024, 한 장)
+
+```
+Square image, 1024x1024, straight-on orthographic photo of a small old stamped steel tag filling the whole image edge to edge. Dull dark grey enamel paint (around RGB 70-95) worn through to rusty steel at the chipped edges and corners, one short thick horizontal dash painted by hand in faded dirty off-white exactly in the centre (about 40% of the width), small dents and scratches. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no letters, no numbers, no other marks, no objects. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
+```
+
+## 47. crt_monitor_front_v2.jpg — 벽 감시 CRT 앞 테두리 (1024×1024, 한 장)
+
+```
+Square image, 1024x1024, straight-on orthographic front view of the front bezel of an old 1980s CRT security monitor that fills the whole image edge to edge. Grimy yellowed off-white plastic bezel, cigarette-smoke stained to a dirty tan, a crack in one corner, scratches and dust in the seams, a slightly rounded rectangular screen opening in the upper 75% (the screen area is pure flat black, empty), two small worn round knobs on the lower right. Matte. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no brand logo, no objects. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
+```
+
+## 48. cctv_housing_metal.jpg — 감시카메라 몸통·차양 (1024×1024, 상하좌우 이어짐)
+
+```
+Seamless tileable texture, 1024x1024, top-down orthographic photo of the painted metal housing of an old security camera. Off-white to light grey paint (around RGB 140-170), yellowed and filthy, chipped in many small spots showing rusty steel, dark grime streaks running down, dust. Matte. Evenly spread detail. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no logos, no stickers, no objects. Edges wrap seamlessly in both directions. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
 ---
 
 ## 전수 조사 기록 (Claude — 웹 판 v0.5.0, 2026-12-05)
+
+**3차 — 분위기** (v3.0, 사용자 지시 "감시카메라도 없는데 추가 … 카드 같은 건 방 분위기랑 안 어울려 … 공포스럽고 섬뜩한 분위기랑 어울리지 않는 텍스처 모두 찾아서 … 피 흔적도 살짝"): 쓰이는 이미지 53장(GLB 안 42 + 정면 그림 11 + 화면 아이콘 4)을 한 장에 모아 하나씩 판정.
+
+| 분위기 안 맞음 → 다시 만듦 | 까닭 | 번호 |
+|---|---|---|
+| 카드 앞면 3장 (바위·보·가위) | 깨끗한 벡터 아이콘, 밝은 크림색 | 37~39 |
+| 카드 뒷면 | 깨끗한 벡터 마름모 | 40 |
+| 펠트 | 카지노처럼 쨍한 초록 | 41 |
+| 테이블 흰 선 | 새 페인트처럼 깨끗함 | 42 |
+| 탐지기 판·조작판 | 깔끔한 UI 그림·글자(SCANNER·S-08) | 43·44 |
+| 거짓말 탐지기 기록지 | 깨끗한 벡터 그래프 | 45 |
+| 이름표 배지 '—' | 회색 평면 사각형 | 46 |
+| 감시 CRT 앞 테두리 | 밝고 깨끗한 플라스틱 | 47 |
+| 감시카메라 | GLB 상자(0.22×0.18×0.40 m, 녹슨 철, 렌즈가 옆으로 누운 원판, 플레이어 쪽을 봄)는 카메라로 안 보임 → 코드로 2대(오른쪽 벽·상대 쪽 왼쪽 위 모서리, 테이블을 향함, 빨간 불 깜빡임) | 48 (몸통) |
+
+그대로 둔 것: 벽·바닥·천장 콘크리트, 녹슨 철·리벳 판·철띠, 그을린 철, 나무 판, 가죽, 문·배전반·환풍기·통풍구·배선함·돈통·깡통 정면, 앞판 문양, 의자 천, 전선, 낡은 종이, 유리·술, 빨간 표시등·전구 — 이미 낡고 어두움. 전광판의 초록·빨강 아이콘은 LED 불빛이라 그대로(바탕은 33번). 이 판정과 별개로 **20~48번 모든 프롬프트 끝에 분위기·옅은 핏자국 문장**을 붙였다.
+
 
 **1차** (v2.0): `web/audit.js` 가 화면에 그려지는 메시를 모두 검사 — 이미지 없음·한 색 이미지·UV 뭉개짐·늘어남·해상도.
 **2차** (v2.1, 사용자 지적 "술잔, 술병, 돋보기, 카드, 전광판 … 눈에 보이는 모든 부분"): 1차는 ① 코드로 그리는 화면(전광판·판돈 표시창·CRT)을 검사에서 뺐고, ② 이미지가 '붙어 있는지'만 봐서 물건과 상관없는 공용 이미지(라이터에 녹슨 철 등)를 놓쳤다. 2차는 메시 790개를 부품 201묶음으로 나눠 묶음마다 '그 물건의 이미지인가'를 판정하고, 술잔·술병·담뱃갑·라이터·돋보기·카드·전광판을 가까이 찍어 눈으로 확인했다.

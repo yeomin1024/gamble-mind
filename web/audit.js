@@ -1,4 +1,5 @@
-// VERSION: v0.5.1 — 2026-12-05 — live screens and borrowed images count too (STAND_IN on mesh or material)
+// VERSION: v0.6.0 — 2026-12-05 — MOOD flag (image too clean for the room, _v2 pending)
+// v0.5.1 — live screens and borrowed images count too (STAND_IN on mesh or material)
 // v0.5.0 — runtime surface audit of every visible mesh (GLB + code-built)
 // User (2026-12-05): "모든 요소 전수 조사해서 텍스처 이미지가 적용되지 않은 면 … 찾아". For each visible mesh the
 // viewer actually draws, report which image covers it and flag:
@@ -8,6 +9,7 @@
 //   STRETCHED   UV scale differs > 4× between the two directions on ≥30 % of the area
 //   LOW_RES     median texel density below the limit for its distance class (px per metre)
 //   STAND_IN    a borrowed image covers it until its own image (named in the flag) arrives
+//   MOOD        its image is too clean/bright for the horror room; the `_v2` replacement is pending
 // Triplanar materials (materials.js) are checked by tile size instead of UVs. Dynamic canvas screens and the
 // light cone are exempt (they are generated at run time).
 import * as THREE from 'three';
@@ -70,7 +72,7 @@ function thinLine(o) {
 }
 const isNear = (n) => /^(decor_)?(opponent|player)_(left|right)_r\dc\d_|_(rock|paper|scissors)_|stake_|card_rack|short_circuit/.test(n);
 
-export function auditSurfaces(root) {
+export function auditSurfaces(root, { moodPending = new Set() } = {}) {
   const rows = [];
   root.updateMatrixWorld(true);
   root.traverse(o => {
@@ -92,6 +94,9 @@ export function auditSurfaces(root) {
     if (want) flags.push(`STAND_IN(${want})`);   // borrowed image until the proper one arrives
     if (!info) flags.push('NO_IMAGE');
     else {
+      // too clean / bright for the room — an eerie `_v2` is requested (materials.js MOOD_V2)
+      const tn = tex?.name || '';
+      if (moodPending.has(tn)) flags.push(`MOOD(${tn}_v2)`);
       // flat = almost no grain at 128 px (std < 2.5), or near-black with little grain (mean < 25, std < 6) —
       // e.g. felt_green (mean 58, std 3.8) reads as felt, prop_dark_lens (mean 18, std 3.8) reads as flat black
       if (info.std >= 0 && (info.std < 2.5 || (info.mean < 25 && info.std < 6))) flags.push('FLAT_IMAGE');
