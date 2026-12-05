@@ -1,4 +1,4 @@
-// VERSION: v0.6.0 — 2026-12-05 — mood v2 swaps (MOOD_V2), cctv housing image (pending) · v0.5.1 — 2nd audit images 27-36 · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
+// VERSION: v0.6.1 — 2026-12-05 — detector v2 crops widened to the delivered border · v0.6.0 — mood v2 swaps (MOOD_V2), cctv housing image (pending) · v0.5.1 — 2nd audit images 27-36 · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
 // v0.4.0 — only the face/band images the GLBs do not carry are loaded here; all other
 //   surfaces keep the GLB's embedded images (docs/all-surface-texture-audit.md)
 // v0.3.0 — material set for the GLB-based scene
@@ -37,7 +37,9 @@ export const IMAGE_FILES = {
 export const MOOD_V2 = {
   card_rock: { crop: [0.015, 0, 0.985, 1] }, card_paper: { crop: [0.015, 0, 0.985, 1] }, card_scissors: { crop: [0.015, 0, 0.985, 1] },
   card_back: { crop: [0.015, 0, 0.985, 1] }, felt_green: {}, table_chalk_marking: {},
-  detector_paddle: { crop: [0.215, 0, 0.785, 1] }, detector_panel: { crop: [0.0725, 0, 0.9275, 1] },
+  // 43/44 as delivered draw the yellow border a little outside the requested band (paddle 19-80 %, panel 5-95 % of the
+  // width, measured) → crop a bit wider so the border stays whole; horizontal squeeze ~12 % / ~9 %
+  detector_paddle: { crop: [0.18, 0, 0.82, 1] }, detector_panel: { crop: [0.035, 0, 0.965, 1] },
   polygraph_trace: { crop: [0, 0.21875, 1, 0.78125] }, unchecked: {}, crt_monitor_front: {},
 };
 export const PENDING_IMAGES = ['shortPanel', 'copper', 'redWire', 'darkGlass', 'bakelite', 'blackout', 'cardboard',

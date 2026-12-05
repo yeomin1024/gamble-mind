@@ -13,7 +13,7 @@
 4. **F1** 방+테이블 / **F2** 방만 / **F3** 테이블만 / **L** 작업 조명으로 전환합니다.
 5. Blender에서 `assets/models/layout_blockout.blend`를 열어 named parts를 교체해 모델링합니다.
 
-## 웹 판 — 플레이어 시점 도박방 (v0.6.0, 2026-12-05)
+## 웹 판 — 플레이어 시점 도박방 (v0.6.1, 2026-12-05)
 
 Godot 없이 브라우저에서 보는 확인용 판이다. `index.html` + `web/` (Three.js r170 동봉). 모양은 저장소 GLB(`assets/models/room_blockout.glb`·`table_blockout.glb`) 그대로, 좌표 점검은 같은 `data/*.json`.
 
