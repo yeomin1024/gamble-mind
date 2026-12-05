@@ -39,7 +39,9 @@ layout={'version':'2026-12-04-final','units':'meters','coordinates':{'up':'+Y','
  'result_slots':[{'id':'opponent_result','position':[0,.853,-.32],'size':[.25,.002,.37],'color':'#e2dfd1'},{'id':'player_result','position':[0,.853,.32],'size':[.25,.002,.37],'color':'#e2dfd1'}],
  'stake_control':{'id':'stake_control','position':[0,.85,0],'size':[.52,.06,.23],
                   'face_y':.85,'preview_range':[1,5],'preview_default':1,
-                  'faces':['opponent','player'],'texture':'stake_control.svg'},
+                  'dial_center':[.132,.882,0],'dial_radius':.083,
+                  'display_center':[-.112,.8505,0],'display_size':[.244,.198],
+                  'texture':'stake_control.svg'},
  'monitors':[{'id':'stock','position':[-1.88, .82,0],'size':[.40,.06,1.86],'rotation_x_degrees':90,'texture':'monitor_stock.svg'},{'id':'life','position':[1.88, .82,0],'size':[.40,.06,1.86],'rotation_x_degrees':90,'texture':'monitor_life.svg'}],
  'room':{'interior_size':[7.4,3.3,6.8],'wall_thickness':.20,'floor_y':0,'rear_z':-3.4,'front_z':3.4},
  'cameras':{'table_review':{'position':[0,3.65,3.6],'target':[0,.75,0],'fov':45},'room_review':{'position':[0,1.75,3.0],'target':[0,1.6,-2.2],'fov':78}},
@@ -53,15 +55,10 @@ def svg(w,h,body,bg=None):
 def rect(x,y,w,h,fill='none',stroke='#b9c5c1',sw=2,rx=0): return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"/>'
 def text(x,y,s,size=18,color='#dde5df'): return f'<text x="{x}" y="{y}" font-family="sans-serif" font-size="{size}" fill="{color}">{html.escape(str(s))}</text>'
 def line(x1,y1,x2,y2,color='#71857a',sw=2): return f'<path d="M{x1},{y1} L{x2},{y2}" stroke="{color}" stroke-width="{sw}" fill="none"/>'
-stake_face=''
-for j,mark in enumerate(['M 50 52 H 108','M 106 23 V 81','M 50 52 H 108 M 79 28 V 76']):
- x=12+j*166
- stake_face+=rect(x,5,158,98,'#101712','#67c33b',3,9)
- stake_face+=f'<path transform="translate({x} 0)" d="{mark}" stroke="#67c33b" stroke-width="8" stroke-linecap="round" fill="none"/>'
-stake_art=stake_face.replace('#67c33b','#e8624f')
-stake_art=f'<g transform="translate(520 110) rotate(180)">{stake_art}</g>'
-stake_art+=f'<g transform="translate(0 120)">{stake_face}</g>'
-write('assets/ui/stake_control.svg',svg(520,230,stake_art,'#080c09'))
+stake_art=rect(2,2,240,194,'#120e0a','#bc9f71',4,11)
+stake_art+='<path d="M66 147 C57 136 28 113 28 85 C28 57 59 53 66 75 C76 53 104 57 104 85 C104 112 78 136 66 147 Z" fill="#f58458"/>'
+stake_art+='<path d="M 158 48 V 150" stroke="#ffca86" stroke-width="13" stroke-linecap="round" fill="none"/>'
+write('assets/ui/stake_control.svg',svg(244,198,stake_art,'#120e0a'))
 
 paths={
  'rock':'M28 85 L19 63 Q14 52 22 48 L30 52 L30 30 Q30 20 39 23 L42 41 L43 20 Q46 12 54 20 L56 42 L60 21 Q66 15 71 23 L72 45 L78 30 Q85 26 89 34 L87 64 L75 85 Z M30 52 L55 54 L64 65 M41 42 L75 47',
@@ -154,7 +151,13 @@ room_props=[
  {'id':'cctv','position':[3.1,2.8,-2.0],'size':[.22,.18,.40]},
  {'id':'pendant','position':[0,2.8,.0],'size':[.50,.30,.50]},
  {'id':'wall_cables','position':[3.41,2.63,-.90],'size':[.20,.48,3.1]}]
+ceiling_cuffs=[
+ {'position':[-1.33,3.27,-2.09],'links':12,'cuffs':2},
+ {'position':[1.49,3.27,-1.73],'links':10,'cuffs':1},
+ {'position':[-2.48,3.27,-.52],'links':8,'cuffs':1},
+]
 dump('data/room_props.json',room_props)
+dump('data/ceiling_cuffs.json',ceiling_cuffs)
 b=text(35,38,'ENCLOSED ROOM PLAN | 7.40 x 6.80 x 3.30 m | NO CORRIDOR',24)
 rs=110; rx=520; rz=425
 for xx,zz,ww,dd in [(-3.7,-3.4,7.4,6.8)]: b+=rect(rx+xx*rs,rz+zz*rs,ww*rs,dd*rs,'#202828','#a4b4aa',8)
@@ -171,12 +174,18 @@ for z in [-1.97,1.97]:
  b+='<polyline points="'+' '.join(f'{x},{y}' for x,y in points)+'" fill="none" stroke="#ecc47c" stroke-width="3" stroke-dasharray="7 5"/>'
 b+=text(55,835,'Centered door on +Z wall. Two chairs align with the table centerline.',18)
 b+=text(55,865,'Dashed lines: decorative cable bundles along the right wall and behind the chairs.',18)
-b+=text(980,35,'SHARED STAKE CONTROL | TOP',20)
-b+=f'<g transform="translate(980 102) scale(.91)">{stake_art}</g>'
-b+=text(980,85,'Opponent reads the far row from the other side.',17)
-b+=text(980,338,'Player reads the near row. Both show the same stake.',17)
-b+=text(980,378,'− / + adjust stake in the Godot viewer.',17)
-b+=text(980,410,'520 × 230 mm. Surface flush with felt at Y = 0.85 m.',17)
+for bundle in ceiling_cuffs:
+ x,_,z=bundle['position']
+ b+=f'<circle cx="{rx+x*rs}" cy="{rz+z*rs}" r="9" fill="none" stroke="#dbb576" stroke-width="2"/>'
+b+=text(980,35,'SHARED STAKE DIAL | TOP',20)
+b+=rect(980,103,482,211,'#1e241e','#b49c72',3,8)
+b+=f'<g transform="translate(993 117) scale(.92)">{stake_art}</g>'
+b+='<circle cx="1343" cy="209" r="76" fill="#39372e" stroke="#b49c72" stroke-width="4"/>'
+b+=line(1343,209,1311,250,'#e5b879',6)
+b+=text(980,350,'One heart + number display. One mechanical dial.',17)
+b+=text(980,380,'Scroll over the dial to change the preview value (1–5).',17)
+b+=text(980,410,'Display flush with felt; dial rises 32 mm above it.',17)
+b+=text(980,460,'Gold circles on plan: ceiling chains and empty cuffs.',17)
 b+=text(980,570,'STORAGE CAGE | PLAN DETAIL',20)
 cx,cy=1010,610
 b+=rect(cx,cy,120,232,'#283335','#c4a676',4)

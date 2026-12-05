@@ -12,12 +12,13 @@ var layout: Dictionary
 var stake_value: int
 var stake_face_material: StandardMaterial3D
 var stake_svg: String
+var stake_dial_pointer: Node3D
 const STAKE_DIGITS := {
-	1: "M 106 23 V 81",
-	2: "M 55 23 H 106 V 52 H 55 V 81 H 106",
-	3: "M 55 23 H 106 V 81 H 55 M 55 52 H 106",
-	4: "M 55 23 V 52 H 106 M 106 23 V 81",
-	5: "M 106 23 H 55 V 52 H 106 V 81 H 55",
+	1: "M 158 48 V 150",
+	2: "M 139 48 H 199 V 99 H 139 V 150 H 199",
+	3: "M 139 48 H 199 V 150 H 139 M 139 99 H 199",
+	4: "M 139 48 V 99 H 199 M 199 48 V 150",
+	5: "M 199 48 H 139 V 99 H 199 V 150 H 139",
 }
 
 func vector(value: Array) -> Vector3:
@@ -29,6 +30,7 @@ func _ready() -> void:
 	table.name = "Table"
 	add_child(table)
 	var stake_face := table.find_child("stake_control_face", true, false) as MeshInstance3D
+	stake_dial_pointer = table.find_child("stake_dial_pointer", true, false) as Node3D
 	if stake_face:
 		stake_face_material = StandardMaterial3D.new()
 		stake_face_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -104,8 +106,10 @@ func _ready() -> void:
 	if "--smoke" in args:
 		assert(anchors.get_child_count() == 33, "Expected 24 item anchors, 6 cards, 2 result slots and a stake control")
 		assert(table.get_child_count() > 0 and room.get_child_count() > 0)
-		assert(stake_face_material and stake_face_material.albedo_texture)
+		assert(stake_face_material and stake_face_material.albedo_texture and stake_dial_pointer)
+		var initial_angle := stake_dial_pointer.rotation.y
 		set_preview_stake(99)
+		assert(not is_equal_approx(stake_dial_pointer.rotation.y, initial_angle))
 		assert(stake_value == int(layout.stake_control.preview_range[1]))
 		set_preview_stake(-1)
 		assert(stake_value == int(layout.stake_control.preview_range[0]))
@@ -160,21 +164,29 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func set_preview_stake(value: int) -> void:
 	var limits: Array = layout.stake_control.preview_range
 	stake_value = clampi(value, int(limits[0]), int(limits[1]))
+	if stake_dial_pointer:
+		var angle := deg_to_rad(-120.0 + 60.0 * (stake_value - int(limits[0])))
+		var center := vector(layout.stake_control.dial_center)
+		stake_dial_pointer.position = center + Vector3(sin(angle) * 0.045, 0.001, cos(angle) * 0.045)
+		stake_dial_pointer.rotation.y = angle
 	var image := Image.new()
 	if image.load_svg_from_string(stake_svg.replace(STAKE_DIGITS[1], STAKE_DIGITS[stake_value])) == OK:
 		stake_face_material.albedo_texture = ImageTexture.create_from_image(image)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+	if not (event is InputEventMouseButton and event.pressed):
 		return
 	if not table.visible or not stake_face_material:
 		return
-	var plane := Plane(Vector3.UP, float(layout.stake_control.face_y))
+	var direction := 0
+	match event.button_index:
+		MOUSE_BUTTON_WHEEL_UP: direction = 1
+		MOUSE_BUTTON_WHEEL_DOWN: direction = -1
+		_: return
+	var center := vector(layout.stake_control.dial_center)
+	var plane := Plane(Vector3.UP, center.y)
 	var point = plane.intersects_ray(camera.project_ray_origin(event.position), camera.project_ray_normal(event.position))
-	if point == null or absf(point.x) > 0.25 or absf(point.z) > 0.105:
+	if point == null or center.distance_to(point) > float(layout.stake_control.dial_radius):
 		return
-	if absf(point.z) < 0.006 or absf(point.x) < 0.085:
-		return
-	var increase: bool = point.x * point.z > 0.0
-	set_preview_stake(stake_value + (1 if increase else -1))
+	set_preview_stake(stake_value + direction)
 	get_viewport().set_input_as_handled()

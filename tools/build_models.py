@@ -88,8 +88,20 @@ stake=D['stake_control']
 width,thickness,depth=stake['size']
 face_y=stake['face_y']
 box('stake_control_housing',(0,face_y-thickness/2,0),stake['size'],M['iron'],.004)
-quad('stake_control_face',(0,face_y+.0005,0),width-.012,depth-.008,
+quad('stake_control_face',stake['display_center'],*stake['display_size'],
      texmat('stake_control'),rx=-90)
+dx,dy,dz=stake['dial_center']
+radius=stake['dial_radius']
+cylinder('stake_dial_bezel',(dx,face_y+.004,dz),radius+.015,.008,M['iron'],48)
+cylinder('stake_dial_knob',(dx,face_y+.019,dz),radius,.026,M['black'],48)
+for j in range(20):
+    a=j*math.tau/20
+    cylinder('stake_dial_grip',(dx+math.cos(a)*.081,face_y+.018,dz+math.sin(a)*.081),.005,.020,M['iron'])
+box('stake_dial_pointer',(dx,dy+.001,dz+.045),(.010,.002,.047),M['paper'],.001)
+for j in range(5):
+    a=math.radians(-120+j*60)
+    cylinder('stake_dial_tick',(dx+math.sin(a)*.102,face_y+.006,dz+math.cos(a)*.102),.004,.003,M['paper'])
+
 for x in [-1.05,1.05]:
     for j in range(5):ring('shackle_chain',(x,.57-j*.055,1.39),.035,.008,M['iron'],j%2==0)
     ring('front_shackle',(x,.23,1.39),.10,.018,M['iron'],True)
@@ -340,6 +352,20 @@ for name,direction in [('opponent',1),('player',-1)]:
         box(name+'_chair_arm',(x*1.25,.77,cz),(.09,.11,.68),M['wood'])
     box(name+'_chair_strap',(0,1.12,cz-direction*.24),(.66,.07,.025),M['leather'])
     box(name+'_chair_buckle',(.16,1.12,cz-direction*.219),(.08,.075,.02),M['iron'])
+for bundle in json.loads((R/'data/ceiling_cuffs.json').read_text()):
+    x,y,z=bundle['position']
+    box('ceiling_chain_mount',(x,3.285,z),(.13,.045,.13),M['iron'],.008)
+    for j in range(bundle['links']):
+        link=ring('ceiling_chain_link',(x+j*.004,y-.027-j*.071,z),.041,.009,M['iron'],True)
+        link.rotation_euler.z=(j%2)*math.pi/2
+    end_x=x+(bundle['links']-1)*.004
+    end_y=y-.027-(bundle['links']-1)*.071
+    for index in range(bundle['cuffs']):
+        offset=(index-(bundle['cuffs']-1)/2)*.142
+        ring('ceiling_cuff_connector',(end_x+offset*.55,end_y-.066,z),.037,.008,M['iron'],True)
+        cuff=ring('ceiling_empty_cuff',(end_x+offset,end_y-.156-abs(offset)*.26,z),.071,.012,M['iron'],True)
+        cuff.rotation_euler.z=.22+index*.40
+        box('ceiling_cuff_lock',(end_x+offset,end_y-.102-abs(offset)*.26,z),(.064,.033,.038),M['iron'],.006)
 for j in range(15):ring('hoist_chain',(2.95,2.7-j*.08,-1.6),.047,.008,M['iron'],j%2==0)
 ring('restraint_ring',(2.95,1.4,-1.6),.12,.015,M['iron'],True)
 cylinder('pendant_shade',(0,2.8,0),.25,.14,M['iron'])

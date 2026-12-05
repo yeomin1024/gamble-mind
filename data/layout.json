@@ -815,9 +815,20 @@
       5
     ],
     "preview_default": 1,
-    "faces": [
-      "opponent",
-      "player"
+    "dial_center": [
+      0.132,
+      0.882,
+      0
+    ],
+    "dial_radius": 0.083,
+    "display_center": [
+      -0.112,
+      0.8505,
+      0
+    ],
+    "display_size": [
+      0.244,
+      0.198
     ],
     "texture": "stake_control.svg"
   },

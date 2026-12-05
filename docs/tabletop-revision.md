@@ -9,4 +9,6 @@ The existing table measures 4.20 × 2.70 m. Each side has ten tabletop props and
 
 The door is centered on +Z. The two chair blockouts align with the table centerline and face each other. The left wall combines storage, intake lockers and drawers; the right groups the fictional cabinet, tool storage and a breaker stack. Aged wall and iron surfaces use the existing repository textures.
 
-The shared stake control occupies the 520 × 230 mm gap between the result cards. Both display rows show the same number and face their respective seats. Click − or + in the Godot viewer to preview 1–5. This preview changes only the stake display. Match rules and settlement remain open in the game contract.
+The shared stake control occupies the 520 × 230 mm gap between the result cards. The amber heart and number share one flush display. Hover over the mechanical dial and scroll to preview values 1–5. Only the preview is interactive; round settlement remains open in the game contract.
+
+Three ceiling mounts carry short chains and empty cuffs. Their positions are marked with gold circles on the room plan.
