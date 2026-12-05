@@ -1,4 +1,4 @@
-// VERSION: v0.6.1 — 2026-12-05 — 28 ChatGPT images applied (20 pending)
+// VERSION: v0.6.2 — 2026-12-05 — image 20 (short-circuiter top plate) applied: all 29 ChatGPT images in
 // v0.6.0 — surveillance cameras, mood (eerie) texture pass, MOOD audit flag
 // v0.5.1 — screen panel images (pending), 2nd full audit
 // v0.5.0 — 합선기 item (items.js), full surface audit (audit.js), data-driven hand-off check
@@ -17,7 +17,7 @@ import { loadGLB, dressWorld } from './scene.js';
 import { auditSurfaces } from './audit.js';
 import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 
-export const VERSION = 'v0.6.1';
+export const VERSION = 'v0.6.2';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
