@@ -1,0 +1,25 @@
+{
+  "version": "2026-12-05-arrangement-1",
+  "source": "user 2026-12-05: 왼쪽 6칸 = 거짓말탐지기·합선기·돋보기·전파 차단기·테이저건·탐지기 / 오른쪽 위 3칸 = 경보 스위치·리모컨·탐지 차단 스티커 / 오른쪽 아래 3칸 영역 = 나무판, 하얀 테두리 6칸으로 나눠 물건 6개",
+  "note": "Applies to both owners in screen terms: row 1 = upper row as seen from the player seat, row 2 = lower row. Slot ids/positions are the ones in data/layout.json (still the GLB/Godot contract with 24 slots); this file re-assigns items and replaces the right-hand row 2 with a wooden board. The GLB items are moved at runtime by the web viewer; table_blockout.glb and the Godot scenes still show the old arrangement.",
+  "slots": {
+    "left_r1c1": "polygraph", "left_r1c2": "short_circuiter", "left_r1c3": "magnifier",
+    "left_r2c1": "signal_blocker", "left_r2c2": "taser", "left_r2c3": "device_detector",
+    "right_r1c1": "alarm_switch", "right_r1c2": "remote", "right_r1c3": "block_sticker"
+  },
+  "board": {
+    "replaces": ["right_r2c1", "right_r2c2", "right_r2c3"],
+    "size": [1.2, 0.025, 0.48],
+    "material": "table wood (table_blockout.glb `wood` image)",
+    "cell_size": [0.36, 0.002, 0.2],
+    "cell_rows_offset_z": [-0.11, 0.11],
+    "marking": "white_line_only",
+    "cells": {
+      "r1c1": "glass", "r1c2": "bottle", "r1c3": "cigarette_pack",
+      "r2c1": "lighter", "r2c2": "notebook", "r2c3": null
+    },
+    "empty_cell_reason": "the request names 6 cells but only 5 items are left for the board (glass, bottle, cigarette pack, lighter, notebook)"
+  },
+  "polygraph_form": "hand_rest (user 2026-12-05: 손을 얹어서 하는 간단한 형태) — the GLB trace-paper polygraph is not used",
+  "code_built": ["polygraph", "short_circuiter", "taser", "remote", "block_sticker"]
+}

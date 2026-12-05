@@ -1,4 +1,5 @@
-// VERSION: v0.6.3 — 2026-12-05 — bottle glass reads as brown glass (opacity), bottle label, tumbler grime mask
+// VERSION: v0.7.0 — 2026-12-05 — table re-arrangement + board (arrange.js), new code-built items, wall fan rebuilt
+// v0.6.3 — bottle glass reads as brown glass (opacity), bottle label, tumbler grime mask
 // v0.6.0 — surveillance cameras (cctv.js), mood v2 image swaps
 // v0.5.1 — 2nd audit: own images for borrowed parts (pending), translucent liquid, stand-in marks on meshes
 // v0.5.0 — 합선기 (short_circuiter) built in code for slots without GLB meshes (items.js); data-driven checks
@@ -14,7 +15,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { buildDecor } from './decor.js';
-import { buildShortCircuiter } from './items.js';
+import { buildShortCircuiter, buildTaser, buildRemote, buildBlockSticker, buildHandPolygraph } from './items.js';
+import { applyArrangement, ARR_SLOT_RE } from './arrange.js';
 import { buildCCTV } from './cctv.js';
 import { log } from './log.js';
 
@@ -236,46 +238,74 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   // set dressing, cable re-routing and chain fix (decor.js)
   const decor = buildDecor({ root, table, byName, L, props, log, cuffs: dyn.cuffs, tri: (name, ...a) => triFromEmbedded(glbMat[name], ...a) });
 
-  // ---------- code-built items: prop slots whose GLB has no meshes for that prop (items.js) ----------
-  // The 합선기 is not in table_blockout.glb yet (tools/build_models.py branch needs a Blender run). Its slot only
-  // has the 4 white outline strips, so the viewer adds the item plus a tag and badge cloned from the left
-  // neighbour (r2c2), shifted by the slot offset. Materials: the ChatGPT images when present (materials.js
-  // PENDING_IMAGES), otherwise existing GLB images on triplanar so no face is drawn without an image.
+  // ---------- v0.7.0 table arrangement (arrange.js, data/table_arrangement.json): move GLB items, wooden board ----------
+  const chalkMat = (() => { let m = null; table.traverse(o => { if (!m && o.isMesh && /_paint_0$/.test(o.name)) m = o.material; }); return m; })();
+  const arrangement = applyArrangement({ table, layout, arr: dyn.arrangement, log,
+    mats: { wood: triFromEmbedded(glbMat.wood, [0.7, 0.7, 0.7], 0.82, 0, '#c8b8a8'), chalk: chalkMat } });
+  const slots = arrangement.slots;
+
+  // ---------- code-built items: props that are not in table_blockout.glb (items.js) ----------
+  // 합선기 (v0.5.0), and v0.7.0 테이저건 · 리모컨 · 탐지 차단 스티커 · 손 얹는 거짓말 탐지기. Materials: the ChatGPT images when
+  // present (materials.js PENDING_IMAGES), otherwise an existing image with a tint unique to that stand-in (the
+  // triplanar cache is keyed by image+scale+tint, so marking it STAND_IN never marks an unrelated part).
   const tiny = [0.08, 0.08, 0.08];
   const standIn = (m, want) => { if (m) { m.userData.standIn = want; } return m; };   // audit.js flags STAND_IN
-  const scMats = () => ({
-    case: triFromEmbedded(glbMat.prop_blackened_steel, [0.12, 0.12, 0.12], 0.75, 0.45),
-    panel: L.shortPanel || standIn(triFromEmbedded(glbMat.prop_blackened_steel, tiny, 0.7, 0.4, '#9a958c'), 'prop_short_circuit_panel'),
-    copper: L.copper || standIn(triFromEmbedded(glbMat.iron_rust, [0.05, 0.05, 0.05], 0.45, 0.7, '#e0915a'), 'prop_copper_terminal'),
-    steel: triFromEmbedded(glbMat.iron, [0.05, 0.05, 0.05], 0.5, 0.8),
-    redGuard: triFromEmbedded(glbMat.red, tiny, 0.55, 0.1),
-    redWire: L.redWire || standIn(triFromEmbedded(glbMat.room_cable_jacket, [0.05, 0.05, 0.05], 0.6, 0, '#d03020'), 'prop_jumper_insulation_red'),
-    blackWire: triFromEmbedded(glbMat.room_cable_jacket, [0.05, 0.05, 0.05], 0.6, 0),
-  });
+  const steel = triFromEmbedded(glbMat.iron, [0.05, 0.05, 0.05], 0.5, 0.8);
+  const bake = L.uvTex.bakelite ? (L._bakeTri ||= Object.assign(dyn.triplanar(L.uvTex.bakelite, { scale: [0.06, 0.06, 0.06], rough: 0.55, metal: 0, name: 'prop_black_bakelite_tri' }), {}))
+    : triFromEmbedded(glbMat.prop_molded_polymer, tiny, 0.6, 0, '#3a3a3a');
+  const cable = triFromEmbedded(glbMat.room_cable_jacket, [0.05, 0.05, 0.05], 0.6, 0);
+  const BUILD = {
+    short_circuiter: [buildShortCircuiter, () => ({
+      case: triFromEmbedded(glbMat.prop_blackened_steel, [0.12, 0.12, 0.12], 0.75, 0.45),
+      panel: L.shortPanel || standIn(triFromEmbedded(glbMat.prop_blackened_steel, tiny, 0.7, 0.4, '#9a958c'), 'prop_short_circuit_panel'),
+      copper: L.copper || standIn(triFromEmbedded(glbMat.iron_rust, [0.05, 0.05, 0.05], 0.45, 0.7, '#e0915a'), 'prop_copper_terminal'),
+      steel, redGuard: triFromEmbedded(glbMat.red, tiny, 0.55, 0.1),
+      redWire: L.redWire || standIn(triFromEmbedded(glbMat.room_cable_jacket, [0.05, 0.05, 0.05], 0.6, 0, '#d03020'), 'prop_jumper_insulation_red'),
+      blackWire: cable }), ['shortPanel', 'copper', 'redWire']],
+    taser: [buildTaser, () => ({
+      casing: L.taserCasing || standIn(triFromEmbedded(glbMat.prop_molded_polymer, [0.07, 0.07, 0.07], 0.6, 0, '#e0b84a'), 'prop_taser_casing'),
+      front: L.taserFront || standIn(triFromEmbedded(glbMat.prop_molded_polymer, tiny, 0.6, 0, '#4a4644'), 'prop_taser_front'),
+      grip: triFromEmbedded(glbMat.prop_grip_rubber, [0.05, 0.05, 0.05], 0.85, 0), steel, dark: bake }), ['taserCasing', 'taserFront']],
+    remote: [buildRemote, () => ({
+      body: bake, dark: bake,
+      face: L.remoteFace || standIn(triFromEmbedded(glbMat.prop_molded_polymer, tiny, 0.6, 0, '#58544f'), 'prop_remote_face') }), ['remoteFace']],
+    block_sticker: [buildBlockSticker, () => ({
+      backing: triFromEmbedded(glbMat.paper, [0.1, 0.1, 0.1], 0.9, 0),
+      sticker: L.blockSticker || standIn(triFromEmbedded(glbMat.iron, tiny, 0.4, 0.6, '#c8c8c4'), 'prop_block_sticker') }), ['blockSticker']],
+    polygraph: [buildHandPolygraph, () => ({
+      case: triFromEmbedded(glbMat.prop_blackened_steel, [0.12, 0.12, 0.12], 0.75, 0.45), rim: steel, dark: cable,
+      plate: L.handPlate || standIn(triFromEmbedded(glbMat.prop_blackened_steel, tiny, 0.7, 0.4, '#8a8580'), 'prop_polygraph_hand_plate'),
+      gauge: L.gauge || standIn(triFromEmbedded(glbMat.paper, tiny, 0.8, 0, '#d8d0c0'), 'prop_polygraph_gauge') }), ['handPlate', 'gauge']],
+  };
+  const tableNames = () => { const n = new Set(); table.traverse(o => { if (o.isMesh) n.add(o.name); }); return n; };
+  let names0 = tableNames();
+  const hasItem = (id) => [...names0].some(n => n.startsWith(id + '_') && !/_(paint_\d|tag|badge|badge_plate)$/.test(n));
   const built = [];
-  for (const slot of layout.slots) {
-    if (!slot.prop || byName(`${slot.id}_${slot.prop}`).length || meshesFor(slot.id, slot.prop)) continue;
-    if (slot.prop !== 'short_circuiter') { log('ITEM', { slot: slot.id, prop: slot.prop, built: 'no builder' }, 'WARNING'); continue; }
-    const dims = dyn.itemDims?.[slot.prop];
-    if (!dims) { log('ITEM', { slot: slot.id, prop: slot.prop, error: 'size missing in data/table_items.json' }, 'WARNING'); continue; }
-    const g = buildShortCircuiter(slot, dims, scMats());
-    table.add(g);
-    // tag + badge from the neighbour slot in the same row
-    const nb = layout.slots.find(x => x.group === slot.group && x.row === slot.row && x.column === slot.column - 1);
-    let extras = 0;
-    if (nb) {
-      const dx = slot.position[0] - nb.position[0], dz = slot.position[2] - nb.position[2];
-      for (const part of ['tag', 'badge_plate', 'badge']) for (const src of byName(`${nb.id}_${part}`)) {
-        const c = src.clone(); c.name = `${slot.id}_${part}`;
-        src.getWorldPosition(c.position); c.position.x += dx; c.position.z += dz;
-        src.getWorldQuaternion(c.quaternion); src.getWorldScale(c.scale);
-        root.add(c); extras++;
-      }
-    }
-    built.push(slot.id);
-    log('ITEM', { slot: slot.id, prop: slot.prop, source: 'code (items.js)', parts: g.children.length, tag_badge: extras,
-      images: ['shortPanel', 'copper', 'redWire'].map(k => `${k}:${L[k] ? 'image' : 'fallback'}`).join(',') });
+  for (const slot of slots) {
+    if (!slot.prop || hasItem(slot.id)) continue;
+    const b = BUILD[slot.prop];
+    if (!b) { log('ITEM', { slot: slot.id, prop: slot.prop, built: 'no builder' }, 'WARNING'); continue; }
+    const g = b[0](slot, dyn.itemDims?.[slot.prop], b[1](), slot.base_y + 0.003);
+    table.add(g); built.push(slot.id);
+    log('ITEM', { slot: slot.id, prop: slot.prop, source: 'code (items.js)', parts: g.children.length,
+      images: b[2].map(k => `${k}:${L[k] ? 'image' : 'stand-in'}`).join(',') });
   }
+  // tag + badge for plain slots that have none in the GLB: cloned from the left neighbour in the same row
+  names0 = tableNames();
+  let extras = 0;
+  for (const slot of slots.filter(x => !x.cell && !names0.has(`${x.id}_badge`))) {
+    const nb = slots.find(x => x.group === slot.group && x.row === slot.row && x.column === slot.column - 1);
+    if (!nb) continue;
+    const dx = slot.position[0] - nb.position[0], dz = slot.position[2] - nb.position[2];
+    for (const part of ['tag', 'badge_plate', 'badge']) for (const src of byName(`${nb.id}_${part}`)) {
+      if (!src.parent) continue;
+      const c = src.clone(); c.name = `${slot.id}_${part}`;
+      src.getWorldPosition(c.position); c.position.x += dx; c.position.z += dz;
+      src.getWorldQuaternion(c.quaternion); src.getWorldScale(c.scale);
+      root.add(c); extras++;
+    }
+  }
+  log('ITEM', { step: 'markers', cloned_tag_badge: extras });
 
   // glass / liquid: keep the GLB's transparent material + image, just make it read as glass
   table.traverse(o => {
@@ -406,16 +436,32 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
     scr.position.set(0, h * 0.085, 0.002); crtFace.add(scr);
     const gl = new THREE.PointLight('#a9c4d0', 0.35, 1.6, 2); gl.position.set(0, 0, 0.4); crtFace.add(gl);
   }
-  // fan blades turning behind a ring grille
+  // fan blades turning behind a guard (v0.7.0, user: "오른쪽 벽면 환풍기 날개 이상하니까 수정"): the old 4 flat boxes
+  // (9 × 23 cm paddles, tilted 0.35 rad about the vertical) stuck out through the 3 rings and read as a cross of
+  // planks. Now: 5 thin tapered blades, each pitched about its own radial axis, inside the image's opening
+  // (radius ≈ 0.27 m) and behind a 5-ring guard with 8 spokes and a centre cap.
   if (fanFace) {
-    const blades = new THREE.Group(); blades.position.z = 0.012; fanFace.add(blades);
-    for (let j = 0; j < 4; j++) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.23, 0.008), L.iron);
-      b.geometry.translate(0, 0.13, 0); b.rotation.z = j * Math.PI / 2; b.rotation.y = 0.35; blades.add(b);
+    const bladeMat = triFromEmbedded(glbMat.prop_blackened_steel, [0.15, 0.15, 0.15], 0.6, 0.5) || L.iron;
+    bladeMat.side = THREE.DoubleSide;
+    const shape = new THREE.Shape();
+    shape.moveTo(-0.014, 0.04); shape.quadraticCurveTo(-0.05, 0.15, -0.042, 0.215);
+    shape.quadraticCurveTo(0, 0.262, 0.046, 0.21); shape.quadraticCurveTo(0.05, 0.12, 0.014, 0.04); shape.closePath();
+    const bladeGeo = new THREE.ShapeGeometry(shape, 12);
+    const blades = new THREE.Group(); blades.position.z = 0.022; fanFace.add(blades);
+    for (let j = 0; j < 5; j++) {
+      const arm = new THREE.Group(); arm.rotation.z = j * Math.PI * 2 / 5; blades.add(arm);
+      const b = new THREE.Mesh(bladeGeo, bladeMat); b.name = 'wall_fan_blade'; b.rotation.y = 0.5; b.castShadow = true; arm.add(b);
     }
-    blades.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.04, 12).rotateX(Math.PI / 2), L.iron));
-    for (const r of [0.08, 0.16, 0.25]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.004, 6, 32), L.iron); t.position.z = 0.03; fanFace.add(t); }
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.035, 20).rotateX(Math.PI / 2), bladeMat); hub.name = 'wall_fan_hub'; blades.add(hub);
+    const guard = new THREE.Group(); guard.position.z = 0.055; fanFace.add(guard);
+    for (const r of [0.06, 0.115, 0.17, 0.225, 0.272]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0035, 6, 48), L.iron); t.name = 'wall_fan_guard_ring'; guard.add(t); }
+    for (let k = 0; k < 8; k++) {
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.232, 0.006), L.iron); sp.name = 'wall_fan_guard_spoke';
+      sp.geometry.translate(0, 0.156, 0); sp.rotation.z = k * Math.PI / 4; guard.add(sp);
+    }
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.008, 20).rotateX(Math.PI / 2), L.iron); cap.name = 'wall_fan_guard_cap'; guard.add(cap);
     anim.push((t, dt) => { blades.rotation.z -= dt * 2.4; });
+    log('BUILD', { step: 'wall_fan', blades: 5, pitch_rad: 0.5, guard_rings: 5, guard_spokes: 8, blade_radius_m: 0.26 });
   }
 
   // table front apron (carved suits image replaces the extruded text glyphs)
@@ -462,7 +508,7 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   // ---------- lights that belong to fixtures ----------
   const shade = one('pendant_shade');
   const pc = shade ? new THREE.Box3().setFromObject(shade).getCenter(new THREE.Vector3()) : new THREE.Vector3(0, 2.8, 0);
-  const spot = new THREE.SpotLight('#ffb36a', 24, 7, Math.PI / 3.0, 0.65, 2);
+  const spot = new THREE.SpotLight('#ffb36a', 16, 7, Math.PI / 3.0, 0.65, 2);   // v0.7.0: 24 → 16 (no hot pool, user: 희미하게)
   spot.position.set(pc.x, pc.y - 0.12, pc.z);
   spot.target.position.set(pc.x, 0, pc.z + 0.05);
   spot.castShadow = true;
@@ -484,15 +530,15 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   const names = [];
   root.traverse(o => { if (o.isMesh) names.push(o.name); });
   const cardsFront = names.filter(n => /^(opponent|player)_(rock|paper|scissors)_front/.test(n)).length;
-  const itemSlots = new Set(names.filter(n => SLOT_RE.test(n) && !/_(paint_\d|tag|badge|badge_plate)(\.\d+)?$/.test(n)).map(n => n.match(SLOT_RE)[0]));
-  const propSlots = layout.slots.filter(s => s.prop);
+  const itemSlots = new Set(names.filter(n => ARR_SLOT_RE.test(n) && !/_(paint_\d|tag|badge|badge_plate)(\.\d+)?$/.test(n)).map(n => n.match(ARR_SLOT_RE)[0]));
+  const propSlots = slots.filter(s => s.prop);
   const outlines = names.filter(n => /_paint_\d/.test(n)).length / 4;
   const prefix = { storage_cage: 'cage_', chain_hoist: 'hoist_', wall_cables: 'wall_cable', pendant: 'pendant_', telephone_shelf: 'telephone_shelf' };
   const missingProps = props.map(p => p.id).filter(id => !names.some(n => n.startsWith(prefix[id] || id)));
   const check = {
     meshes: names.length, retextured: stats.retextured, face_images: stats.faces, decor: decor.group.children.length, decor_overlaps: decor.overlaps.length,
     cards: cardsFront, item_slots_filled: itemSlots.size, item_slots_expected: propSlots.length,
-    empty_slots: layout.slots.length - propSlots.length, slots_total: layout.slots.length, code_built: built, outlines, missingProps,
+    empty_slots: slots.length - propSlots.length, slots_total: slots.length, code_built: built, outlines, missingProps,
     opponentFaceVisible: false,
   };
   return {

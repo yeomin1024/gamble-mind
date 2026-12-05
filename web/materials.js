@@ -1,4 +1,4 @@
-// VERSION: v0.6.3 — 2026-12-05 — tumbler grime mask + bottle label images (49/50, pending) · v0.6.1 — detector v2 crops widened to the delivered border · v0.6.0 — mood v2 swaps (MOOD_V2), cctv housing image (pending) · v0.5.1 — 2nd audit images 27-36 · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
+// VERSION: v0.7.0 — 2026-12-05 — new item images 51-56 (taser, remote, block sticker, hand-rest polygraph; pending) · v0.6.3 — tumbler grime mask + bottle label images (49/50, pending) · v0.6.1 — detector v2 crops widened to the delivered border · v0.6.0 — mood v2 swaps (MOOD_V2), cctv housing image (pending) · v0.5.1 — 2nd audit images 27-36 · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
 // v0.4.0 — only the face/band images the GLBs do not carry are loaded here; all other
 //   surfaces keep the GLB's embedded images (docs/all-surface-texture-audit.md)
 // v0.3.0 — material set for the GLB-based scene
@@ -33,6 +33,9 @@ export const IMAGE_FILES = {
   // v0.6.3 (user 2026-12-05 "술잔, 술병은 그대로인데?"): the tumbler kept the GLB's clean prop_glass_surface at 30 % opacity
   // (never requested) and the bottle had no label → grime mask for the tumbler glass (grey = alpha), blank old bottle label
   glassGrime: 'prop_glass_grime', bottleLabel: 'prop_bottle_label',
+  // v0.7.0 (user 2026-12-05 "테이저건, 리모컨, 탐지 차단 스티커 아이템 추가 … 거짓말 탐지기는 손을 얹어서 하는 간단한 형태로")
+  taserCasing: 'prop_taser_casing', taserFront: 'prop_taser_front', remoteFace: 'prop_remote_face',
+  blockSticker: 'prop_block_sticker', handPlate: 'prop_polygraph_hand_plate', gauge: 'prop_polygraph_gauge',
 };
 // v0.6.0 mood pass (user 2026-12-05 "공포스럽고 섬뜩한 분위기랑 어울리지 않는 텍스처 모두 찾아서"): images that are too clean /
 // bright for the room. When `<name>_v2.jpg` exists the viewer swaps it in for the GLB's embedded image of that name
@@ -47,7 +50,7 @@ export const MOOD_V2 = {
 };
 export const PENDING_IMAGES = ['shortPanel', 'copper', 'redWire', 'darkGlass', 'bakelite', 'blackout', 'cardboard',
   'chrome', 'cork', 'pack', 'foil', 'elastic', 'brownGlass', 'ledPanel', 'crtGlass', 'drum', 'galv', 'cctvHousing',
-  'glassGrime', 'bottleLabel'];
+  'glassGrime', 'bottleLabel', 'taserCasing', 'taserFront', 'remoteFace', 'blockSticker', 'handPlate', 'gauge'];
 
 function loadImage(src) {
   return new Promise(res => {
@@ -180,6 +183,10 @@ export function buildLibrary(imgs, aniso) {
     if (imgs[key]) surf(key, opt, '#000'); else L[key] = null;
   }
   if (imgs.shortPanel) face('shortPanel', { rough: 0.7, metal: 0.3 }); else L.shortPanel = null;
+  // v0.7.0 item faces (one-piece, on code-built planes) + taser casing (tileable, triplanar); null = pending
+  face('taserFront', { rough: 0.6, metal: 0.1 }); face('remoteFace', { rough: 0.55, metal: 0 });
+  face('blockSticker', { rough: 0.45, metal: 0.4 }); face('handPlate', { rough: 0.65, metal: 0.35 }); face('gauge', { rough: 0.35, metal: 0 });
+  if (imgs.taserCasing) surf('taserCasing', { scale: [0.07, 0.07, 0.07], rough: 0.6 }, '#000'); else L.taserCasing = null;
   if (imgs.cardboard) surf('cardboard', { scale: [0.6, 0.6, 0.6], rough: 0.95 }, '#000'); else L.cardboard = null;
   for (const [key, opt] of [['chrome', { scale: [0.05, 0.05, 0.05], rough: 0.4, metal: 0.8 }], ['pack', { scale: [0.09, 0.09, 0.09], rough: 0.8 }], ['cork', { scale: [0.04, 0.04, 0.04], rough: 0.9 }],
     ['foil', { scale: [0.04, 0.04, 0.04], rough: 0.35, metal: 0.6 }], ['elastic', { scale: [0.05, 0.05, 0.05], rough: 0.85 }],

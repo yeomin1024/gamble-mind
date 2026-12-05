@@ -1,4 +1,5 @@
-// VERSION: v0.5.0 — 2026-12-05 — 합선기 (short_circuiter) table item, built in code for the web viewer
+// VERSION: v0.7.0 — 2026-12-05 — taser, remote, detection-block sticker, hand-rest polygraph (code-built); base height arg
+// v0.5.0 — 합선기 (short_circuiter) table item, built in code for the web viewer
 // User (2026-12-05): "합선기 아이템 추가하고". data/layout.json puts it in each side's spare left-group slot
 // (`*_left_r2c3`, next to the other electrical items: detector, polygraph, signal blocker). The repo GLBs do not
 // contain it yet (tools/build_models.py has no `short_circuiter` branch — Blender is not available in this
@@ -18,16 +19,12 @@ export const SHORT_CIRCUITER_IMAGES = {
   panel: 'prop_short_circuit_panel', copper: 'prop_copper_terminal', redWire: 'prop_jumper_insulation_red',
 };
 
-export function buildShortCircuiter(slot, dims, mats) {
+export function buildShortCircuiter(slot, dims, mats, baseY = 0.853) {
   const [W, H, D] = dims;                    // overall footprint incl. leads: 0.20 × 0.07 × 0.26
   const id = `${slot.id}_short_circuiter`;
   const g = new THREE.Group(); g.name = id;
-  g.position.set(slot.position[0], 0.853, slot.position[2]);
-  const add = (name, geo, mat, pos, rot) => {
-    const m = new THREE.Mesh(geo, mat); m.name = `${id}_${name}`;
-    m.position.set(...pos); if (rot) m.rotation.set(...rot);
-    m.castShadow = m.receiveShadow = true; g.add(m); return m;
-  };
+  g.position.set(slot.position[0], baseY, slot.position[2]);
+  const add = adder(g, id);
   const cw = 0.15, ch = 0.05, cd = 0.11, cz = -0.05;            // case, set back so the leads lie in front
   add('case', new THREE.BoxGeometry(cw, ch, cd), mats.case, [0, ch / 2, cz]);
   const plate = add('panel', new THREE.PlaneGeometry(cw - 0.012, cd - 0.012), mats.panel, [0, ch + 0.0008, cz], [-Math.PI / 2, 0, 0]);
@@ -58,5 +55,75 @@ export function buildShortCircuiter(slot, dims, mats) {
   };
   lead('lead_red', -0.042, -1, mats.redWire);
   lead('lead_black', 0.042, 1, mats.blackWire);
+  return g;
+}
+
+// ---------- v0.7.0 items (user 2026-12-05 "테이저건, 리모컨, 탐지 차단 스티커 아이템 추가" · "거짓말 탐지기는 손을 얹어서
+// 하는 간단한 형태로 다시"). Not in table_blockout.glb → built here, part names `<slot>_<prop>_<part>`.
+// Image keys (materials.js): taserCasing, taserFront, remoteFace, blockSticker, handPlate, gauge — until ChatGPT
+// delivers one, the caller passes an existing image marked STAND_IN (audit).
+function adder(g, id) {
+  return (name, geo, mat, pos, rot, parent = g) => {
+    const m = new THREE.Mesh(geo, mat); m.name = `${id}_${name}`;
+    m.position.set(...pos); if (rot) m.rotation.set(...rot);
+    m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+  };
+}
+const facesOwner = (slot) => (slot.owner === 'opponent' ? Math.PI : 0);   // front edge toward the owner's chair
+
+// 테이저건: lying on its side on the table (side up), electrodes pointing sideways, grip toward the owner.
+// Body length 0.15 × 1.25 scale ≈ 0.19 m. Casing = worn yellow plastic, front face = two contact studs.
+export function buildTaser(slot, dims, mats, baseY = 0.853) {
+  const id = `${slot.id}_taser`;
+  const g = new THREE.Group(); g.name = id;
+  g.position.set(slot.position[0], baseY, slot.position[2]); g.rotation.y = facesOwner(slot) + 0.25; g.scale.setScalar(1.25);
+  const add = adder(g, id), T = 0.038;                                    // thickness (now vertical)
+  add('body', new THREE.BoxGeometry(0.15, T, 0.05), mats.casing, [0.01, T / 2, -0.03]);
+  add('front', new THREE.PlaneGeometry(0.05, T), mats.front, [0.0855, T / 2, -0.03], [0, Math.PI / 2, 0]).castShadow = false;
+  for (const z of [-0.042, -0.018]) add('electrode', new THREE.CylinderGeometry(0.0035, 0.0035, 0.008, 10).rotateZ(Math.PI / 2), mats.steel, [0.089, T / 2, z]);
+  add('grip', new THREE.BoxGeometry(0.036, T * 0.92, 0.085), mats.grip, [-0.045, T * 0.46, 0.03], [0, 0.28, 0]);
+  add('trigger', new THREE.BoxGeometry(0.008, T * 0.5, 0.02), mats.dark, [-0.008, T * 0.25, 0.012]);
+  add('guard', new THREE.TorusGeometry(0.02, 0.0028, 6, 16, Math.PI).rotateX(Math.PI / 2), mats.dark, [-0.008, T * 0.25, -0.005]);
+  add('rail', new THREE.BoxGeometry(0.11, T * 1.04, 0.006), mats.dark, [0.0, T / 2, -0.056]);   // dark strip along the top edge
+  return g;
+}
+
+// 리모컨: old TV remote, face image on top (power button = far end), dark plastic body, laid slightly askew.
+export function buildRemote(slot, dims, mats, baseY = 0.853) {
+  const id = `${slot.id}_remote`;
+  const g = new THREE.Group(); g.name = id;
+  g.position.set(slot.position[0], baseY, slot.position[2]); g.rotation.y = facesOwner(slot) - 0.22;
+  const add = adder(g, id), [w, h, d] = [0.052, 0.02, 0.172];
+  add('body', new THREE.BoxGeometry(w, h, d), mats.body, [0, h / 2, 0]);
+  add('face', new THREE.PlaneGeometry(w - 0.004, d - 0.006), mats.face, [0, h + 0.0006, 0], [-Math.PI / 2, 0, 0]).castShadow = false;
+  add('ir_window', new THREE.BoxGeometry(w * 0.6, h * 0.5, 0.003), mats.dark, [0, h * 0.55, -d / 2 - 0.001]);
+  return g;
+}
+
+// 탐지 차단 스티커: a backing card with two foil stickers (one a little crooked).
+export function buildBlockSticker(slot, dims, mats, baseY = 0.853) {
+  const id = `${slot.id}_block_sticker`;
+  const g = new THREE.Group(); g.name = id;
+  g.position.set(slot.position[0], baseY, slot.position[2]); g.rotation.y = facesOwner(slot) + 0.12;
+  const add = adder(g, id);
+  add('backing', new THREE.BoxGeometry(0.11, 0.002, 0.15), mats.backing, [0, 0.001, 0]);
+  add('sticker', new THREE.PlaneGeometry(0.072, 0.072), mats.sticker, [0, 0.0025, -0.036], [-Math.PI / 2, 0, 0]);
+  add('sticker', new THREE.PlaneGeometry(0.072, 0.072), mats.sticker, [0.004, 0.0025, 0.038], [-Math.PI / 2, 0, 0.08]);
+  return g;
+}
+
+// 거짓말 탐지기 (hand-rest form): low steel box, hand-plate image on top (fingers away from the owner),
+// round needle gauge sitting in the plate's hole at 80 % width / 50 % height.
+export function buildHandPolygraph(slot, dims, mats, baseY = 0.853) {
+  const id = `${slot.id}_polygraph`;
+  const g = new THREE.Group(); g.name = id;
+  g.position.set(slot.position[0], baseY, slot.position[2]); g.rotation.y = facesOwner(slot);
+  const add = adder(g, id), [w, h, d] = [0.27, 0.05, 0.18];
+  add('case', new THREE.BoxGeometry(w, h, d), mats.case, [0, h / 2, 0]);
+  add('hand_plate', new THREE.PlaneGeometry(w - 0.008, d - 0.008), mats.plate, [0, h + 0.0006, 0], [-Math.PI / 2, 0, 0]).castShadow = false;
+  const gx = -(w - 0.008) / 2 + (w - 0.008) * 0.8;
+  add('gauge_rim', new THREE.CylinderGeometry(0.028, 0.03, 0.012, 28), mats.rim, [gx, h + 0.006, 0]);
+  add('gauge_face', new THREE.CircleGeometry(0.0245, 32), mats.gauge, [gx, h + 0.0122, 0], [-Math.PI / 2, 0, 0]).castShadow = false;
+  add('cable', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.1, 0.02, -d / 2], [-0.12, 0.01, -d / 2 - 0.04], [-0.06, 0.004, -d / 2 - 0.07]].map(p => new THREE.Vector3(...p))), 16, 0.004, 6), mats.dark, [0, 0, 0]);
   return g;
 }

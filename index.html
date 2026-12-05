@@ -27,6 +27,9 @@ button{font:inherit;font-size:14px;color:var(--ink);background:var(--glass);bord
 button:hover{border-color:rgba(216,210,194,.4)}
 button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 button[aria-pressed=true]{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+label.lux{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;backdrop-filter:blur(6px)}
+label.lux input{width:110px;accent-color:#c9a46a;min-height:32px}
+label.lux output{min-width:4ch;color:var(--dim);font-variant-numeric:tabular-nums}
 #hint{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);padding:6px 12px;border-radius:8px;background:var(--glass);color:var(--dim);font-size:13px;white-space:nowrap;transition:opacity .8s;pointer-events:none}
 #hint.dim{opacity:0}
 details{position:fixed;top:max(12px,env(safe-area-inset-top));right:12px;max-width:min(560px,calc(100vw - 24px))}
@@ -62,6 +65,8 @@ summary::-webkit-details-marker{display:none}
   <button id="b-table" type="button">테이블 전체 보기</button>
   <button id="b-work" type="button" aria-pressed="false">작업 조명</button>
   <button id="b-flicker" type="button" aria-pressed="true">전등 깜빡임</button>
+  <button id="b-filter" type="button" aria-pressed="true">공포 필터</button>
+  <label class="lux" for="r-light">조명 <input id="r-light" type="range" min="0.5" max="1.8" step="0.05" value="1" aria-describedby="r-light-val"> <output id="r-light-val">100%</output></label>
   <button id="b-quality" type="button">화질</button>
 </nav>
 <div id="loader">

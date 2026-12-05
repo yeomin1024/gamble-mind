@@ -1,4 +1,4 @@
-// VERSION: v0.6.3 — 2026-12-05 — bottle reads as brown glass + label band, tumbler grime mask (images 49/50 pending)
+// VERSION: v0.7.0 — 2026-12-05 — new table arrangement + board, taser/remote/sticker/hand polygraph, fan, horror filter, dim lighting + brightness option
 // v0.6.0 — surveillance cameras, mood (eerie) texture pass, MOOD audit flag
 // v0.5.1 — screen panel images (pending), 2nd full audit
 // v0.5.0 — 합선기 item (items.js), full surface audit (audit.js), data-driven hand-off check
@@ -14,10 +14,11 @@ import * as THREE from 'three';
 import { log, timed, onLog, lines } from './log.js';
 import { loadImages, buildLibrary, triplanar } from './materials.js';
 import { loadGLB, dressWorld } from './scene.js';
+import { makeHorrorFilter } from './post.js';
 import { auditSurfaces } from './audit.js';
 import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 
-export const VERSION = 'v0.6.3';
+export const VERSION = 'v0.7.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -115,9 +116,9 @@ async function main() {
   const t0 = performance.now();
   log('LOAD', { stage: 'start', version: VERSION, ua: navigator.userAgent.split(') ')[0] + ')' });
   status('좌표 데이터 읽는 중…', 0.03);
-  const [layout, props, contract, items, cuffs] = await Promise.all([
+  const [layout, props, contract, items, cuffs, arrangement] = await Promise.all([
     getJSON('data/layout.json'), getJSON('data/room_props.json'), getJSON('data/game_contract.json'), getJSON('data/table_items.json'),
-    getJSON('data/ceiling_cuffs.json'),
+    getJSON('data/ceiling_cuffs.json'), getJSON('data/table_arrangement.json'),
   ]);
   log('LOAD', { stage: 'data', layout_version: layout.version, slots: layout.slots.length, item_slots: layout.slots.filter(s => s.prop).length, cards: layout.cards.length, monitors: layout.monitors.length, room_props: props.length, item_types: Object.keys(items).length, ceiling_cuff_bundles: cuffs.length });
 
@@ -152,7 +153,11 @@ async function main() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowQ ? 1 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.3;
+  // v0.7.0 (user: "조명은 모든 오브젝트들이 너무 잘보이거나 아예 안보이게 되지 않도록 희미하게 보이는 정도(형체는 다보여야함)
+  // … 조명 정도 조절하는 옵션도"): base exposure 1.3 → 1.05; the brightness option multiplies it (0.5–1.8, saved).
+  const EXPOSURE = 1.05;
+  let lightLevel = (() => { try { return +localStorage.getItem('gm_light') || 1; } catch (_) { return 1; } })();
+  renderer.toneMappingExposure = EXPOSURE * lightLevel;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const aniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
@@ -175,7 +180,7 @@ async function main() {
   const scrImg = { side_displays: screens.setBackground(L.screenImgs.ledPanel), stake_display: stake.setBackground(L.screenImgs.ledPanel), crt_static: stat.setBackground(L.screenImgs.crtGlass) };
   log('TEXTURE', { step: 'screen_images', ...Object.fromEntries(Object.entries(scrImg).map(([k, v]) => [k, v ? 'image' : 'code only'])) });
   const W = timed('BUILD', 'dress_world', () => dressWorld({ room, table }, L, layout, props, {
-    triplanar, screens, staticScreen: stat, stake, cuffs, itemDims: items, scrImg, shadowSize: lowQ ? 1024 : 2048,
+    triplanar, screens, staticScreen: stat, stake, cuffs, itemDims: items, scrImg, arrangement, shadowSize: lowQ ? 1024 : 2048,
   }));
   scene.add(W.root);
   const c = W.check;
@@ -197,7 +202,9 @@ async function main() {
   scene.add(shaft.cone);
 
   // Fill: the pendant stays the key light; the room around it is readable (user: "전체적으로 너무 어두워서 주위 물건들이 안 보여").
-  const HEMI = { color: '#7a6a55', ground: '#1c150f', intensity: 1.25 };
+  // v0.7.0: a dim but even floor (hemi 1.25 → 2.1, greyer) instead of bright pools and black corners; the pendant key
+  // light is lowered in scene.js (24 → 16). Measured before/after in the CHANGELOG (share of near-black pixels).
+  const HEMI = { color: '#6e675c', ground: '#2a241d', intensity: 2.1 };
   const hemi = new THREE.HemisphereLight(HEMI.color, HEMI.ground, HEMI.intensity);
   scene.add(hemi);
   const bounce = new THREE.PointLight('#6a7a40', 0.6, 4, 2); bounce.position.set(0, 1.0, 0); scene.add(bounce);
@@ -308,21 +315,43 @@ async function main() {
   $('b-flicker').setAttribute('aria-pressed', flicker);
   const keys = new Set();
   addEventListener('keydown', e => {
-    if (e.target.closest?.('button, details')) return;
+    if (e.target.closest?.('button, details, input')) return;
     const k = e.key.toLowerCase();
     if (k === 'r') resetView();
     else if (k === 't') tableView();
     else if (k === 'l') setWork(!work);
     else if (k === 'f') setFlicker(!flicker);
+    else if (k === 'h') setFilter(!filter.on);
+    else if (k === '[') setLight(lightLevel - 0.1, 'key');
+    else if (k === ']') setLight(lightLevel + 0.1, 'key');
     else if (k === '+' || k === '=') setStake(stake.value + 1, 'key');
     else if (k === '-') setStake(stake.value - 1, 'key');
     else if (k.startsWith('arrow')) { keys.add(k); e.preventDefault(); }
   });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 
+  // horror filter (post.js) + brightness option
+  const filter = makeHorrorFilter(renderer, { samples: lowQ ? 0 : 4, log });
+  const setFilter = (on) => { filter.set(on); $('b-filter').setAttribute('aria-pressed', on); try { localStorage.setItem('gm_filter', on ? '1' : '0'); } catch (_) { /* ignore */ } };
+  try { if (localStorage.getItem('gm_filter') === '0') filter.set(false); } catch (_) { /* ignore */ }
+  $('b-filter').setAttribute('aria-pressed', filter.on);
+  $('b-filter').onclick = () => setFilter(!filter.on);
+  const setLight = (v, src) => {
+    lightLevel = THREE.MathUtils.clamp(+v, 0.5, 1.8);
+    renderer.toneMappingExposure = EXPOSURE * lightLevel;
+    $('r-light').value = lightLevel; $('r-light-val').textContent = Math.round(lightLevel * 100) + '%';
+    try { localStorage.setItem('gm_light', String(lightLevel)); } catch (_) { /* ignore */ }
+    if (src) log('LIGHT', { action: 'brightness', level: lightLevel, exposure: +renderer.toneMappingExposure.toFixed(3), source: src });
+  };
+  $('r-light').oninput = e => setLight(e.target.value, null);
+  $('r-light').onchange = e => setLight(e.target.value, 'slider');
+  setLight(lightLevel, null);
+  log('LIGHT', { action: 'brightness_init', level: lightLevel, exposure: +renderer.toneMappingExposure.toFixed(3), filter: filter.on });
+
   const resize = () => {
     const w = innerWidth, h = innerHeight;
     renderer.setSize(w, h, false);
+    filter.resize();
     cam.aspect = w / h;
     const n = THREE.MathUtils.clamp((1.3 - cam.aspect) / (1.3 - 0.6), 0, 1);
     overEye.lerpVectors(new THREE.Vector3(...OVER.eye), new THREE.Vector3(...OVER.eyeNarrow), n);
@@ -382,7 +411,7 @@ async function main() {
     for (const f of W.anim) f(t, dt);
     screens.update(t, glow);
     stat.update(t);
-    renderer.render(scene, cam);
+    filter.render(scene, cam, t);
     frames++; fpsT += dt;
     if (fpsT >= 10) { log('RENDER', { fps: frames / fpsT, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, view_blend: look.blend, fov: cam.fov }); frames = 0; fpsT = 0; }
     requestAnimationFrame(frame);
@@ -390,7 +419,7 @@ async function main() {
   status('완료', 1);
   log('LOAD', { stage: 'ready', total_ms: performance.now() - t0 });
   $('loader').classList.add('done');
-  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, ready: true, audit };
+  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, ready: true, audit };
   frame();
 }
 
