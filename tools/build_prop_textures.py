@@ -5,6 +5,12 @@ from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1] / 'assets' / 'textures'
 MAPS = {
+    'room_intake_enamel': ('wall_peeling', '#202622', '#7b8070'),
+    'room_evidence_steel': ('iron_rust', '#262626', '#999286'),
+    'room_tool_rack_finish': ('iron_rust', '#221e1a', '#786249'),
+    'room_chair_upholstery': ('leather_worn', '#1c1511', '#755649'),
+    'room_cable_jacket': ('leather_worn', '#0e0e0e', '#4d3b31'),
+    'table_stake_bezel': ('iron_rust', '#22201b', '#9a835d'),
     'prop_molded_polymer': ('leather_worn', '#17191a', '#696b66'),
     'prop_grip_rubber': ('leather_worn', '#141311', '#554d45'),
     'prop_blackened_steel': ('iron_rust', '#191b1d', '#89735b'),
@@ -18,3 +24,12 @@ for target, (source, dark, light) in MAPS.items():
         ImageOps.colorize(grain, dark, light).save(
             ROOT / f'{target}.jpg', quality=90, optimize=True
         )
+
+# Preserve the existing instrument face geometry while giving the right cabinet
+# a darker, less saturated plate than the left relay cabinet.
+with Image.open(ROOT / 'relay_cabinet_front.jpg') as image:
+    face = image.convert('RGB').resize((1024, 1024), Image.Resampling.LANCZOS)
+    oxide = ImageOps.colorize(ImageOps.grayscale(face), '#161713', '#b5a182')
+    Image.blend(face, oxide, 0.60).save(
+        ROOT / 'room_shock_cabinet_face.jpg', quality=90, optimize=True
+    )

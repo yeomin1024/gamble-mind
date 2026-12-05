@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-04-final",
+  "version": "2026-12-05-final",
   "units": "meters",
   "coordinates": {
     "up": "+Y",
@@ -31,15 +31,31 @@
       0.34,
       0.006
     ],
-    "divider_position": [
-      0,
-      0.862,
-      0
-    ],
-    "divider_size": [
-      3.38,
-      0.008,
-      0.014
+    "divider_segments": [
+      {
+        "position": [
+          -0.975,
+          0.862,
+          0
+        ],
+        "size": [
+          1.43,
+          0.008,
+          0.014
+        ]
+      },
+      {
+        "position": [
+          0.975,
+          0.862,
+          0
+        ],
+        "size": [
+          1.43,
+          0.008,
+          0.014
+        ]
+      }
     ],
     "item_and_result_receptacles": "none; white line outlines only"
   },

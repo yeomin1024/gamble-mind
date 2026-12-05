@@ -32,8 +32,8 @@ for owner in ['opponent','player']:
    for col,x in enumerate(xs):
     prop,status=patterns[group][row*3+col]
     slots.append({'id':f'{group}_r{row+1}c{col+1}','owner':owner,'group':group,'row':row+1,'column':col+1,'position':[x,.85,z],'size':[.36,.002,.44],'prop':prop,'reference_badge':status,'initial_game_badge':'unchecked','marking':'white_line_only','line_width':.006,'badge_position':[x,1.055,z-.20]})
-layout={'version':'2026-12-04-final','units':'meters','coordinates':{'up':'+Y','player':'+Z','opponent':'-Z','screen_right':'+X','origin':'floor under table center','blender_mapping':'(godot.x, -godot.z, godot.y)'},
- 'table':{'size':[4.2,.20,2.7],'top_y':.85,'felt_size':[3.38,.012,2.43],'slot_size':[.36,.002,.44],'card_size':[.22,.34,.006],'divider_position':[0,.862,0],'divider_size':[3.38,.008,.014],'item_and_result_receptacles':'none; white line outlines only'},
+layout={'version':'2026-12-05-final','units':'meters','coordinates':{'up':'+Y','player':'+Z','opponent':'-Z','screen_right':'+X','origin':'floor under table center','blender_mapping':'(godot.x, -godot.z, godot.y)'},
+ 'table':{'size':[4.2,.20,2.7],'top_y':.85,'felt_size':[3.38,.012,2.43],'slot_size':[.36,.002,.44],'card_size':[.22,.34,.006],'divider_segments':[{'position':[sign*.975,.862,0],'size':[1.43,.008,.014]} for sign in (-1,1)],'item_and_result_receptacles':'none; white line outlines only'},
  'slots':slots,
  'cards':[{'id':f'{owner}_{choice}','owner':owner,'choice':choice,'position':[x,1.05,z],'rotation_y_degrees':rot,'visible_surface_from_player':'front' if owner=='player' else 'back'} for owner,z,rot in [('opponent',-1.02,180),('player',1.02,0)] for choice,x in zip(['rock','paper','scissors'],[-.25,0,.25])],
  'result_slots':[{'id':'opponent_result','position':[0,.853,-.32],'size':[.25,.002,.37],'color':'#e2dfd1'},{'id':'player_result','position':[0,.853,.32],'size':[.25,.002,.37],'color':'#e2dfd1'}],

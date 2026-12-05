@@ -95,17 +95,17 @@ for x in [-1.81,1.81]:
     box('leg',(x,.33,z),(.20,.66,.20),M['wood'],.025)
     box('corner_plate',(x,.958,z),(.30,.025,.30),M['iron'],.008)
 box('front_apron',(0,.58,1.25),(4.05,.25,.13),M['wood'],.01)
-for sign in [-1,1]:
-    box('divider',(sign*.975,.862,0),(1.43,.008,.014),M['iron'])
+for segment in D['table']['divider_segments']:
+    box('divider',segment['position'],segment['size'],M['iron'])
 stake=D['stake_control']
 width,thickness,depth=stake['size']
 face_y=stake['face_y']
-box('stake_control_housing',(0,face_y-thickness/2,0),stake['size'],M['iron'],.004)
+box('stake_control_housing',(0,face_y-thickness/2,0),stake['size'],surface_texture('table_stake_bezel'),.004)
 quad('stake_control_face',stake['display_center'],*stake['display_size'],
      texmat('stake_control'),rx=-90)
 dx,dy,dz=stake['dial_center']
 radius=stake['dial_radius']
-cylinder('stake_dial_bezel',(dx,face_y+.004,dz),radius+.015,.008,M['iron'],48)
+cylinder('stake_dial_bezel',(dx,face_y+.004,dz),radius+.015,.008,surface_texture('table_stake_bezel'),48)
 cylinder('stake_dial_knob',(dx,face_y+.019,dz),radius,.026,M['rubber'],48)
 for j in range(20):
     a=j*math.tau/20
@@ -243,6 +243,15 @@ for side in [-1,1]:
     for y in [.18,2.77]:
         box('wall_runner',(side*3.64,y,0),(.12,.09,6.8),M['iron'])
 
+wall_fixture_surfaces={
+    'intake_lockers':surface_texture('room_intake_enamel'),
+    'evidence_drawers':surface_texture('room_evidence_steel'),
+    'intake_boxes':M['paper_skin'],
+    'tool_rack':surface_texture('room_tool_rack_finish'),
+    'breaker_column':M['steel_skin'],
+    'junction_stack':M['steel_skin'],
+    'shock_prop_cabinet':M['steel_skin'],
+}
 for p in props:
     name=p['id']
     if name not in wall_fixtures:
@@ -251,7 +260,7 @@ for p in props:
     w,h,d=p['size']
     inward=1 if x<0 else -1
     face=x+inward*w/2
-    box(name+'_body',(x,y,z),(w,h,d),M['iron'],.018)
+    box(name+'_body',(x,y,z),(w,h,d),wall_fixture_surfaces[name],.018)
     if name=='shock_prop_cabinet':
         continue
     count=2 if name=='intake_lockers' else 4 if name=='evidence_drawers' else 3
@@ -260,7 +269,7 @@ for p in props:
         level=y if name=='intake_lockers' else (j+.5)*h/count
         dw=d/count-.026 if name=='intake_lockers' else d-.075
         dh=h-.10 if name=='intake_lockers' else h/count-.036
-        box(name+'_panel',(face,level,z+across),(.028,dh,dw),M['black'],.009)
+        box(name+'_panel',(face,level,z+across),(.028,dh,dw),wall_fixture_surfaces[name],.009)
         box(name+'_handle',(face+inward*.026,level+.04,z+across+dw*.27),(.039,.08,.037),M['iron'],.006)
         if name in ('shock_prop_cabinet','breaker_column','junction_stack'):
             box(name+'_pilot',(face+inward*.019,level+.06,z-.14),(.009,.026,.025),M['red'])
@@ -269,7 +278,7 @@ for p in props:
                 ring('rack_hanging_loop',(face+inward*.04,level,z+offset),.057,.010,M['iron'],True).rotation_euler.z=math.pi/2
 
 # Closed theatrical cabinet face. The leads are visual scene props.
-quad('shock_prop_face',(3.021,.98,-1.89),1.12,1.30,surface_texture('relay_cabinet_front'),ry=-90)
+quad('shock_prop_face',(3.021,.98,-1.89),1.12,1.30,surface_texture('room_shock_cabinet_face'),ry=-90)
 for z in [-2.23,-2.01,-1.79,-1.57]:
     box('bundled_lead_cover',(3.015,.38,z),(.09,.12,.09),M['iron'],.008)
 
@@ -291,7 +300,7 @@ def decorative_cable(name,points,radius,finish):
     bpy.ops.object.convert(target='MESH')
     obj.select_set(False)
 
-cable_rubber=M['rubber']
+cable_rubber=surface_texture('room_cable_jacket')
 for direction,owner in [(-1,'opponent'),(1,'player')]:
     for i in range(3):
         offset=(i-1)*.10
@@ -356,15 +365,17 @@ box('cctv_indicator',(3.17,2.85,-1.78),(.022,.022,.012),M['red'])
 box('phone_base',(-3.15,1.12,-.25),(.30,.08,.23),M['black'],.025)
 box('phone_handset',(-3.15,1.2,-.25),(.36,.07,.07),M['black'],.025)
 box('cash_box',(3.32,1.365,.15),(.35,.25,.35),M['iron'],.02)
+seat_leather=surface_texture('room_chair_upholstery')
+chair_wood=surface_texture('wood_planks_dark')
 for name,direction in [('opponent',1),('player',-1)]:
     cz=next(p['position'][2] for p in props if p['id']==name+'_chair')
-    box(name+'_chair_seat',(0,.51,cz),(.65,.12,.68),M['leather'],.025)
-    box(name+'_chair_back',(0,1.09,cz-direction*.32),(.67,1.10,.14),M['leather'],.025)
+    box(name+'_chair_seat',(0,.51,cz),(.65,.12,.68),seat_leather,.025)
+    box(name+'_chair_back',(0,1.09,cz-direction*.32),(.67,1.10,.14),seat_leather,.025)
     for x in [-.28,.28]:
         for dz in [-.27,.27]:
             box(name+'_chair_leg',(x,.245,cz+dz),(.07,.49,.07),M['iron'])
-        box(name+'_chair_arm',(x*1.25,.77,cz),(.09,.11,.68),M['wood'])
-    box(name+'_chair_strap',(0,1.12,cz-direction*.24),(.66,.07,.025),M['leather'])
+        box(name+'_chair_arm',(x*1.25,.77,cz),(.09,.11,.68),chair_wood)
+    box(name+'_chair_strap',(0,1.12,cz-direction*.24),(.66,.07,.025),seat_leather)
     box(name+'_chair_buckle',(.16,1.12,cz-direction*.219),(.08,.075,.02),M['iron'])
 for bundle in json.loads((R/'data/ceiling_cuffs.json').read_text()):
     x,y,z=bundle['position']
