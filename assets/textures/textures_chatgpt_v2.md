@@ -1,6 +1,6 @@
-# Gamble Mind 재질 이미지 추가 35장 — ChatGPT용 (읽고 그대로 만들고 각 저장 경로에 올리기)
+# Gamble Mind 재질 이미지 추가 37장 — ChatGPT용 (읽고 그대로 만들고 각 저장 경로에 올리기)
 
-작성 2026-12-05 v3.3 · Claude — v3.3: 새 아이템 테이저건·리모컨·탐지 차단 스티커용 51~54번 (몸통·손잡이·방아쇠·종이 받침은 기존 이미지 `prop_molded_polymer`·`prop_grip_rubber`·`prop_black_bakelite`·`prop_aged_paper` 를 씀) · v3.2: 사용자 지적 "술잔, 술병은 그대로인데?" — 술잔 유리 때 마스크 49번 · 술병 상표 50번 추가 (20~48번은 다 올라와 있으니 **49·50번 두 장만** 만들면 됨) · v3.1: 20번 프롬프트가 이미지 도구의 폭력 관련 심사에서 거절돼 다시 씀 ('손으로 만든 합선 장치'·'불에 탄 자국이 뿜어져 나감'·'불법'·'피' 낱말을 빼고 '옛날 전기 시험 상자 윗판'·'검붉은 얼룩'으로 — 배치·크기 그대로) · v3.0: 모든 장에 공포·섬뜩한 분위기 + 옅은 마른 핏자국 규칙, 분위기 안 맞는 기존 이미지 10장을 다시 만드는 37~47번(`_v2`), 감시카메라 몸통 48번 · v2.1: 2차 전수 조사로 27~36번 10장 추가 (전광판·판돈 표시창·CRT 화면 바탕, 라이터·돋보기 테, 술병 코르크·갈색 유리, 담뱃갑·은박 띠, 수첩 고무줄, 드럼통, 양동이) · v2.0: 합선기 3장 + 한 색·빌린 이미지 면 4장
+작성 2026-12-05 v3.4 · Claude — v3.4: 거짓말 탐지기를 손을 얹는 간단한 형태로 바꿈 — 손 얹는 판 55번·바늘 계기 56번 (몸통은 기존 `prop_blackened_steel`, 옛 기록지 45번은 새 형태에서 안 씀) · v3.3: 새 아이템 테이저건·리모컨·탐지 차단 스티커용 51~54번 (몸통·손잡이·방아쇠·종이 받침은 기존 이미지 `prop_molded_polymer`·`prop_grip_rubber`·`prop_black_bakelite`·`prop_aged_paper` 를 씀) · v3.2: 사용자 지적 "술잔, 술병은 그대로인데?" — 술잔 유리 때 마스크 49번 · 술병 상표 50번 추가 (20~48번은 다 올라와 있으니 **49·50번 두 장만** 만들면 됨) · v3.1: 20번 프롬프트가 이미지 도구의 폭력 관련 심사에서 거절돼 다시 씀 ('손으로 만든 합선 장치'·'불에 탄 자국이 뿜어져 나감'·'불법'·'피' 낱말을 빼고 '옛날 전기 시험 상자 윗판'·'검붉은 얼룩'으로 — 배치·크기 그대로) · v3.0: 모든 장에 공포·섬뜩한 분위기 + 옅은 마른 핏자국 규칙, 분위기 안 맞는 기존 이미지 10장을 다시 만드는 37~47번(`_v2`), 감시카메라 몸통 48번 · v2.1: 2차 전수 조사로 27~36번 10장 추가 (전광판·판돈 표시창·CRT 화면 바탕, 라이터·돋보기 테, 술병 코르크·갈색 유리, 담뱃갑·은박 띠, 수첩 고무줄, 드럼통, 양동이) · v2.0: 합선기 3장 + 한 색·빌린 이미지 면 4장
 
 이 이미지들은 3D 모델 **표면에 씌우는 재질 사진**이다. 장면 그림이 아니다. 조명·그림자·원근은 게임이 따로 계산하므로 이미지에는 넣지 않는다. (1~19번 이미지는 `textures_chatgpt.md` v1.1 — 이미 다 올라와 있으니 만들지 않는다.)
 
@@ -41,6 +41,8 @@
 | 52 | `assets/textures/prop_taser_front.jpg` | 1024×1024 | 없음 (한 장) | 테이저건 앞면 (전극 둘) |
 | 53 | `assets/textures/prop_remote_face.jpg` | 1024×1536 세로 | 없음 (한 장) | 리모컨 윗면 (글자 없는 버튼) |
 | 54 | `assets/textures/prop_block_sticker.jpg` | 1024×1024 | 없음 (한 장) | 탐지 차단 스티커 앞면 |
+| 55 | `assets/textures/prop_polygraph_hand_plate.jpg` | 1536×1024 가로 | 없음 (한 장) | 거짓말 탐지기 윗면 — 손바닥 얹는 판 |
+| 56 | `assets/textures/prop_polygraph_gauge.jpg` | 1024×1024 | 없음 (한 장) | 거짓말 탐지기 바늘 계기 |
 
 ## ChatGPT에게 — 이 파일을 읽으면 할 일
 
@@ -283,6 +285,19 @@ Vertical texture, 1024x1536 (portrait), straight-on top-down orthographic photo 
 
 ```
 Square texture, 1024x1024, straight-on top-down orthographic photo of a single square sticker filling the whole image edge to edge (only the sticker, no background). Dull silver metallic foil sticker with a faint fine diagonal grid pattern, slightly crumpled and scratched. In the centre, a simple dark grey printed symbol: an outline of an eye crossed by one diagonal line (shape only). A thin dark border around the edge, one corner slightly peeling and curled, grime and smudged fingerprints, small creases. Flat even diffuse lighting, no shadows, no glare, no rainbow reflections, no vignette, no perspective. No text, no numbers, no letters, no logos. Mood: grim, eerie horror atmosphere of an underground gambling den - old, grimy, desaturated, nothing clean or new, with a few small faint dark reddish-brown stains.
+```
+
+
+## 55. prop_polygraph_hand_plate.jpg — 거짓말 탐지기 손 얹는 판 (1536×1024 가로, 한 장)
+
+```
+Horizontal texture, 1536x1024 (landscape), straight-on top-down orthographic photo of the flat top plate of an old simple lie-detector box where a person rests one hand, filling the whole image edge to edge. Dark worn gunmetal steel plate with scratches and chipped black paint, a countersunk screw in each corner. In the centre-left (centred at 40% width, 50% height), a recessed outline of a right hand, palm down with fingers slightly spread, about 70% of the image height tall, worn smooth and darker from use, with greasy palm prints inside it. Five small round dull brass contact pads at the fingertips and one larger oval brass pad under the palm. To the right (centred at 80% width, 50% height), an empty round recessed hole about 30% of the image height wide for a gauge. Grime in the seams. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no numbers, no letters, no labels, no wires, no objects, no real hand. Mood: grim, eerie horror atmosphere of an underground gambling den - old, grimy, desaturated, nothing clean or new, with a few small faint dark reddish-brown stains.
+```
+
+## 56. prop_polygraph_gauge.jpg — 거짓말 탐지기 바늘 계기 (1024×1024, 한 장)
+
+```
+Square texture, 1024x1024, straight-on orthographic photo of the round face of an old analog needle gauge, the round face filling the image (the circle touches all four edges, corners dark grey metal). Yellowed cream dial face with age stains, a semicircular scale of plain tick marks across the upper half, the right third of the scale painted in faded dark red and the left in faded green, no numbers. A single black needle pivoting from the centre, pointing straight up. Scratched, slightly cloudy glass cover with dust. Flat even diffuse lighting, no glare, no highlights, no vignette, no perspective. No text, no numbers, no letters, no logos. Mood: grim, eerie horror atmosphere of an underground gambling den - old, grimy, desaturated, nothing clean or new, with a few small faint dark reddish-brown stains.
 ```
 
 ---
