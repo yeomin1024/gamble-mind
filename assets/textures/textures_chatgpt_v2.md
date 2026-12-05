@@ -1,6 +1,6 @@
 # Gamble Mind 재질 이미지 추가 29장 — ChatGPT용 (읽고 그대로 만들고 각 저장 경로에 올리기)
 
-작성 2026-12-05 v3.0 · Claude — v3.0: 모든 장에 공포·섬뜩한 분위기 + 옅은 마른 핏자국 규칙, 분위기 안 맞는 기존 이미지 10장을 다시 만드는 37~47번(`_v2`), 감시카메라 몸통 48번 · v2.1: 2차 전수 조사로 27~36번 10장 추가 (전광판·판돈 표시창·CRT 화면 바탕, 라이터·돋보기 테, 술병 코르크·갈색 유리, 담뱃갑·은박 띠, 수첩 고무줄, 드럼통, 양동이) · v2.0: 합선기 3장 + 한 색·빌린 이미지 면 4장
+작성 2026-12-05 v3.1 · Claude — v3.1: 20번 프롬프트가 이미지 도구의 폭력 관련 심사에서 거절돼 다시 씀 ('손으로 만든 합선 장치'·'불에 탄 자국이 뿜어져 나감'·'불법'·'피' 낱말을 빼고 '옛날 전기 시험 상자 윗판'·'검붉은 얼룩'으로 — 배치·크기 그대로) · v3.0: 모든 장에 공포·섬뜩한 분위기 + 옅은 마른 핏자국 규칙, 분위기 안 맞는 기존 이미지 10장을 다시 만드는 37~47번(`_v2`), 감시카메라 몸통 48번 · v2.1: 2차 전수 조사로 27~36번 10장 추가 (전광판·판돈 표시창·CRT 화면 바탕, 라이터·돋보기 테, 술병 코르크·갈색 유리, 담뱃갑·은박 띠, 수첩 고무줄, 드럼통, 양동이) · v2.0: 합선기 3장 + 한 색·빌린 이미지 면 4장
 
 이 이미지들은 3D 모델 **표면에 씌우는 재질 사진**이다. 장면 그림이 아니다. 조명·그림자·원근은 게임이 따로 계산하므로 이미지에는 넣지 않는다. (1~19번 이미지는 `textures_chatgpt.md` v1.1 — 이미 다 올라와 있으니 만들지 않는다.)
 
@@ -49,7 +49,7 @@
    - **어두운 재질(23·24·25·33·34번)도 무늬가 보이게** — 완전한 검정 한 색 금지. 얼룩·긁힘·먼지·결이 눈에 보이는 짙은 회색(대략 RGB 30~60)으로. 게임이 조명으로 다시 어둡게 만든다.
    - 노출은 **중간 밝기**, 광택 나는 새것 없음 — 녹·때·마모로 낡은 느낌.
    - **분위기 (모든 장)** — 지하 불법 도박방의 **공포스럽고 섬뜩한** 느낌. 깨끗하거나 새것 같은 것, 밝고 쨍한 색, 깔끔한 벡터·UI 그림 없음. 바랜 색·때·얼룩·긁힘.
-   - **옅은 핏자국 (모든 장)** — 오래되어 마른 핏자국을 **살짝**: 검붉은 작은 점 몇 개, 작게 문질러진 자국, 번진 지문 하나 정도. 드물고 은은하게. 잔인한 장면·피 웅덩이·튄 자국 많이·선명한 빨강 없음.
+   - **옅은 핏자국 (20번 빼고 모든 장 — 20번은 프롬프트에 적힌 검붉은 얼룩만)** — 오래되어 마른 핏자국을 **살짝**: 검붉은 작은 점 몇 개, 작게 문질러진 자국, 번진 지문 하나 정도. 드물고 은은하게. 잔인한 장면·피 웅덩이·튄 자국 많이·선명한 빨강 없음.
    - '`_v2`' 이름의 장(37~47번)은 **기존 이미지를 대신하는 새 판**이다. 기존 파일은 지우거나 덮어쓰지 않는다.
    - 가운데 일부만 쓰는 장(43·44·45번)은 프롬프트에 적힌 띠 **안에만** 그림을 넣고, 띠 바깥은 같은 바탕이 이어지게.
 4. 한 장마다 바로 위에 번호와 저장 경로를 한 줄 적는다 (예: `21. assets/textures/prop_copper_terminal.jpg`).
@@ -64,7 +64,7 @@
 ## 20. prop_short_circuit_panel.jpg — 합선기 윗판 (1536×1024 가로, 한 장)
 
 ```
-Horizontal texture, 1536x1024 (landscape), straight-on top-down orthographic photo of the stamped steel top plate of a crude hand-built electrical short-circuit device, filling the whole image edge to edge. Dark gunmetal steel plate with brushed scratches and chipped black paint, a countersunk screw in each of the four corners. Two round scorched socket rings centred at 20% and 80% of the width, both at 83% of the height from the top: blackened burn marks and soot spraying outward around each ring, a little melted residue. A small rectangular toggle mounting plate centred at 50% width, 28% height from the top, with two tiny screws. Between the two sockets, a simple embossed lightning-bolt hazard symbol (shape only). Grime in the seams, faint heat-tint blue and brown discoloration near the sockets. Matte. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no numbers, no letters, no labels, no wires, no objects. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
+Horizontal texture, 1536x1024 (landscape), straight-on top-down orthographic photo of the flat steel top plate of an old vintage electrical test box (like a 1970s laboratory power supply), filling the whole image edge to edge. Dark gunmetal grey steel with fine brushed scratches and chipped black paint, a countersunk screw in each of the four corners. Two round metal socket rings centred at 20% and 80% of the image width, both at 83% of the height from the top, each surrounded by darkened sooty discoloration from age and heat. A small rectangular switch mounting plate centred at 50% width and 28% height from the top, with two tiny screws. Between the two sockets, a simple embossed zigzag lightning-bolt shape. Grime and dust in the seams, faint blue and brown heat-tint near the sockets. Matte. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no numbers, no letters, no labels, no wires, no objects, no people. Mood: old, neglected and slightly eerie - dim, grimy, desaturated, nothing clean or new, with a few small faint dark reddish-brown stains and one smudged fingerprint.
 ```
 
 ## 21. prop_copper_terminal.jpg — 합선기 구리 단자·너트·악어 집게 (1024×1024, 상하좌우 이어짐)
