@@ -1,4 +1,5 @@
-// VERSION: v0.3.0 — 2026-12-05 — GLB-based room + table (latest main) with textured surfaces
+// VERSION: v0.3.1 — 2026-12-05 — model loading without data:/blob: fetches (claude.ai artifact CSP)
+// v0.3.0 — GLB-based room + table (latest main) with textured surfaces
 // Geometry = assets/models/room_blockout.glb + table_blockout.glb exactly as committed (they already
 // contain the 2026-12-05 layout: centred door on +Z, black opponent wall, 4-sided cage, wall fixtures,
 // two chairs, ceiling cuffs, flush side displays, shared stake dial, 6 cards, 10 items per side).
@@ -8,9 +9,71 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 
+// Loading never fetch()es a data: or blob: URL — the claude.ai artifact page blocks both (connect-src),
+// which broke v0.3.0 there ("Failed to load buffer data:application/octet-stream…"):
+//  * bytes come from the page's own file with fetch() (with progress);
+//  * a .gltf.json copy (embedded base64 buffer) is decoded in-page and rebuilt into a GLB in memory;
+//  * embedded images are decoded through an <img> element (img-src allows blob:), not ImageBitmapLoader/fetch.
+const FILTERS = { 9728: THREE.NearestFilter, 9729: THREE.LinearFilter, 9984: THREE.NearestMipmapNearestFilter, 9985: THREE.LinearMipmapNearestFilter, 9986: THREE.NearestMipmapLinearFilter, 9987: THREE.LinearMipmapLinearFilter };
+const WRAPS = { 33071: THREE.ClampToEdgeWrapping, 33648: THREE.MirroredRepeatWrapping, 10497: THREE.RepeatWrapping };
+class ImgElementTextures {
+  constructor(parser) { this.parser = parser; this.name = 'GM_img_element_textures'; }
+  loadTexture(index) {
+    const json = this.parser.json, td = json.textures[index], img = json.images?.[td.source];
+    if (!img || img.bufferView === undefined) return null;          // external URI → default path
+    return this.parser.getDependency('bufferView', img.bufferView).then(buf => new Promise((res, rej) => {
+      const url = URL.createObjectURL(new Blob([buf], { type: img.mimeType || 'image/png' }));
+      const el = new Image();
+      el.onload = () => {
+        URL.revokeObjectURL(url);
+        const t = new THREE.Texture(el), sm = json.samplers?.[td.sampler] || {};
+        t.flipY = false; t.name = td.name || img.name || '';
+        t.magFilter = FILTERS[sm.magFilter] ?? THREE.LinearFilter; t.minFilter = FILTERS[sm.minFilter] ?? THREE.LinearMipmapLinearFilter;
+        t.wrapS = WRAPS[sm.wrapS] ?? THREE.RepeatWrapping; t.wrapT = WRAPS[sm.wrapT] ?? THREE.RepeatWrapping;
+        t.needsUpdate = true; res(t);
+      };
+      el.onerror = () => { URL.revokeObjectURL(url); rej(new Error(`image ${img.name || td.source} could not be decoded`)); };
+      el.src = url;
+    }));
+  }
+}
 const loader = new GLTFLoader();
-export function loadGLB(url, onProgress) {
-  return new Promise((res, rej) => loader.load(url, g => res(g.scene), e => onProgress?.(e.loaded, e.total), rej));
+loader.register(p => new ImgElementTextures(p));
+
+async function fetchBytes(url, onProgress) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url} HTTP ${r.status}`);
+  const total = +r.headers.get('content-length') || 0;
+  if (!r.body) { const b = new Uint8Array(await r.arrayBuffer()); onProgress?.(b.length, b.length); return b; }
+  const rd = r.body.getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onProgress?.(n, total || n * 1.5); }
+  const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+// glTF JSON with one embedded base64 buffer → GLB bytes (JSON chunk + BIN chunk)
+function gltfJsonToGlb(bytes) {
+  const j = JSON.parse(new TextDecoder().decode(bytes));
+  const uri = j.buffers?.[0]?.uri || '';
+  const comma = uri.indexOf(',');
+  if (!uri.startsWith('data:') || comma < 0) throw new Error('expected one embedded base64 buffer');
+  const b64 = atob(uri.slice(comma + 1)), bin = new Uint8Array(b64.length);
+  for (let i = 0; i < b64.length; i++) bin[i] = b64.charCodeAt(i);
+  delete j.buffers[0].uri; j.buffers[0].byteLength = bin.length;
+  let js = new TextEncoder().encode(JSON.stringify(j));
+  const jp = (4 - js.length % 4) % 4, bp = (4 - bin.length % 4) % 4;
+  const total = 12 + 8 + js.length + jp + 8 + bin.length + bp;
+  const out = new Uint8Array(total), dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+  dv.setUint32(12, js.length + jp, true); dv.setUint32(16, 0x4E4F534A, true); out.set(js, 20); out.fill(0x20, 20 + js.length, 20 + js.length + jp);
+  let o = 20 + js.length + jp;
+  dv.setUint32(o, bin.length + bp, true); dv.setUint32(o + 4, 0x004E4942, true); out.set(bin, o + 8);
+  return out.buffer;
+}
+export async function loadGLB(url, onProgress) {
+  const bytes = await fetchBytes(url, onProgress);
+  const isGlb = bytes.length > 4 && bytes[0] === 0x67 && bytes[1] === 0x6C && bytes[2] === 0x54 && bytes[3] === 0x46;
+  const buf = isGlb ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : gltfJsonToGlb(bytes);
+  return new Promise((res, rej) => loader.parse(buf, '', g => res(g.scene), e => rej(e instanceof Error ? e : new Error(String(e?.message || e)))));
 }
 
 const SLOT_RE = /^(opponent|player)_(left|right)_r\dc\d_/;

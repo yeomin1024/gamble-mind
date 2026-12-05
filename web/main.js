@@ -1,4 +1,5 @@
-// VERSION: v0.3.0 — 2026-12-05 — latest repo (GLB room + table with 6 cards / 20 items / shared stake dial) + look-down full-table view
+// VERSION: v0.3.1 — 2026-12-05 — fix artifact load error (CSP blocked data: buffer fetch) via scene.js loadGLB
+// v0.3.0 — latest repo (GLB room + table with 6 cards / 20 items / shared stake dial) + look-down full-table view
 // Pipeline: LOAD data json → TEXTURE images → MODEL glb → BUILD dress + checks → LIGHT → RENDER loop.
 // Look: drag / arrow keys · zoom: wheel / pinch · R or double-click: face the table ·
 // look down (drag down, ↓, T or the button) → camera rises over the player's edge until the whole table is on screen.
@@ -10,7 +11,7 @@ import { loadImages, buildLibrary, triplanar } from './materials.js';
 import { loadGLB, dressWorld } from './scene.js';
 import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 
-export const VERSION = 'v0.3.0';
+export const VERSION = 'v0.3.1';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -147,7 +148,7 @@ async function main() {
     const model = async (name, key) => {
       const on = (l, t) => { prog[key] = t ? l / t : 0; showProg(); };
       try { return await loadGLB(`assets/models/${name}.glb`, on); } catch (e) {
-        log('MODEL', { file: `${name}.glb`, result: 'not served', fallback: `${name}.gltf.json` });
+        log('MODEL', { file: `${name}.glb`, result: 'not served', error: e.message, fallback: `${name}.gltf.json` });
         return loadGLB(`assets/models/${name}.gltf.json`, on);
       }
     };
