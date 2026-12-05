@@ -1,6 +1,6 @@
-# Gamble Mind 재질 이미지 추가 29장 — ChatGPT용 (읽고 그대로 만들고 각 저장 경로에 올리기)
+# Gamble Mind 재질 이미지 추가 31장 — ChatGPT용 (읽고 그대로 만들고 각 저장 경로에 올리기)
 
-작성 2026-12-05 v3.1 · Claude — v3.1: 20번 프롬프트가 이미지 도구의 폭력 관련 심사에서 거절돼 다시 씀 ('손으로 만든 합선 장치'·'불에 탄 자국이 뿜어져 나감'·'불법'·'피' 낱말을 빼고 '옛날 전기 시험 상자 윗판'·'검붉은 얼룩'으로 — 배치·크기 그대로) · v3.0: 모든 장에 공포·섬뜩한 분위기 + 옅은 마른 핏자국 규칙, 분위기 안 맞는 기존 이미지 10장을 다시 만드는 37~47번(`_v2`), 감시카메라 몸통 48번 · v2.1: 2차 전수 조사로 27~36번 10장 추가 (전광판·판돈 표시창·CRT 화면 바탕, 라이터·돋보기 테, 술병 코르크·갈색 유리, 담뱃갑·은박 띠, 수첩 고무줄, 드럼통, 양동이) · v2.0: 합선기 3장 + 한 색·빌린 이미지 면 4장
+작성 2026-12-05 v3.2 · Claude — v3.2: 사용자 지적 "술잔, 술병은 그대로인데?" — 술잔 유리 때 마스크 49번 · 술병 상표 50번 추가 (20~48번은 다 올라와 있으니 **49·50번 두 장만** 만들면 됨) · v3.1: 20번 프롬프트가 이미지 도구의 폭력 관련 심사에서 거절돼 다시 씀 ('손으로 만든 합선 장치'·'불에 탄 자국이 뿜어져 나감'·'불법'·'피' 낱말을 빼고 '옛날 전기 시험 상자 윗판'·'검붉은 얼룩'으로 — 배치·크기 그대로) · v3.0: 모든 장에 공포·섬뜩한 분위기 + 옅은 마른 핏자국 규칙, 분위기 안 맞는 기존 이미지 10장을 다시 만드는 37~47번(`_v2`), 감시카메라 몸통 48번 · v2.1: 2차 전수 조사로 27~36번 10장 추가 (전광판·판돈 표시창·CRT 화면 바탕, 라이터·돋보기 테, 술병 코르크·갈색 유리, 담뱃갑·은박 띠, 수첩 고무줄, 드럼통, 양동이) · v2.0: 합선기 3장 + 한 색·빌린 이미지 면 4장
 
 이 이미지들은 3D 모델 **표면에 씌우는 재질 사진**이다. 장면 그림이 아니다. 조명·그림자·원근은 게임이 따로 계산하므로 이미지에는 넣지 않는다. (1~19번 이미지는 `textures_chatgpt.md` v1.1 — 이미 다 올라와 있으니 만들지 않는다.)
 
@@ -35,11 +35,13 @@
 | 46 | `assets/textures/unchecked_v2.jpg` | 1024×1024 | 없음 (한 장) | 물건 칸 이름표 배지(확인 전 표시 '—') — 회색 평면 사각형 |
 | 47 | `assets/textures/crt_monitor_front_v2.jpg` | 1024×1024 | 없음 (한 장) | 벽 감시 CRT 앞 테두리 — 밝고 깨끗한 플라스틱 |
 | 48 | `assets/textures/cctv_housing_metal.jpg` | 1024×1024 | 상하좌우 | 새로 단 감시카메라 2대의 몸통·차양 |
+| 49 | `assets/textures/prop_glass_grime.jpg` | 1024×1024 | 상하좌우 | 술잔 유리의 때·지문·물 자국 (회색 마스크 — 밝은 곳만 뿌옇게 보임) |
+| 50 | `assets/textures/prop_bottle_label.jpg` | 1536×1024 가로 | 좌우만 | 술병 몸통에 두르는 낡은 빈 상표 |
 
 ## ChatGPT에게 — 이 파일을 읽으면 할 일
 
 0. 이 주소를 지금 새로 열어 그 내용만 쓴다. 답의 첫 줄에 이 파일 맨 위 '작성' 줄을 그대로 적는다. 저장소 `assets/textures/` 에 이미 있는 파일 이름은 건너뛴다.
-1. 아래 29장을 **20번부터 차례로 모두** 만든다. (저장소에 이미 있는 번호는 건너뛴다) 질문하지 말고, 한 장을 만든 뒤 멈추지 말고 다음 장으로 넘어간다. 이미지 한도로 멈추면 사용자가 `계속`이라고 보낸다 → 아직 안 만든 번호부터 이어서.
+1. 아래 31장을 **20번부터 차례로 모두** 만든다. (v3.2 기준 20~48번은 이미 올라와 있으니 49·50번만) (저장소에 이미 있는 번호는 건너뛴다) 질문하지 말고, 한 장을 만든 뒤 멈추지 말고 다음 장으로 넘어간다. 이미지 한도로 멈추면 사용자가 `계속`이라고 보낸다 → 아직 안 만든 번호부터 이어서.
 2. 각 장은 그 칸의 **프롬프트(``` 안)를 바꾸지 않고 그대로** 쓴다. 크기는 위 표대로.
 3. **공통 규칙 (모든 장)**
    - 정면·수직으로 내려다본 **평면 사진** (정사영). 원근·기울기·소실점 없음.
@@ -49,7 +51,7 @@
    - **어두운 재질(23·24·25·33·34번)도 무늬가 보이게** — 완전한 검정 한 색 금지. 얼룩·긁힘·먼지·결이 눈에 보이는 짙은 회색(대략 RGB 30~60)으로. 게임이 조명으로 다시 어둡게 만든다.
    - 노출은 **중간 밝기**, 광택 나는 새것 없음 — 녹·때·마모로 낡은 느낌.
    - **분위기 (모든 장)** — 지하 불법 도박방의 **공포스럽고 섬뜩한** 느낌. 깨끗하거나 새것 같은 것, 밝고 쨍한 색, 깔끔한 벡터·UI 그림 없음. 바랜 색·때·얼룩·긁힘.
-   - **옅은 핏자국 (20번 빼고 모든 장 — 20번은 프롬프트에 적힌 검붉은 얼룩만)** — 오래되어 마른 핏자국을 **살짝**: 검붉은 작은 점 몇 개, 작게 문질러진 자국, 번진 지문 하나 정도. 드물고 은은하게. 잔인한 장면·피 웅덩이·튄 자국 많이·선명한 빨강 없음.
+   - **옅은 핏자국 (20·49번 빼고 모든 장 — 20번은 프롬프트에 적힌 검붉은 얼룩만, 49번은 회색 마스크라 없음)** — 오래되어 마른 핏자국을 **살짝**: 검붉은 작은 점 몇 개, 작게 문질러진 자국, 번진 지문 하나 정도. 드물고 은은하게. 잔인한 장면·피 웅덩이·튄 자국 많이·선명한 빨강 없음.
    - '`_v2`' 이름의 장(37~47번)은 **기존 이미지를 대신하는 새 판**이다. 기존 파일은 지우거나 덮어쓰지 않는다.
    - 가운데 일부만 쓰는 장(43·44·45번)은 프롬프트에 적힌 띠 **안에만** 그림을 넣고, 띠 바깥은 같은 바탕이 이어지게.
 4. 한 장마다 바로 위에 번호와 저장 경로를 한 줄 적는다 (예: `21. assets/textures/prop_copper_terminal.jpg`).
@@ -237,6 +239,23 @@ Square image, 1024x1024, straight-on orthographic front view of the front bezel 
 Seamless tileable texture, 1024x1024, top-down orthographic photo of the painted metal housing of an old security camera. Off-white to light grey paint (around RGB 140-170), yellowed and filthy, chipped in many small spots showing rusty steel, dark grime streaks running down, dust. Matte. Evenly spread detail. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no logos, no stickers, no objects. Edges wrap seamlessly in both directions. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
 ```
 
+
+## 49. prop_glass_grime.jpg — 술잔 유리의 때 (1024×1024, 상하좌우 이어짐, 회색 마스크)
+
+게임이 이 그림의 **밝기를 투명도로** 쓴다: 어두운 곳 = 맑은 유리(거의 투명), 밝은 곳 = 뿌연 때·지문(보임). 색 없음.
+
+```
+Seamless tileable texture, 1024x1024, flat straight-on orthographic image of grime on an old unwashed drinking glass, shown as a monochrome grey mask. The clean glass background is a flat even dark grey (around RGB 60-70). On it, lighter grey to off-white marks (around RGB 150-220): several greasy smudged fingerprints, wipe streaks, dried water spots, two or three faint ring-shaped residue marks, fine scratches and a few dust specks, scattered across the whole image with clean dark areas between them. Greyscale only, no colour. Flat even lighting, no reflections, no highlights, no glare, no vignette, no perspective. No text, no objects, no glass outline. Edges wrap seamlessly in both directions.
+```
+
+## 50. prop_bottle_label.jpg — 술병 상표 (1536×1024 가로, 좌우만 이어짐)
+
+병 몸통에 한 바퀴 두르는 상표를 펼친 그림. **글자 없는 빈 상표.** 게임이 가로로 약 1.7배 늘려 두르므로 동그라미 같은 모양은 넣지 않는다.
+
+```
+Horizontal texture, 1536x1024 (landscape), straight-on flat orthographic photo of an old blank paper liquor bottle label unrolled flat, filling the image edge to edge. Yellowed cream paper (#c8b48a to #a8916a) with a thin faded dark brown double border line running along the top and bottom edges, a plain empty rectangular frame line in the centre with nothing inside it, brown water stains, torn and peeling patches where dark brown glass shows through, glue residue, grime and smudged fingerprints. Matte paper. Flat even diffuse lighting, no shadows, no highlights, no vignette, no perspective. No text, no letters, no numbers, no logos, no brand, no symbols, no pictures. The left and right edges wrap seamlessly. Mood: grim, eerie horror atmosphere of an underground illegal gambling den — old, grimy, desaturated, nothing clean or new. Add a few small faint traces of old dried blood (dark brownish-red specks, a small smear or a smudged fingerprint), subtle and sparse, no gore, no puddles, no splatter.
+```
+
 ---
 
 ## 전수 조사 기록 (Claude — 웹 판 v0.5.0, 2026-12-05)
@@ -294,3 +313,5 @@ Seamless tileable texture, 1024x1024, top-down orthographic photo of the painted
 | 펠트가 한 색처럼 계산됨 | 1 | 직접 봤을 때 결이 보여 오판으로 봄 (검사 기준 고침) |
 
 올라오면 뷰어가 저절로 바꿔 쓴다 (`web/materials.js` `PENDING_IMAGES` — 없으면 빌린 이미지 그대로, 로그 `pending_chatgpt=`).
+
+**4차** (v3.2, 사용자 지적 "술잔, 술병은 그대로인데?"): 화면으로 다시 보니 ① 술잔 유리는 GLB 의 깨끗한 `prop_glass_surface` 를 30 % 불투명도로 그대로 써서 새것 같은 맑은 유리였다 — 3차 분위기 조사 때 이미지 파일만 보고 '낡음'으로 판정해 요청하지 않았음(잘못). ② 술병은 32번 갈색 유리가 들어갔지만 같은 30 % 불투명도라 무늬가 거의 안 보이고 안의 술 색만 보였다. 고침: 술병 유리 불투명도 0.88·어둡게(코드, 바로 적용), 상표 띠(코드 + 50번), 술잔 유리 때 마스크(49번).

@@ -1,4 +1,4 @@
-// VERSION: v0.6.1 — 2026-12-05 — detector v2 crops widened to the delivered border · v0.6.0 — mood v2 swaps (MOOD_V2), cctv housing image (pending) · v0.5.1 — 2nd audit images 27-36 · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
+// VERSION: v0.6.3 — 2026-12-05 — tumbler grime mask + bottle label images (49/50, pending) · v0.6.1 — detector v2 crops widened to the delivered border · v0.6.0 — mood v2 swaps (MOOD_V2), cctv housing image (pending) · v0.5.1 — 2nd audit images 27-36 · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
 // v0.4.0 — only the face/band images the GLBs do not carry are loaded here; all other
 //   surfaces keep the GLB's embedded images (docs/all-surface-texture-audit.md)
 // v0.3.0 — material set for the GLB-based scene
@@ -30,6 +30,9 @@ export const IMAGE_FILES = {
   drum: 'decor_oil_drum_side', galv: 'decor_galvanized_metal',
   // v0.6.0 — surveillance camera housing (web/cctv.js)
   cctvHousing: 'cctv_housing_metal',
+  // v0.6.3 (user 2026-12-05 "술잔, 술병은 그대로인데?"): the tumbler kept the GLB's clean prop_glass_surface at 30 % opacity
+  // (never requested) and the bottle had no label → grime mask for the tumbler glass (grey = alpha), blank old bottle label
+  glassGrime: 'prop_glass_grime', bottleLabel: 'prop_bottle_label',
 };
 // v0.6.0 mood pass (user 2026-12-05 "공포스럽고 섬뜩한 분위기랑 어울리지 않는 텍스처 모두 찾아서"): images that are too clean /
 // bright for the room. When `<name>_v2.jpg` exists the viewer swaps it in for the GLB's embedded image of that name
@@ -43,7 +46,8 @@ export const MOOD_V2 = {
   polygraph_trace: { crop: [0, 0.21875, 1, 0.78125] }, unchecked: {}, crt_monitor_front: {},
 };
 export const PENDING_IMAGES = ['shortPanel', 'copper', 'redWire', 'darkGlass', 'bakelite', 'blackout', 'cardboard',
-  'chrome', 'cork', 'pack', 'foil', 'elastic', 'brownGlass', 'ledPanel', 'crtGlass', 'drum', 'galv', 'cctvHousing'];
+  'chrome', 'cork', 'pack', 'foil', 'elastic', 'brownGlass', 'ledPanel', 'crtGlass', 'drum', 'galv', 'cctvHousing',
+  'glassGrime', 'bottleLabel'];
 
 function loadImage(src) {
   return new Promise(res => {
@@ -188,6 +192,9 @@ export function buildLibrary(imgs, aniso) {
     if (!imgs[key]) continue;
     const t = makeTex(imgs[key], { aniso }); t.flipY = false; t.name = IMAGE_FILES[key]; L.uvTex[key] = t;
   }
+  // tumbler grime = alpha mask on the GLB glass UVs (linear data, no flip); label = own CylinderGeometry UVs (flip, sRGB)
+  if (imgs.glassGrime) { const t = makeTex(imgs.glassGrime, { aniso, srgb: false }); t.flipY = false; t.name = IMAGE_FILES.glassGrime; L.uvTex.glassGrime = t; }
+  if (imgs.bottleLabel) { const t = makeTex(imgs.bottleLabel, { aniso }); t.wrapT = THREE.ClampToEdgeWrapping; t.name = IMAGE_FILES.bottleLabel; L.uvTex.bottleLabel = t; }
   if (imgs.cctvHousing) surf('cctvHousing', { scale: [0.12, 0.12, 0.12], rough: 0.65, metal: 0.4 }, '#000'); else L.cctvHousing = null;
   // mood v2 textures for GLB embedded images (glTF UVs: no flip); crop → repeat/offset
   L.moodTex = {};

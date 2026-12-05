@@ -1,4 +1,5 @@
-// VERSION: v0.6.0 — 2026-12-05 — MOOD flag (image too clean for the room, _v2 pending)
+// VERSION: v0.6.3 — 2026-12-05 — alphaMap counts as the surface image (tumbler grime mask)
+// v0.6.0 — MOOD flag (image too clean for the room, _v2 pending)
 // v0.5.1 — live screens and borrowed images count too (STAND_IN on mesh or material)
 // v0.5.0 — runtime surface audit of every visible mesh (GLB + code-built)
 // User (2026-12-05): "모든 요소 전수 조사해서 텍스처 이미지가 적용되지 않은 면 … 찾아". For each visible mesh the
@@ -86,7 +87,7 @@ export function auditSurfaces(root, { moodPending = new Set() } = {}) {
       const f = mat.userData?.standIn ? [`STAND_IN(${mat.userData.standIn})`] : [];
       rows.push({ name, material: mat.name || mat.type, image: mat.isShaderMaterial ? 'shader' : (f.length ? 'runtime canvas (code only)' : 'runtime canvas + image'), flags: f }); return;
     }
-    const tex = mat.map || mat.emissiveMap;
+    const tex = mat.map || mat.emissiveMap || mat.alphaMap;   // v0.6.3: tumbler glass carries its image as an alpha mask
     const info = imageInfo(tex);
     const flags = [];
     let density = null, extra = '';

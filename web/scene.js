@@ -1,4 +1,5 @@
-// VERSION: v0.6.0 — 2026-12-05 — surveillance cameras (cctv.js), mood v2 image swaps
+// VERSION: v0.6.3 — 2026-12-05 — bottle glass reads as brown glass (opacity), bottle label, tumbler grime mask
+// v0.6.0 — surveillance cameras (cctv.js), mood v2 image swaps
 // v0.5.1 — 2nd audit: own images for borrowed parts (pending), translucent liquid, stand-in marks on meshes
 // v0.5.0 — 합선기 (short_circuiter) built in code for slots without GLB meshes (items.js); data-driven checks
 // v0.4.0 — keep GLB embedded images everywhere, unlit back wall only, decor + cable/chain fixes (decor.js)
@@ -302,12 +303,27 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
     [/^intake_boxes_(body|panel)/, 'cardboard', 'decor_cardboard_box'],
   ];
   const own = {};
-  let brownGlass = null;
+  let brownGlass = null, grimeGlass = null, labelMat = null;
+  const labels = [];
   root.traverse(o => {
     if (!o.isMesh) return;
-    if (o.name.endsWith('bottle_glass_shell')) {   // brown bottle glass, not the tumbler's clear glass (keeps transparency)
-      if (L.uvTex.brownGlass) { brownGlass ||= Object.assign(o.material.clone(), { map: L.uvTex.brownGlass, name: 'prop_bottle_glass_brown' }); o.material = brownGlass; own.brownGlass = (own.brownGlass || 0) + 1; }
-      else o.userData.standIn = 'prop_bottle_glass_brown';
+    if (o.name.endsWith('bottle_glass_shell')) {
+      // brown bottle glass. v0.6.3: the GLB glass is 30 % opaque, so the brown image hardly showed and the liquid inside
+      // read as a red bottle (user: "술병은 그대로인데?") → old dark bottle glass is nearly opaque in a dim room: 0.88
+      if (L.uvTex.brownGlass) {
+        brownGlass ||= Object.assign(o.material.clone(), { map: L.uvTex.brownGlass, name: 'prop_bottle_glass_brown', opacity: 0.88, roughness: 0.22, depthWrite: true });
+        brownGlass.color.set('#9a7a62');   // the image is mid-brown under warm light → darker so it reads as old bottle glass, not orange
+        o.material = brownGlass; own.brownGlass = (own.brownGlass || 0) + 1;
+      } else o.userData.standIn = 'prop_bottle_glass_brown';
+      labels.push(o);
+      return;
+    }
+    if (o.name.endsWith('_glass_shell') && o.material.name === 'item_translucent_glass') {
+      // tumbler: GLB clean prop_glass_surface at 30 % → grime mask as alpha (clean glass faint, smudges/rings opaque)
+      if (L.uvTex.glassGrime) {
+        grimeGlass ||= Object.assign(o.material.clone(), { map: null, alphaMap: L.uvTex.glassGrime, opacity: 0.9, roughness: 0.12, name: 'prop_glass_grime' });
+        grimeGlass.color.set('#c9cfc8'); o.material = grimeGlass; own.glassGrime = (own.glassGrime || 0) + 1;
+      } else o.userData.standIn = 'prop_glass_grime';
       return;
     }
     const hit = OWN.find(([re]) => re.test(o.name));
@@ -315,6 +331,23 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
     const [, key, want] = hit;
     if (L[key]) { o.material = L[key]; own[key] = (own[key] || 0) + 1; } else o.userData.standIn = want;
   });
+  // bottle label (v0.6.3): open band around the body (image 1536×1024 wraps ~1.7× wider — no round shapes requested), from the shell's own geometry box (local axes, +Y up),
+  // 22-58 % of the shell height (below the shoulder), 2 % outside the glass. Until image 50 arrives: aged paper + STAND_IN.
+  for (const shell of labels) {
+    shell.geometry.computeBoundingBox();
+    const b = shell.geometry.boundingBox, h = b.max.y - b.min.y;
+    const r = Math.min(b.max.x - b.min.x, b.max.z - b.min.z) / 2 * 1.02;
+    labelMat ||= L.uvTex.bottleLabel
+      ? new THREE.MeshStandardMaterial({ map: L.uvTex.bottleLabel, roughness: 0.9, name: 'prop_bottle_label', side: THREE.DoubleSide })
+      : Object.assign(glbMat.paper.clone(), { side: THREE.DoubleSide });
+    const lab = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h * 0.36, 40, 1, true), labelMat);
+    lab.name = shell.name.replace('bottle_glass_shell', 'bottle_label');
+    lab.position.set((b.max.x + b.min.x) / 2, b.min.y + h * 0.40, (b.max.z + b.min.z) / 2);
+    lab.castShadow = true; lab.receiveShadow = true;
+    if (!L.uvTex.bottleLabel) lab.userData.standIn = 'prop_bottle_label';
+    shell.add(lab);
+  }
+  if (labels.length) own.bottleLabel = `${labels.length}${L.uvTex.bottleLabel ? '' : '(stand-in)'}`;
   log('TEXTURE', { step: 'own_images', applied: Object.entries(own).map(([k, v]) => `${k}:${v}`).join(',') || 'none (pending chatgpt)' });
 
   // surveillance cameras (cctv.js) — the GLB box did not read as a camera
