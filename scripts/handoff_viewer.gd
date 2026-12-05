@@ -64,6 +64,13 @@ func _ready() -> void:
 		side_light.omni_range = 3.4
 		side_light.shadow_enabled = true
 		add_child(side_light)
+		var equipment_light := OmniLight3D.new()
+		equipment_light.position = Vector3(side * 1.70, 1.78, -1.26)
+		equipment_light.light_color = Color("e7aa6e") if side < 0 else Color("a5b1c2")
+		equipment_light.light_energy = 0.7
+		equipment_light.omni_range = 1.75
+		equipment_light.shadow_enabled = true
+		add_child(equipment_light)
 	camera = Camera3D.new()
 	camera.near = 0.05
 	camera.far = 30

@@ -118,16 +118,18 @@ write('blueprints/table-elevations.svg',svg(1300,970,b,'#111b20'))
 
 room_props=[
  {'id':'steel_door','position':[.65,1.25,3.30],'size':[1.35,2.5,.16]},
- {'id':'relay_cabinet','position':[-3.44,1.45,-2.65],'size':[.80,1.35,.34]},
+ {'id':'relay_cabinet','position':[-3.44,1.45,-2.95],'size':[.34,1.35,.80]},
  {'id':'storage_cage','position':[-3.25,1.25,-1.65],'size':[.60,2.5,1.55]},
  {'id':'telephone_shelf','position':[-3.16,1.04,-.25],'size':[.70,.08,.6]},
- {'id':'crt_security','position':[-3.05,2.55,-1.40],'size':[.55,.44,.44]},
+ {'id':'crt_security','position':[-3.25,2.74,-1.40],'size':[.55,.44,.44]},
  {'id':'wall_fan','position':[3.48,2.25,-1.8],'size':[.15,.65,.65]},
  {'id':'chain_hoist','position':[2.95,2.65,-1.6],'size':[.25,.40,.25]},
- {'id':'cashbox_shelf','position':[3.12,1.2,-.75],'size':[.70,.08,.85]},
+ {'id':'cashbox_shelf','position':[3.32,1.2,.15],'size':[.70,.08,.85]},
  {'id':'restraint_chair','position':[2.75,.65,-1.10],'size':[.75,1.30,.80]},
  {'id':'cctv','position':[3.1,2.8,-2.0],'size':[.22,.18,.40]},
  {'id':'pendant','position':[0,2.8,.0],'size':[.50,.30,.50]},
+ {'id':'signal_console','position':[-1.55,.75,-2.06],'size':[.64,1.50,.54]},
+ {'id':'relay_tower','position':[1.55,.81,-2.06],'size':[.62,1.62,.54]},
  {'id':'wall_cables','position':[3.41,2.63,-.90],'size':[.20,.48,3.1]}]
 dump('data/room_props.json',room_props)
 b=text(35,38,'ENCLOSED ROOM PLAN | 7.40 x 6.80 x 3.30 m | NO CORRIDOR',24)
@@ -136,9 +138,31 @@ for xx,zz,ww,dd in [(-3.7,-3.4,7.4,6.8)]: b+=rect(rx+xx*rs,rz+zz*rs,ww*rs,dd*rs,
 b+=rect(rx-2.1*rs,rz-1.35*rs,4.2*rs,2.7*rs,'#393b2f','#c4a676')+text(rx-95,rz,'TABLE',24)
 for p in room_props:
  x,y,z=p['position']; w,h,d=p['size']; b+=rect(rx+(x-w/2)*rs,rz+(z-d/2)*rs,w*rs,d*rs,'#494940','#8d9d91')+text(rx+x*rs-30,rz+z*rs,p['id'],11)
-b+=text(55,835,'Player +Z / front. Door is CLOSED. Front wall omitted in cutaway only; build all four walls.',18)
-b+=text(55,865,'Keep minimum 0.65 m side access clear. Central room origin is same as table origin.',18)
-write('blueprints/room-plan.svg',svg(1050,900,b,'#111b20'))
+for x,label in [(-1.55,'A'),(1.55,'B')]:
+ b+=text(rx+x*rs-7,rz-2.44*rs,label,24,'#f6c986')
+b+=text(rx-54,rz-1.92*rs,'OPPONENT',16)+text(rx-39,rz+1.90*rs,'PLAYER',16)
+b+=text(55,835,'Player entry: +Z wall. Opponent backdrop: unlit black.',18)
+b+=text(55,865,'A and B have independent floor bases. The black central sightline remains open.',18)
+b+=text(980,104,'OPPONENT-SIDE EQUIPMENT',22)
+for i,(label,width,height) in enumerate([('A  Signal console',.64,1.50),('B  Relay tower',.62,1.62)]):
+ x=1000+i*225
+ top=435-height*170
+ b+=rect(x,top,width*170,height*170,'#404745','#c4a676',3)
+ b+=rect(x+12,top+20,width*170-24,50,'#101914','#8c887d')
+ for j in range(3): b+=rect(x+15+j*22,top+85,12,10,'#c9884f','#c9884f')
+ b+=line(x-12,435,x+width*170+12,435)
+ b+=text(x,468,label,17)+text(x,493,f'{width:.2f} W × {height:.2f} H × 0.54 D m',14)
+b+=text(980,570,'STORAGE CAGE | PLAN DETAIL',20)
+cx,cy=1010,610
+b+=rect(cx,cy,120,232,'#283335','#c4a676',4)
+for x in [cx,cx+120]:
+ for j in range(1,10): b+=rect(x-3,cy+j*23-3,6,6,'#ddd')
+for y in [cy,cy+232]:
+ for j in range(1,5): b+=rect(cx+j*24-3,y-3,6,6,'#ddd')
+b+=text(1150,656,'Bars on front, back and both ends',16)
+b+=text(1150,690,'Four posts and perimeter rails',16)
+b+=text(1150,724,'0.60 W × 2.50 H × 1.55 D m',16)
+write('blueprints/room-plan.svg',svg(1510,900,b,'#111b20'))
 
 b=text(35,38,'INTERFACE / PRIVACY / INSPECTION CONTRACT',26)
 for idx,name in enumerate(['stock','life']): b+=f'<image x="{50+idx*250}" y="80" width="170" height="544" href="../assets/ui/monitor_{name}.svg"/>'

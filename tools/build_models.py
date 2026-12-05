@@ -168,20 +168,65 @@ for x,w in [(-1.9625,3.875),(2.6125,2.575)]:
 box('door_header',(.65,2.9,3.5),(1.35,.8,.20),M['concrete'])
 props=json.loads((R/'data/room_props.json').read_text())
 for p in props:
-    if p['id'] not in ['storage_cage','restraint_chair','pendant','chain_hoist','wall_cables']:
+    if p['id'] not in ['storage_cage','restraint_chair','pendant','chain_hoist','wall_cables','signal_console','relay_tower']:
         box(p['id'],p['position'],p['size'],M['iron'],.015)
-for z in [-2.4,-.9]:box('cage_post',(-2.94,1.25,z),(.05,2.5,.05),M['iron'])
-for i in range(10):cylinder('cage_bar',(-2.94,1.25,-2.4+i*.167),.014,2.5,M['iron'])
+# Enclosed storage cage with continuous framing and barred returns.
+for x in [-3.55,-2.95]:
+    for z in [-2.425,-.875]:
+        box('cage_post',(x,1.25,z),(.05,2.5,.05),M['iron'])
+    for i in range(1,10):
+        cylinder('cage_long_bar',(x,1.25,-2.425+i*.155),.014,2.5,M['iron'])
+    for y in [.04,1.25,2.47]:
+        box('cage_long_rail',(x,y,-1.65),(.045,.06,1.55),M['iron'])
+for z in [-2.425,-.875]:
+    for i in range(1,5):
+        cylinder('cage_end_bar',(-3.55+i*.12,1.25,z),.014,2.5,M['iron'])
+    for y in [.04,1.25,2.47]:
+        box('cage_end_rail',(-3.25,y,z),(.60,.06,.045),M['iron'])
+box('cage_latch',(-2.91,1.20,-.99),(.045,.10,.11),M['iron'],.008)
 for y in [.35,1.05,1.85,2.5]:box('cage_shelf',(-3.25,y,-1.65),(.55,.035,1.5),M['iron'])
 for y in [.4,1.1,1.9]:
  for z in [-2.15,-1.75,-1.35]:cylinder('coin_tin',(-3.15,y+.13,z),.12,.25,M['iron'])
+# Floor-standing silhouettes close to the opponent, with closed fictional housings.
+room_prop_by_id={p['id']:p for p in props}
+for name in ['signal_console','relay_tower']:
+    p=room_prop_by_id[name]
+    x,y,z=p['position']
+    w,h,d=p['size']
+    face=z+d/2
+    box(name+'_plinth',(x,.055,z),(w,.11,d),M['iron'],.012)
+    box(name+'_body',(x,(h+.11)/2,z),(w-.045,h-.11,d-.035),M['iron'],.025)
+    box(name+'_panel',(x,h-.32,face-.022),(w-.09,.44,.045),M['black'],.012)
+    if name=='signal_console':
+        box(name+'_screen',(x,h-.25,face+.002),(.36,.15,.009),M['black'],.008)
+        for j in range(8):
+            box(name+'_trace_segment',(x-.135+j*.038,h-.26+math.sin(j*1.75)*.018,face+.009),(.025,.014,.008),M['red'])
+    else:
+        for dx in [-.13,.13]:
+            dial=cylinder(name+'_dial',(x+dx,h-.23,face+.009),.072,.022,M['paper'])
+            dial.rotation_euler.x=math.pi/2
+            needle=box(name+'_needle',(x+dx,h-.23,face+.025),(.012,.085,.008),M['black'])
+            needle.rotation_euler.y=.46
+    for dx in [-.14,0,.14]:
+        box(name+'_indicator',(x+dx,h-.46,face+.008),(.025,.022,.015),M['red'])
+    for j in range(4):
+        box(name+'_vent',(x,.29+j*.058,face-.006),(.34,.021,.018),M['black'])
+# Brackets and mounts tie the suspended props into the existing walls.
+for z in [-.43,-.07]:
+    box('phone_shelf_bracket',(-3.52,.91,z),(.38,.24,.045),M['iron'])
+    box('phone_wall_mount',(-3.64,1.04,z),(.14,.08,.08),M['iron'])
+for z in [-.10,.38]:
+    box('cash_shelf_bracket',(3.55,1.07,z),(.28,.24,.045),M['iron'])
+box('cctv_wall_arm',(3.43,2.76,-2.0),(.56,.08,.09),M['iron'])
+box('hoist_ceiling_pin',(2.95,3.03,-1.6),(.12,.56,.12),M['iron'])
+box('pendant_stem',(0,3.08,0),(.045,.44,.045),M['iron'])
 # Door inspection bars, cabinet dials and switches.
 box('door_window',(.65,1.98,3.20),(.55,.30,.03),M['black'])
 for x in [.46,.65,.84]:cylinder('door_bar',(x,1.98,3.16),.012,.30,M['iron'])
-for z in [-2.87,-2.43]:
+for z in [-3.17,-2.73]:
     box('dial_bezel',(-3.24,1.83,z),(.030,.25,.28),M['black'],.008)
     quad('dial_face',(-3.22,1.83,z),.22,.19,M['paper'],ry=90)
-for z in [-2.90,-2.65,-2.40]:
+for z in [-3.20,-2.95,-2.70]:
     box('relay_switch',(-3.23,1.30,z),(.05,.20,.08),M['black'])
     box('relay_led',(-3.20,1.55,z),(.01,.02,.02),M['red'])
 for side in [-1,1]:
@@ -205,7 +250,7 @@ cylinder('cctv_lens',(3.1,2.8,-1.79),.065,.03,M['black']).rotation_euler.x=math.
 box('cctv_indicator',(3.17,2.85,-1.78),(.022,.022,.012),M['red'])
 box('phone_base',(-3.15,1.12,-.25),(.30,.08,.23),M['black'],.025)
 box('phone_handset',(-3.15,1.2,-.25),(.36,.07,.07),M['black'],.025)
-box('cash_box',(3.1,1.37,-.75),(.35,.25,.35),M['iron'],.02)
+box('cash_box',(3.32,1.365,.15),(.35,.25,.35),M['iron'],.02)
 cx,cz=2.75,-1.10
 box('chair_seat',(cx,.50,cz),(.65,.10,.65),M['leather'],.025)
 box('chair_back',(cx,1.05,cz-.28),(.65,1.0,.10),M['leather'],.025)
