@@ -4,34 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gamble Mind 도박방</title>
-<!-- VERSION: v1.0.0 — 2026-12-06 — 게임 바꾸기 button (블라인드 다이스 / 가위바위보), peek panel shows dice too · v0.8.0 — 2026-12-05 — playable room: game HUD (banner, prompt, notices, tooltip, peeked card, result), 넘어가기/취소/새 경기 buttons. Code: web/ -->
+<!-- VERSION: v1.3.0 — 2026-12-06 — horror-tinted type (Song Myung body, East Sea Dokdo titles — bundled OFL subsets in assets/fonts) and caption plates (soot + dried-blood edge, slight flicker); item description fixed at the bottom centre · v1.0.0 — 2026-12-06 — 게임 바꾸기 button (블라인드 다이스 / 가위바위보), peek panel shows dice too · v0.8.0 — 2026-12-05 — playable room: game HUD (banner, prompt, notices, tooltip, peeked card, result), 넘어가기/취소/새 경기 buttons. Code: web/ -->
 <!-- v0.3.0 — 2026-12-05 — player-seat web viewer of the latest room + table GLBs (cards, 20 items, stake dial) + look-down full-table view -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
 <style>
+/* v1.3.0 (user 2026-12-06 "글씨체, 자막 배경은 공포스러운 느낌 살짝 들도록"): fonts bundled (the artifact host blocks font CDNs) — SIL OFL 1.1, assets/fonts/OFL-*.txt */
+@font-face{font-family:"Song Myung";src:url(assets/fonts/SongMyung-Regular.subset.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"East Sea Dokdo";src:url(assets/fonts/EastSeaDokdo-Regular.subset.woff2) format("woff2");font-display:swap}
 /* VOICE: quiet, tense, the room speaks — UI stays out of the way
    IDEA: a dim surveillance overlay on the player's own view
    PICTURE: the full-bleed 3D room itself
-   COLOUR and TYPE: bone #d8d2c2 on smoked glass; opponent red #db2d20 / player green #67c33b only as state marks; Noto Sans KR
+   COLOUR and TYPE: bone #d8d2c2 on soot plates with a dried-blood edge; opponent red #db2d20 / player green #67c33b only as state marks;
+     Song Myung (old woodblock serif) for text, East Sea Dokdo (scratched hand) for titles — v1.3.0
    LAYOUT: canvas fills the screen; title top-left, controls bottom, diagnostics folded */
-:root{color-scheme:dark;--ink:#d8d2c2;--dim:#8f897b;--glass:rgba(10,8,6,.62);--line:rgba(216,210,194,.18);--red:#db2d20;--green:#67c33b}
+:root{color-scheme:dark;--ink:#d8d2c2;--dim:#8f897b;--glass:rgba(10,8,6,.62);--line:rgba(216,210,194,.18);--red:#db2d20;--green:#67c33b;
+  --font:"Song Myung","Noto Serif KR","Nanum Myeongjo",serif;--title:"East Sea Dokdo","Song Myung",serif;
+  --blood:rgba(122,16,10,.55);
+  --soot:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .08 0 0 0 0 .02 0 0 0 0 .01 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  --plate:var(--soot),radial-gradient(ellipse at 0% 50%,rgba(70,8,6,.55),transparent 70%),linear-gradient(180deg,rgba(20,7,6,.9),rgba(7,4,3,.88))}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:#020101;color:var(--ink);font:15px/1.45 "Noto Sans KR",system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:#020101;color:var(--ink);font:16px/1.45 var(--font);overflow:hidden}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #view:active{cursor:grabbing}
 .grain{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.55) 100%)}
 header{position:fixed;top:0;left:0;padding:max(14px,env(safe-area-inset-top)) 18px 0;pointer-events:none}
-h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.02em}
+h1{margin:0;font:400 26px/1.1 var(--title);letter-spacing:.04em;color:#cfc6b2;text-shadow:0 0 10px rgba(150,16,10,.45),0 2px 2px #000}
 header p{margin:2px 0 0;color:var(--dim);font-size:13px}
 .bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:10px 12px max(12px,env(safe-area-inset-bottom))}
-button{font:inherit;font-size:14px;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;backdrop-filter:blur(6px)}
+button{font:inherit;font-size:15px;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;backdrop-filter:blur(6px)}
 button:hover{border-color:rgba(216,210,194,.4)}
 button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 button[aria-pressed=true]{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
 label.lux{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;backdrop-filter:blur(6px)}
 label.lux input{width:110px;accent-color:#c9a46a;min-height:32px}
 label.lux output{min-width:4ch;color:var(--dim);font-variant-numeric:tabular-nums}
-#hint{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);padding:6px 12px;border-radius:8px;background:var(--glass);color:var(--dim);font-size:13px;white-space:nowrap;transition:opacity .8s;pointer-events:none}
+#hint{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);padding:6px 14px;border-radius:3px;background:var(--plate);border:1px solid var(--blood);color:var(--dim);font-size:13px;white-space:nowrap;transition:opacity .8s;pointer-events:none}
 #hint.dim{opacity:0}
 details{position:fixed;top:max(12px,env(safe-area-inset-top));right:12px;max-width:min(560px,calc(100vw - 24px))}
 summary{list-style:none;cursor:pointer;background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px;font-size:14px}
@@ -46,26 +52,29 @@ summary::-webkit-details-marker{display:none}
 #loader.error #load-text{color:var(--red)}
 .note{color:var(--dim);font-size:13px;max-width:34ch;margin:0 auto}
 #game{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;width:min(760px,calc(100vw - 340px))}
-#game-banner{display:inline-block;padding:6px 14px;border-radius:8px;background:var(--glass);border:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
-#game-prompt{margin-top:6px;color:#e8dcc0;font-size:13.5px;text-shadow:0 1px 3px #000}
+#game-banner{display:inline-block;padding:7px 16px;border-radius:3px;background:var(--plate);border:1px solid var(--blood);box-shadow:inset 0 0 14px rgba(90,0,0,.45),0 3px 12px rgba(0,0,0,.6);font-size:15.5px;font-variant-numeric:tabular-nums;text-shadow:0 0 6px rgba(150,16,10,.4),0 1px 2px #000}
+#game-prompt{margin-top:6px;color:#e8dcc0;font-size:15px;text-shadow:0 0 8px rgba(120,10,6,.55),0 1px 3px #000}
 #game-prompt:empty,#game-banner:empty{display:none}
-#game-notes{position:fixed;left:14px;bottom:76px;display:flex;flex-direction:column-reverse;gap:6px;max-width:min(440px,calc(100vw - 28px));pointer-events:none}
-#game-notes div{padding:7px 11px;border-radius:8px;background:var(--glass);border-left:3px solid var(--dim);font-size:13.5px;transition:opacity 1.2s}
+#game-notes{position:fixed;left:14px;bottom:76px;display:flex;flex-direction:column-reverse;gap:6px;max-width:min(400px,calc(50vw - 314px),calc(100vw - 28px));min-width:min(260px,calc(100vw - 28px));pointer-events:none}
+#game-notes div{padding:7px 12px;border-radius:2px;background:var(--plate);border-left:3px solid var(--dim);box-shadow:inset 0 0 12px rgba(80,0,0,.35),0 2px 8px rgba(0,0,0,.55);font-size:15px;text-shadow:0 1px 2px #000;transition:opacity 1.2s;animation:cap-in .5s steps(1,end) 1;clip-path:polygon(0 0,98% 3%,100% 40%,99% 100%,3% 97%,0 60%)}
+@keyframes cap-in{0%{opacity:.2}20%{opacity:1}35%{opacity:.35}55%{opacity:1}}
 #game-notes div.old{opacity:.45}
 #game-notes .note-good{border-left-color:#c9a46a}#game-notes .note-bad{border-left-color:var(--red)}#game-notes .note-warn{border-left-color:#d07a2a}
-#tip{position:fixed;z-index:5;max-width:320px;padding:10px 12px;border-radius:10px;background:rgba(8,6,5,.9);border:1px solid var(--line);pointer-events:none;font-size:13px}
-#tip b{display:block;font-size:14.5px;margin-bottom:3px}#tip p{margin:0;color:#cfc8b6}#tip small{display:block;margin-top:6px;color:#c9a46a}
-#peek{position:fixed;right:14px;top:72px;padding:8px 12px;border-radius:10px;background:var(--glass);border:1px solid #c9a46a;display:flex;align-items:center;gap:8px;pointer-events:none}
+/* v1.3.0 item description: bottom centre caption plate (was at the cursor) */
+#tip{position:fixed;z-index:5;left:50%;bottom:66px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));text-align:center;padding:7px 18px 8px;opacity:.94;border-radius:2px;background:var(--plate);border:1px solid var(--blood);border-top-color:rgba(160,24,14,.6);box-shadow:inset 0 0 22px rgba(90,0,0,.5),0 6px 22px rgba(0,0,0,.7);pointer-events:none;font-size:15px;clip-path:polygon(0 4%,2% 0,97% 2%,100% 0,99% 70%,100% 100%,4% 98%,0 100%)}
+#tip b{display:block;font:400 25px/1 var(--title);letter-spacing:.03em;margin-bottom:2px;color:#e6dccb;text-shadow:0 0 10px rgba(170,20,12,.55),0 2px 2px #000}#tip p{margin:0;color:#d3cab6;text-shadow:0 1px 2px #000}#tip small{display:block;margin-top:4px;color:#d5a865;font-size:14px}
+#tip:not([hidden])~#hint{opacity:0}
+#peek{position:fixed;right:14px;top:72px;padding:8px 12px;border-radius:3px;background:var(--plate);border:1px solid #c9a46a;display:flex;align-items:center;gap:8px;pointer-events:none}
 #peek img{width:30px;height:30px;filter:invert(.9) sepia(.5)}
 #peek em{font-style:normal}#peek img[hidden]{display:none}
 #flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(220,235,255,.85),rgba(120,160,255,.5));opacity:0;mix-blend-mode:screen}
 #match-over{position:fixed;inset:0;display:grid;place-content:center;gap:10px;text-align:center;background:rgba(0,0,0,.55)}
-#match-over h2{margin:0;font-size:40px;letter-spacing:.06em}#match-over p{margin:0;color:var(--dim)}
+#match-over h2{margin:0;font:400 68px/1 var(--title);letter-spacing:.06em;color:#d9cdb5;text-shadow:0 0 18px rgba(170,16,10,.7),0 3px 3px #000}#match-over p{margin:0;color:var(--dim)}
 .act{border-color:#c9a46a}
 [hidden]{display:none!important}
-@media (max-width:900px){#game{width:calc(100vw - 24px);top:64px}#peek{top:120px}}
+@media (max-width:900px){#game{width:calc(100vw - 24px);top:64px}#peek{top:120px}#tip{bottom:auto;top:140px}}
 @media (max-width:600px){#hint{bottom:118px;white-space:normal;text-align:center;width:max-content;max-width:90vw}h1{font-size:16px}}
-@media (prefers-reduced-motion:reduce){#loader,#hint{transition:none}}
+@media (prefers-reduced-motion:reduce){#loader,#hint{transition:none}#game-notes div{animation:none}}
 </style>
 </head>
 <body>

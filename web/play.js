@@ -1,4 +1,15 @@
-// VERSION: v1.0.0 — 2026-12-06 — 블라인드 다이스 mode: dice cups on the result spots, dice on the left display during the result
+// VERSION: v1.3.0 — 2026-12-06 — inspection X marks (white = nothing, red = cheat point → the object leaves), flashing white
+//   frames on what I can use now, red engraved pattern under the 5 cheat objects, item outlines off, blue hover glow
+// v1.3.0 (user 2026-12-06 "검사 시 속임수 없음은 영역 바닥에 흰색 X, 속임수 있음은 빨간색 X로 표시하고 속임수 물건은 없어지는 걸로 / 각 아이템,
+//   물건은 선택(사용)할 수 있는 차례가 되면 흰색 영역선이 번쩍번쩍하게 해 / 속임수 물건 바닥 영역에 빨간 문양을 새겨놔서 구분되도록 해 /
+//   물건을 제외한 다른 아이템은 흰색 영역선을 없애고 / 아이템 위에 커서 올리면 해당 아이템 테두리가 파랗게 빛나는 연출"):
+//   * inspection = 탐지기 (밝혀내기) and 돋보기 (집중조사) on a place — either player: c.found = 'clear' (big white chalk X on the
+//     cell floor) or 'hit' (big red X, the object drops through the board and is gone). Kept for the match; 리모컨 (reset) by
+//     the board's owner wipes that board's X marks and brings its objects back (the point moved).
+//   * items: the GLB white outline is hidden; every item and board cell has a code frame (4 thin bars) that is off, and
+//     flashes white while clicking it would do something now (intent() = '' — the same test as the click).
+//   * hover: the meshes under the cursor get a blue glowing outline (post.js highlight pass, via `highlight`).
+// v1.0.0 — 2026-12-06 — 블라인드 다이스 mode: dice cups on the result spots, dice on the left display during the result
 // v1.0.0 (user 2026-12-06 "블라인드 다이스 게임 규칙도 적용해줘 결과 카드 놓는 곳을 주사위통 놓는 곳으로 하고 왼쪽 전광판에는 결과 확인 동안에만
 //   주사위 결과를 표시하면 돼"): in dice mode the card racks stay down; each player's cup stands upside down on their result
 //   spot over 2 dice. My turn → click my cup: it lifts, turns over, shakes, slams down (nobody sees the dice, not even me).
@@ -48,10 +59,22 @@ const MEMO = ['none', 'suspect', 'clear', 'point'];
 const MEMO_KO = { none: '표시 없음', suspect: '의심 (?)', clear: '아님 (✗)', point: '포인트 (붉은 원)' };
 const RISE = 0.44;   // card rack travel below the felt (m)
 
-export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, setDark, diceKit, mode: gameMode = 'dice', log: _log = log }) {
+export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, setDark, diceKit, mode: gameMode = 'dice', highlight = () => {}, log: _log = log }) {
   const table = W.table, top = layout.table.top_y;
   // ---------- mesh maps ----------
   const meshesOf = (prefix) => { const out = []; W.root.traverse(o => { if (o.isMesh && o.name.startsWith(prefix)) out.push(o); }); return out; };
+  // v1.3.0 flashing frame (off until the thing is usable now): 4 thin bars round the slot, unlit white
+  const frames = [];
+  const makeFrame = (s, y, w, d) => {
+    const g = new THREE.Group(); g.name = s.id + '_flash_frame'; g.visible = false;
+    const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+    const lw = 0.011;
+    for (const [px, pz, sx, sz] of [[-w / 2, 0, lw, d + lw], [w / 2, 0, lw, d + lw], [0, -d / 2, w, lw], [0, d / 2, w, lw]]) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.002, sz), mat); b.position.set(px, 0, pz); b.renderOrder = 3; g.add(b); }
+    g.position.set(s.position[0], y + 0.0035, s.position[2]); table.add(g);
+    const f = { g, mat, on: false }; frames.push(f); return f;
+  };
+  let itemOutlinesHidden = 0;
   const cellKeys = Object.entries(arrangement.board.cells).filter(([, p]) => p).map(([k]) => k);
   const spotNames = cellKeys.map(k => SPOT_KO[arrangement.board.cells[k]] || arrangement.board.cells[k]);
   const seatOf = (owner) => owner === 'player' ? 0 : 1;
@@ -66,15 +89,18 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       const c = { slot: s, seat, spot: cellKeys.indexOf(key), key, meshes: ms, memo: 'none', know: 'none' };
       // invisible click area over the whole white-line cell
       const [w, , d] = s.size;
-      c.hit = new THREE.Mesh(new THREE.BoxGeometry(w, 0.22, d), new THREE.MeshBasicMaterial({ visible: false }));
-      c.hit.position.set(s.position[0], s.base_y + 0.11, s.position[2]); c.hit.name = s.id + '_hit'; table.add(c.hit);
+      // v1.3.0: as tall as its own object + 2 cm (was 22 cm for all — a low front cell's box hid the tall object behind it)
+      const ob = new THREE.Box3(); for (const m of ms) ob.expandByObject(m);
+      const hh = ms.length ? Math.max(0.04, ob.max.y - s.base_y + 0.02) : 0.04;
+      c.hit = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), new THREE.MeshBasicMaterial({ visible: false }));
+      c.hit.position.set(s.position[0], s.base_y + hh / 2, s.position[2]); c.hit.name = s.id + '_hit'; table.add(c.hit);
       // flat chalk mark layer (canvas) on the cell
-      const cv = document.createElement('canvas'); cv.width = 288; cv.height = 160;
+      const cv = document.createElement('canvas'); cv.width = 576; cv.height = 320;   // drawn at 288×160 logical (×2 for the engraving)
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
       const mm = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.012, d - 0.012), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       mm.rotation.x = -Math.PI / 2;   // drawn upright for the player (opponent cells hold the player's own notes)
       mm.position.set(s.position[0], s.base_y + 0.0022, s.position[2]); mm.name = s.id + '_mark'; mm.renderOrder = 2; table.add(mm);
-      c.canvas = cv; c.tex = tex; c.markMesh = mm;
+      c.canvas = cv; c.tex = tex; c.markMesh = mm; c.frame = makeFrame(s, s.base_y, w, d); c.found = null; c.gone = false;
       // '!' sprite over the object
       c.bang = makeBang(); const bb = new THREE.Box3(); for (const m of ms) bb.expandByObject(m);
       const yTop = ms.length ? bb.max.y : s.base_y + 0.05;
@@ -83,6 +109,9 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       for (const m of [c.hit, ...ms]) { hitList.push(m); hitInfo.set(m, { kind: 'cell', cell: c }); }
     } else if (s.prop) {
       const it = { slot: s, seat, prop: s.prop, skill: RULES.ITEM_SKILL[s.prop], meshes: ms, gone: false };
+      // v1.3.0 "물건을 제외한 다른 아이템은 흰색 영역선을 없애고": the slot's GLB white outline goes; the frame flashes when usable
+      for (const o of meshesOf(s.id + '_').filter(m => /_paint_\d/.test(m.name))) { o.visible = false; itemOutlinesHidden++; }
+      it.frame = makeFrame(s, s.base_y ?? top, s.size[0] * 0.92, s.size[2] * 0.92);
       items.push(it);
       for (const m of ms) { hitList.push(m); hitInfo.set(m, { kind: 'item', item: it }); }
     }
@@ -157,7 +186,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   // dial + displays (hover text only; dial clicks go through the rules)
   for (const m of W.dialHit) { hitList.push(m); hitInfo.set(m, { kind: 'dial' }); }
   for (const n of ['stock_screen', 'life_screen']) for (const m of meshesOf(n)) { hitList.push(m); hitInfo.set(m, { kind: n }); }
-  log('GAME', { step: 'map', items: items.length, cells: cells.length, spots: spotNames.join('/'), card_meshes: racks.map(r => r.cards.flat().length).join('/'), hit_meshes: hitList.length });
+  log('GAME', { step: 'map', item_outline_meshes_hidden: itemOutlinesHidden, flash_frames: frames.length, engraved_cells: cells.filter(c => c.spot >= 0).length, items: items.length, cells: cells.length, spots: spotNames.join('/'), card_meshes: racks.map(r => r.cards.flat().length).join('/'), hit_meshes: hitList.length });
 
   // ---------- small timeline (the engine waits while anything here runs) ----------
   let now = 0; const tweens = [], timers = [];
@@ -178,7 +207,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     m.setup(seed, null, new AiBrain('mid'), { spot_names: spotNames, per_type: 6, hp: 5, mode: gameMode });
     setMode(gameMode);
     for (const it of items) { it.gone = false; for (const o of it.meshes) { o.visible = true; o.position.y = o.userData.y0 ?? (o.userData.y0 = o.position.y); } }
-    for (const c of cells) { c.memo = 'none'; c.know = 'none'; }
+    for (const c of cells) { c.memo = 'none'; c.know = 'none'; c.found = null; restoreCell(c); }
     for (const p of played) if (p) table.remove(p.g);
     played = [null, null]; mode = null; swapReal = -1; peek = -1; fake = '';
     hud.over(null);
@@ -193,10 +222,12 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   // ---------- cell marks ----------
   function drawCells() {
     for (const c of cells) {
-      const x = c.canvas.getContext('2d'), w = c.canvas.width, h = c.canvas.height;
-      x.clearRect(0, 0, w, h);
+      const x = c.canvas.getContext('2d'), w = 288, h = 160;
+      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.canvas.width, c.canvas.height); x.setTransform(2, 0, 0, 2, 0, 0);
       if (c.spot < 0) { c.tex.needsUpdate = true; continue; }
-      const st = c.seat === 1 ? c.memo : c.know;   // opponent cells: my notes · my cells: what the opponent found
+      engrave(x, w, h, c.spot);   // v1.3.0 red engraved pattern = a cheat place
+      if (c.found) bigX(x, w, h, c.found === 'hit');   // v1.3.0 inspected: white X nothing · red X cheat point
+      const st = c.found ? 'none' : c.seat === 1 ? c.memo : c.know;   // opponent cells: my notes · my cells: what the opponent found
       if (st === 'suspect') chalkQ(x, w * 0.86, h * 0.28);
       if (st === 'clear') chalkX(x, w * 0.86, h * 0.3);
       if (st === 'point') bloodRing(x, w / 2, h / 2, w * 0.4, h * 0.4);
@@ -255,6 +286,18 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     for (const o of it.meshes) o.userData.y0 ??= o.position.y;
     return tween(0.7, k => { for (const o of it.meshes) o.position.y = o.userData.y0 + Math.sin(k * Math.PI) * 0.03 - k * 0.16; }).then(() => { for (const o of it.meshes) o.visible = false; }); };
 
+  // v1.3.0 a found cheat object drops through the board and is gone; restored on reset / new match
+  const vanishCell = (c) => { if (!c || c.gone || !c.meshes.length) return Promise.resolve(); c.gone = true;
+    for (const o of c.meshes) o.userData.y0 ??= o.position.y;
+    return tween(0.8, k => { for (const o of c.meshes) o.position.y = o.userData.y0 + Math.sin(k * Math.PI) * 0.025 - k * 0.2; }).then(() => { for (const o of c.meshes) o.visible = false; }); };
+  function restoreCell(c) { c.gone = false; for (const o of c.meshes) { o.visible = true; if (o.userData.y0 !== undefined) o.position.y = o.userData.y0; } }
+  // v1.3.0 inspection result on a place (탐지기 / 돋보기, either player)
+  async function inspected(c, hit, by) {
+    c.found = hit ? 'hit' : 'clear'; drawCells();
+    log('GAME', { step: 'inspect_mark', by: by === 0 ? 'me' : 'opponent', board: c.seat === 0 ? 'mine' : 'opponent', spot: SN(c.spot), mark: hit ? 'red_X' : 'white_X', object: hit ? 'removed' : 'stays' });
+    if (hit) await vanishCell(c);
+  }
+
   // ---------- event presentation ----------
   const N = (t, tone) => hud.note(t, tone);
   const SN = (i) => spotNames[i];
@@ -293,6 +336,8 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
           }[skill];
           N(txt, me ? 'good' : 'warn');
           if (skill === 'reset' && me) for (const c of cells) if (c.seat === 0) c.know = 'none';
+          if (skill === 'reset') { let wiped = 0; for (const c of cells) if (c.seat === ev.seat && (c.found || c.gone)) { c.found = null; restoreCell(c); wiped++; }
+            log('GAME', { step: 'reset_marks', board: me ? 'mine' : 'opponent', x_marks_wiped: wiped }); }
           drawCells(); await vanish(it);
         });
         break;
@@ -307,7 +352,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       case 'magnify_hit': enqueue(async () => {
         if (ev.by === 0) { cellAt(1, ev.spot).memo = ev.real ? 'point' : 'clear'; N(`돋보기: 상대 ${SN(ev.spot)}의 「!」 = ${ev.real ? '진짜 속임수!' : '딴짓'}`, ev.real ? 'good' : 'info'); }
         else N(`상대 돋보기가 내 ${J(SN(ev.spot), '을', '를')} 봤습니다 (${ev.real ? '진짜' : '딴짓'})`, ev.real ? 'bad' : 'info');
-        drawCells();
+        await inspected(cellAt(1 - ev.by, ev.spot), ev.real, ev.by);
       }); break;
       case 'swap': break;   // staged inside 'reveal'
       case 'reveal': if (gameMode === 'dice') { enqueue(async () => {
@@ -340,7 +385,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
         await vanish(itemOf(ev.by, 'expose'));
         const c = cellAt(1 - ev.by, ev.spot);
         if (ev.by === 0) c.memo = ev.hit ? 'point' : 'clear'; else c.know = ev.hit ? 'point' : 'clear';
-        drawCells();
+        await inspected(c, ev.hit, ev.by);
         N(ev.by === 0 ? `탐지기로 상대 ${SN(ev.spot)} 검사 — ${ev.hit ? '속임수 포인트 적중!' : '아무것도 없습니다'}` : `상대 탐지기가 내 ${J(SN(ev.spot), '을', '를')} 검사 — ${ev.hit ? '들켰습니다!' : '빗나갔습니다'}`, (ev.by === 0) === ev.hit ? 'good' : 'bad');
       }); break;
       case 'round_void': enqueue(async () => { N('밝혀냈습니다 — 이번 판은 무효, 같은 판을 다시 합니다', 'warn'); await sleep(1.6); m.next(); }); break;
@@ -403,7 +448,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   function intent(h) {
     if (!m || !h) return null;
     if (h.kind === 'item') {
-      const it = h.item; if (it.seat !== 0) return { act: null };
+      const it = h.item; if (it.seat !== 0 || it.gone) return { act: null };
       const sk = it.skill;
       if (sk === 'expose') return { act: 'expose', w: m.left.expose[0] <= 0 ? 'no_uses' : mode !== 'judge' ? 'after_result' : !m.marks.length ? 'not_marked' : '' };
       if (sk === 'detector') return { act: 'detector', w: m.why_not(0, 'judge', 'detector') };
@@ -458,12 +503,33 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     if (h.kind === 'life_screen') return { title: '목숨', body: `나 ${m.hp[0]} · 상대 ${m.hp[1]} (0이 되면 패배)` };
     return null;
   }
-  let hover = null, lastPt = null, dragging = false, reHover = 0;
+  let hover = null, lastPt = null, dragging = false, reHover = 0, hlKey = '';
+  // v1.3.0 blue glow round the thing under the cursor (item, board object, card, cup)
+  const meshesIn = (o) => { const out = []; o.traverse(q => { if (q.isMesh) out.push(q); }); return out; };
+  function setHover(h) {
+    const key = !h ? '' : h.kind === 'item' ? 'i' + h.item.slot.id : h.kind === 'cell' ? 'c' + h.cell.slot.id + (h.cell.gone ? 'g' : '') : h.kind === 'card' ? `k${h.seat}${h.card}` : h.kind === 'cup' ? 'u' + h.seat : '';
+    if (key === hlKey) return; hlKey = key;
+    const list = !key ? null : h.kind === 'item' ? (h.item.gone ? null : h.item.meshes) : h.kind === 'cell' ? (h.cell.gone || !h.cell.meshes.length ? null : h.cell.meshes)
+      : h.kind === 'card' ? racks[h.seat].cards[h.card] : h.kind === 'cup' ? meshesIn(cups[h.seat].cup) : null;
+    highlight(list && list.length ? list : null);
+    log('INPUT', { action: 'hover_glow', target: key || 'none', meshes: list?.length || 0 }, 'DEBUG');
+  }
+  // v1.3.0 which frames flash: my usable items/cells now (same test as the click: intent().w === '')
+  let flashT = 0, flashCount = -1;
+  function updateFrames(dt) {
+    if ((flashT += dt) > 0.12) { flashT = 0; let n = 0;
+      for (const it of items) { const ok = !!m && !it.gone && it.seat === 0 && (() => { const t = intent({ kind: 'item', item: it }); return t && t.act && t.w === ''; })(); it.frame.on = ok; n += ok; }
+      for (const c of cells) { const t = m && c.spot >= 0 ? intent({ kind: 'cell', cell: c }) : null; c.frame.on = !!(t && t.act && t.act !== 'memo' && t.w === ''); n += c.frame.on; }
+      if (n !== flashCount) { log('GAME', { step: 'flash_frames', on: n, items: items.filter(i => i.frame.on).map(i => i.prop).join('/') || '-', cells: cells.filter(c => c.frame.on).map(c => (c.seat ? 'opp:' : 'me:') + SN(c.spot)).join('/') || '-' }); flashCount = n; } }
+    const k = 0.5 + 0.5 * Math.sin(now * 9), a = 0.25 + 0.75 * k * k;   // 번쩍번쩍: fast, mostly-on pulse
+    for (const f of frames) { f.g.visible = f.on; if (f.on) f.mat.opacity = a; }
+  }
   function onMove(e) {
     lastPt = { clientX: e.clientX, clientY: e.clientY };
     hover = under(e);
     const tip = tipFor(hover);
     hud.tip(tip, e.clientX, e.clientY);
+    setHover(hover);
     const it = intent(hover);
     canvas.style.cursor = it && it.act && (it.act === 'memo' || it.w === '') ? 'pointer' : '';
   }
@@ -523,6 +589,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     for (const c of cells) if (c.bang.visible) { const a = now - (c.bang.userData.t0 || 0); c.bang.position.y = c.bang.userData.y0 + Math.sin(now * 3 + c.spot) * 0.008; c.bang.scale.setScalar(Math.min(1, a * 5) * 0.075); }
     // the scene changes under a still cursor (items vanish, racks move) → refresh the tooltip 4× a second
     if (lastPt && !dragging && (reHover += dt) > 0.25) { reHover = 0; onMove(lastPt); }
+    updateFrames(dt);
     shake = Math.max(0, shake - dt * 1.4); flash = Math.max(0, flash - dt * 2.2);
     hud.flash(flash);
     hud.status(statusLine());
@@ -550,7 +617,9 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   }
   return {
     newMatch, update, onMove, onClick, onWheel, cancel, pass, chooseFake, setMode, get mode() { return gameMode; }, cups,
-    setDrag(on) { dragging = on; if (on) lastPt = null; },
+    setDrag(on) { dragging = on; if (on) { lastPt = null; setHover(null); } }, frames,
+    /** test hook: show an inspection result on a place without playing to it */
+    debugInspect(seat, spot, hit) { return inspected(cellAt(seat, spot), hit, 1 - seat); },
     get match() { return m; }, get busy() { return busy; },
     get debug() { return { disp, busy, gen, now: +now.toFixed(2), tweens: tweens.length, timers: timers.length, mode, racks: racks.map(r => +r.up.toFixed(2)).join('/') }; }, get shake() { return shake; }, cells, items, racks,
   };
@@ -593,4 +662,36 @@ function hazard(x, cx, cy) {
 function lens(x, cx, cy, saw) {
   x.save(); x.strokeStyle = saw ? (saw === 'bluff' ? 'rgba(232,226,210,0.8)' : 'rgba(160,24,14,0.95)') : 'rgba(232,226,210,0.6)'; x.lineWidth = 5;
   x.beginPath(); x.arc(cx, cy, 16, 0, Math.PI * 2); x.stroke(); x.beginPath(); x.moveTo(cx + 11, cy + 11); x.lineTo(cx + 26, cy + 26); x.stroke(); x.restore();
+}
+// v1.3.0 inspection X across the cell floor: white chalk (nothing there) or red paint (the cheat point)
+function bigX(x, w, h, red) {
+  const m = 26, a = [[m, m * 0.7], [w - m, h - m * 0.7]], b = [[w - m, m * 0.7], [m, h - m * 0.7]];
+  if (!red) { chalk(x, a, 13, 0.95); chalk(x, b, 13, 0.95); return; }
+  x.save(); x.lineCap = 'round';
+  for (const [p, q] of [a, b]) for (let pass = 0; pass < 3; pass++) {
+    x.strokeStyle = ['rgba(90,8,4,0.95)', 'rgba(178,22,12,0.95)', 'rgba(230,60,40,0.7)'][pass]; x.lineWidth = [17, 12, 4][pass];
+    x.beginPath(); x.moveTo(p[0] + (Math.random() - 0.5) * 3, p[1]); x.lineTo((p[0] + q[0]) / 2 + (Math.random() - 0.5) * 4, (p[1] + q[1]) / 2); x.lineTo(q[0], q[1] + (Math.random() - 0.5) * 3); x.stroke(); }
+  x.fillStyle = 'rgba(140,14,8,0.9)'; for (const [dx, len] of [[0.3, 14], [0.62, 20], [0.8, 10]]) { const px = w * dx, py = h * 0.5 + (dx - 0.5) * 30; x.fillRect(px, py, 4, len); x.beginPath(); x.arc(px + 2, py + len + 2, 3.5, 0, Math.PI * 2); x.fill(); }
+  x.restore();
+}
+// v1.3.0 red engraved sigil under a cheat object: a carved groove (dark red) with a lit lower edge, ring of runes + corner thorns
+function engrave(x, w, h, seed) {
+  const cx = w / 2, cy = h / 2, R = h * 0.4;
+  const groove = (draw, width) => {
+    x.save(); x.lineCap = 'round'; x.lineJoin = 'round';
+    x.strokeStyle = 'rgba(40,4,2,0.85)'; x.lineWidth = width + 2; x.beginPath(); draw(0, 0); x.stroke();
+    x.strokeStyle = 'rgba(120,14,8,0.9)'; x.lineWidth = width; x.beginPath(); draw(0, 0); x.stroke();
+    x.strokeStyle = 'rgba(205,52,34,0.55)'; x.lineWidth = Math.max(0.8, width * 0.35); x.beginPath(); draw(0.9, 0.9); x.stroke();
+    x.restore(); };
+  groove((o, p) => x.ellipse(cx + o, cy + p, R * 1.55, R, 0, 0, Math.PI * 2), 2.2);
+  groove((o, p) => x.ellipse(cx + o, cy + p, R * 1.32, R * 0.82, 0, 0, Math.PI * 2), 1.4);
+  // runes between the rings: short strokes with a cross bar, angle by seed
+  groove((o, p) => { for (let i = 0; i < 14; i++) { const t = (i / 14) * Math.PI * 2 + seed * 0.37, r1 = 0.86, r2 = 0.97;
+    const ax = cx + Math.cos(t) * R * 1.55 * r1 + o, ay = cy + Math.sin(t) * R * r1 + p, bx = cx + Math.cos(t) * R * 1.55 * r2 + o, by = cy + Math.sin(t) * R * r2 + p;
+    x.moveTo(ax, ay); x.lineTo(bx, by); if ((i + seed) % 3 === 0) { const mx = (ax + bx) / 2, my = (ay + by) / 2; x.moveTo(mx - 3, my + 2); x.lineTo(mx + 3, my - 2); } } }, 1.6);
+  // inverted triangle through the ring
+  groove((o, p) => { for (let i = 0; i <= 3; i++) { const t = Math.PI / 2 + (i % 3) * Math.PI * 2 / 3; const px = cx + Math.cos(t) * R * 1.3 + o, py = cy + Math.sin(t) * R * 0.8 + p; i ? x.lineTo(px, py) : x.moveTo(px, py); } }, 1.4);
+  // corner thorns
+  groove((o, p) => { for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const qx = cx + sx * (w / 2 - 12) + o, qy = cy + sy * (h / 2 - 12) + p;
+    x.moveTo(qx, qy - sy * 22); x.quadraticCurveTo(qx, qy, qx - sx * 22, qy); x.moveTo(qx - sx * 6, qy - sy * 6); x.lineTo(qx - sx * 13, qy - sy * 13); } }, 1.8);
 }

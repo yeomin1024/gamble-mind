@@ -1,4 +1,5 @@
-// VERSION: v0.8.0 — 2026-12-05 — opponent side mirrored (symmetric with the player across the table centre line);
+// VERSION: v1.3.0 — 2026-12-06 — board rows seen from the player (tall objects at the back on both boards, rows_seen_from_player)
+// v0.8.0 — 2026-12-05 — opponent side mirrored (symmetric with the player across the table centre line);
 //   paper tags + status badge plates removed everywhere (user: "아이템별 종이태그, 상태 표시 나무판 없애기 … 아이템 위치는 상대,나 대칭으로")
 // v0.7.0 — 2026-12-05 — table re-arrangement + wooden board (data/table_arrangement.json)
 // User (2026-12-05): "왼쪽 6칸에는 거짓말탐지기, 합선기, 돋보기, 전파 차단기, 테이저건, 탐지기 놓고 오른쪽 아래 3칸 영역은
@@ -47,7 +48,8 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
     for (const [key, prop] of Object.entries(board.cells)) {
       const [, r, c] = key.match(/r(\d)c(\d)/).map(Number);
       slots.push({ id: `${owner}_board_${key}`, owner, group: `${owner}_board`, row: r, column: c,
-        position: [rep[c - 1].position[0], top + bh, cz + board.cell_rows_offset_z[r - 1] * (mir ? -1 : 1)], size: board.cell_size, prop, base_y: top + bh, cell: true });
+        // v1.3.0 rows_seen_from_player: row 1 = farther from the player's eye on BOTH boards (tall objects there never hide the low ones)
+        position: [rep[c - 1].position[0], top + bh, cz + board.cell_rows_offset_z[r - 1] * (mir && !board.rows_seen_from_player ? -1 : 1)], size: board.cell_size, prop, base_y: top + bh, cell: true });
     }
     // wooden board + white cell lines (v0.8.0: no badge per cell — the cell's game state is drawn by play.js marks)
     const g = new THREE.Group(); g.name = `${owner}_board`; table.add(g);
@@ -85,7 +87,8 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
     moved.push(`${s.prop}:${src.id.replace(/^(opponent|player)_/, '')}→${s.id.replace(/^(opponent|player)_/, '')}`);
   }
   log('ARRANGE', { version: arr.version, slots: slots.length, item_slots: slots.filter(s => s.prop).length, empty: slots.filter(s => !s.prop).map(s => s.id).join(','),
-    board_cells: slots.filter(s => s.cell).length, moved: moved.length, removed_meshes: removed.length, opponent: arr.mirror_opponent !== false ? 'mirrored' : 'same rows', tags_badges: 'removed' });
+    board_cells: slots.filter(s => s.cell).length, moved: moved.length, removed_meshes: removed.length, opponent: arr.mirror_opponent !== false ? 'mirrored' : 'same rows', tags_badges: 'removed', board_rows: board.rows_seen_from_player ? 'seen_from_player (tall at back)' : 'mirrored',
+    back_row: Object.entries(board.cells).filter(([k, p]) => k.startsWith('r1') && p).map(([, p]) => p).join('/') });
   log('ARRANGE', { moved: [...new Set(moved)].join(' ') }, 'DEBUG');
   return { slots };
 }

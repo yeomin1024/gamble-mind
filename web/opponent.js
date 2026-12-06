@@ -1,4 +1,6 @@
-// VERSION: v1.2.0 — 2026-12-06 — the opponent = the user's rigged prisoner model, seated in the opponent chair, scaled up,
+// VERSION: v1.3.0 — 2026-12-06 — mask: fitted to the skin (beard hidden under it, chin overhang trimmed), brow tops follow the eye hole (no stitch
+//   streaks); strap laid on the scalp by raycasts (user "가면 턱 아래 뜬 거랑 끈도 다듬어")
+// v1.2.0 — 2026-12-06 — the opponent = the user's rigged prisoner model, seated in the opponent chair, scaled up,
 //   wearing a WHITE mask with BLACK features fitted to its face (attached to the head bone), scars + grime painted on.
 // User (2026-12-06): "prisoner 모델 올렸으니 교체하고 의자에 앉아 그리고 상대 크기가 너무 작아 크기도 적당하게 조절해 그리고 가면을
 //   하얀색으로 하고 이목구비는 모두 검은색으로 해 얼굴에 딱 씌우고 … 너무 깨끗하니까 수감자 느낌나게 흉터 같은 요소도 추가할 수
@@ -31,7 +33,8 @@ export const OPPONENT = {
   hands: { L: [0.30, 0.895, -1.20], R: [-0.30, 0.895, -1.20] },   // wrists — model's left = +x (it faces +z)
   lookAt: [0, 2.0, 2.17],      // a little under the player's eye
   // mask: holes measured on 63 (u from left, v from top): eyes at u 0.258 / 0.703, v 0.47 → eye span 0.445 of the width
-  mask: { eyeU: 0.4805, eyeV: 0.47, eyeSpan: 0.445, depth: 0.05, clear: 0.004, relief: 0.3 },
+  mask: { eyeU: 0.4805, eyeV: 0.47, eyeSpan: 0.445, depth: 0.05, clear: 0.004, relief: 0.3,
+    chinFrom: 0.62, chinGap: 0.02, strapAbove: 0.03 },
 };
 export const MASK_IMAGES = { front: 'mask_front', height: 'mask_height', inside: 'mask_inside', twine: 'mask_twine', surface: 'mask_surface' };
 
@@ -127,12 +130,14 @@ function maskColour(front, height) {
   // and the nose (highest part of 63 between the eyes and the mouth) black too — colour only, the relief stays (kind 3)
   { const cols = new Int32Array(H.w).fill(-1), span = new Int32Array(H.w), yA = Math.round(H.h * 0.35), yB = Math.round(H.h * 0.56); let mouthTop = H.h, eyeBottom = 0;
     for (let y = 0; y < H.h; y++) for (let x = 0; x < H.w; x++) { if (kind[y * H.w + x] !== 2) continue;
-      if (y > yA && y < yB) { span[x]++; if (cols[x] < 0) cols[x] = y; } }
-    for (let x = 0; x < H.w; x++) if (span[x] >= H.h * 0.03) eyeBottom = Math.max(eyeBottom, cols[x] + span[x]);
+      if (y > yA && y < yB) span[x]++; }
+    // top of the eye hole per column = start of the first run ≥ 2 % of the height (a stitch dot above the eye is not it)
+    for (let x = 0; x < H.w; x++) { let run = 0; for (let y = yA + 1; y < yB; y++) { if (kind[y * H.w + x] === 2) { if (++run >= H.h * 0.02) { cols[x] = y - run + 1; break; } } else run = 0; } }
+    for (let x = 0; x < H.w; x++) if (span[x] >= H.h * 0.03 && cols[x] >= 0) eyeBottom = Math.max(eyeBottom, cols[x] + span[x]);
     for (let y = Math.round(eyeBottom + H.h * 0.06); y < H.h && mouthTop === H.h; y++) for (let x = Math.round(H.w * 0.3); x < H.w * 0.7; x++) if (kind[y * H.w + x] === 2) { mouthTop = y; break; }
     const paint = (x, y) => { if (x < 0 || y < 0 || x >= H.w || y >= H.h) return; const i = y * H.w + x; if (kind[i] === 0) kind[i] = 3; };
     // brows: an arc above each eye hole (columns crossing a real hole only — the forehead stitches are small black dots in 63 too)
-    for (let x = 0; x < H.w; x++) { if (span[x] < H.h * 0.03) continue; const y0 = cols[x];
+    for (let x = 0; x < H.w; x++) { if (span[x] < H.h * 0.03 || cols[x] < 0) continue; const y0 = cols[x];
       for (let y = Math.round(y0 - H.h * 0.075); y <= Math.round(y0 - H.h * 0.04); y++) paint(x, y); }
     // nose: a solid silhouette between the eyes and the mouth — narrow bridge, wide base with a rounded bottom
     const top = eyeBottom - H.h * 0.01, bot = Math.min(mouthTop - H.h * 0.04, eyeBottom + H.h * 0.17), cx = H.w * 0.5;
@@ -187,7 +192,7 @@ export function buildMask(imgs, makeTex, log, W, H, cfg = OPPONENT.mask) {
   front.name = 'opponent_mask_front'; front.castShadow = true; front.receiveShadow = true; g.add(front);
   const back = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: 'mask_inside', map: inside, color: inside ? '#ffffff' : '#5a5246', alphaMap: alpha, alphaTest: 0.5, roughness: 0.95, side: THREE.BackSide }));
   back.name = 'opponent_mask_inside'; back.position.z = -0.0015; g.add(back);
-  g.userData = { geo, W, H, kindAt, twine: imgs.twine ? makeTex(imgs.twine, {}) : null };
+  g.userData = { geo, W, H, kindAt, alphaCanvas: col.alpha, alphaTex: alpha, twine: imgs.twine ? makeTex(imgs.twine, {}) : null };
   log('BUILD', { step: 'mask', colour: 'white', features: 'black (solid, sunk)', feature_area_pct: col.featurePct, size_cm: `${(W * 100).toFixed(1)}x${(H * 100).toFixed(1)}x${(D * 100).toFixed(1)}`,
     images: Object.values(imgs).filter(Boolean).length + '/5' });
   return g;
@@ -195,7 +200,7 @@ export function buildMask(imgs, makeTex, log, W, H, cfg = OPPONENT.mask) {
 
 /** face meshes, posed, in world space: [{ P: Float32Array xyz, idx: index list }] */
 function faceTriangles(root) {
-  const out = [], a = new THREE.Vector3(), re = /Skin_Head|Eye|Cornea|Teeth|Tongue|Beard|Eyelash|Tearline|Occlusion/i;
+  const out = [], a = new THREE.Vector3(), re = /Skin_Head|Eye|Cornea|Teeth|Tongue|Eyelash|Tearline|Occlusion/i;   // v1.3.0: no Beard — the mask lies on the skin
   root.updateMatrixWorld(true);
   root.traverse(o => { if (!o.isMesh || !re.test(o.material?.name || '')) return; const pa = o.geometry.attributes.position, ix = o.geometry.index;
     const P = new Float32Array(pa.count * 3);
@@ -248,10 +253,24 @@ export function fitMask(model, bones, makeMask, log, cfg = OPPONENT.mask) {
   let pushed = 0, maxPush = 0;
   for (let i = 0; i < pos.count; i++) { const floor = head[i] > -Infinity ? head[i] + cfg.clear : -Infinity, z = Math.max(floor, soft[i]);
     const d = z - (pos.getZ(i) + rim); if (Math.abs(d) > 1e-4) pushed++; maxPush = Math.max(maxPush, Math.abs(d)); pos.setZ(i, z); }
+  // v1.3.0 chin (user "가면 턱 아래 뜬 거 … 다듬어"): below the mouth the face falls away (jaw → neck) while the mask kept its
+  // height, so its lower edge hung in the air. Per column, cut the mask where it stands off the face by more than chinGap,
+  // smooth the cut line across columns, and paint it out of the alpha map (the cut part counts as outside from here on).
+  const cutRow = new Float32Array(GX).fill(GY), yCut0 = Math.round(segY * cfg.chinFrom);
+  for (let x = 0; x < GX; x++) for (let y = yCut0; y < GY; y++) { const i = y * GX + x; if (!solid(i)) continue;
+    const gap = head[i] > -Infinity ? pos.getZ(i) - head[i] : Infinity; if (gap > cfg.chinGap) { cutRow[x] = y; break; } }
+  const cutSm = cutRow.map((_, x) => { let s = 0, n = 0; for (let d = -6; d <= 6; d++) { const xx = Math.max(0, Math.min(GX - 1, x + d)); s += Math.min(cutRow[xx], GY); n++; } return s / n; });
+  const cut = (i) => (i / GX | 0) >= cutSm[i % GX];
+  let trimmed = 0; for (let i = 0; i < pos.count; i++) if (solid(i) && cut(i)) trimmed++;
+  if (trimmed && mask.userData.alphaCanvas) {
+    const ac = mask.userData.alphaCanvas, ax = ac.getContext('2d'); ax.fillStyle = '#000'; ax.beginPath(); ax.moveTo(0, ac.height);
+    for (let x = 0; x < GX; x++) ax.lineTo(x / segX * ac.width, Math.min(GY - 1, cutSm[x]) / segY * ac.height + 1);
+    ax.lineTo(ac.width, ac.height); ax.closePath(); ax.fill(); mask.userData.alphaTex.needsUpdate = true;
+  }
   // smooth a band along the cut edge (≤ 6 lattice steps from the outside): the pushes there differ cell to cell and the alpha
   // edge showed them as saw teeth. (v1.2.0 first try pulled the edge back onto the head instead — it interleaved with the scalp.)
   const dist = new Uint8Array(GX * GY).fill(255); let ring = [];
-  for (let i = 0; i < pos.count; i++) if (!solid(i)) { dist[i] = 0; ring.push(i); }
+  for (let i = 0; i < pos.count; i++) if (!solid(i) || cut(i)) { dist[i] = 0; ring.push(i); }
   for (let d = 1; d <= 6 && ring.length; d++) { const next = []; for (const i of ring) { const x = i % GX, y = (i / GX) | 0;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || xx >= GX || yy < 0 || yy >= GY) continue; const j = yy * GX + xx; if (dist[j] === 255) { dist[j] = d; next.push(j); } } } ring = next; }
   let smoothed = 0;
@@ -261,22 +280,49 @@ export function fitMask(model, bones, makeMask, log, cfg = OPPONENT.mask) {
       // never sink below the face
       const floor = head[i] > -Infinity ? head[i] + cfg.clear : -Infinity; pos.setZ(i, Math.max(floor, s / n)); if (pass === 0) smoothed++; } }
   pos.needsUpdate = true; geo.computeVertexNormals();
+  // v1.3.0: the beard hairs under the mask would poke through it (the mask now lies on the skin) → drop the beard triangles
+  // inside the mask's outline that are less than 3 cm behind the mask surface; the beard below/beside the mask stays
+  let beardHidden = 0, beardTotal = 0;
+  { const a = V(), q = V();
+    model.traverse(o => { if (!o.isMesh || !/Beard/i.test(o.material?.name || '')) return; const pa = o.geometry.attributes.position, ix = o.geometry.index; if (!ix) return;
+      const inside = new Uint8Array(pa.count);
+      for (let i = 0; i < pa.count; i++) { o.isSkinnedMesh ? o.getVertexPosition(i, a) : a.fromBufferAttribute(pa, i); a.applyMatrix4(o.matrixWorld); toMask(a.x, a.y, a.z, q);
+        const gx = Math.round((q.x / W + 0.5) * segX), gy = Math.round((0.5 - q.y / H) * segY); if (gx < 0 || gx >= GX || gy < 0 || gy >= GY) continue;
+        const k = gy * GX + gx; if (solid(k) && !cut(k) && q.z > pos.getZ(k) - 0.03) inside[i] = 1; }
+      const keep = []; for (let t = 0; t + 2 < ix.count; t += 3) { const i0 = ix.getX(t), i1 = ix.getX(t + 1), i2 = ix.getX(t + 2); beardTotal++;
+        if (inside[i0] || inside[i1] || inside[i2]) { beardHidden++; continue; } keep.push(i0, i1, i2); }
+      o.geometry = o.geometry.clone(); o.geometry.setIndex(keep); });
+  }
   // place: mask frame (X, Y, Z) at C, rim plane at `rim` along Z
   // z is already absolute in the mask frame
   mask.matrix.makeBasis(X, Y, Z).setPosition(C); mask.matrix.decompose(mask.position, mask.quaternion, mask.scale);
   // strap: from the mask's side edges round the back of the head at eye height
-  const tw = mask.userData.twine;
+  const tw = mask.userData.twine; let strapPts = 0;
   if (tw) {
+    // v1.3.0 strap (user "끈도 다듬어"): was an ellipse at eye height off the scalp (a halo from behind, a stick over the ear).
+    // Now it lies on the head: rays from outside toward the head axis, above the ears, round the back; each hit is lifted
+    // 4 mm off the skin. Ends = the mask's side edges at that height.
     tw.repeat.set(14, 1); tw.name = MASK_IMAGES.twine;
-    const zb = band.zmin, cz = zb / 2, rz = -zb / 2 + 0.008, rx = band.xmax + 0.008, y = (0.5 - cfg.eyeV) * H, edge = W * 0.47;
-    const yz = (u) => { const i = Math.round((1 - (0.5 - y / H)) * 0 + (0.5 - y / H) * segY) * GX + Math.round(u * segX); return pos.getZ(Math.max(0, Math.min(pos.count - 1, i))); };
-    const pts = [V(edge, y, yz(0.97) + 0.002)]; for (let a = 0; a <= 1.0001; a += 1 / 48) { const t = Math.PI * a; pts.push(V(Math.cos(t) * rx, y, cz - Math.sin(t) * rz)); } pts.push(V(-edge, y, yz(0.03) + 0.002));
-    const strap = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.004, 8, false), new THREE.MeshStandardMaterial({ name: 'mask_twine', map: tw, roughness: 0.9 }));
+    mask.updateMatrixWorld(true);
+    const skin = []; model.traverse(o => { if (o.isMesh && !/Beard|Eyelash|Brow|Tearline|Occlusion|Cornea|Eye/i.test(o.material?.name || '')) { if (o.isSkinnedMesh) { o.computeBoundingBox(); o.computeBoundingSphere(); } skin.push(o); } });   // posed bounds (stale bind-pose bounds made side rays miss)
+    const ys = (0.5 - cfg.eyeV) * H + cfg.strapAbove, row = Math.max(0, Math.min(GY - 1, Math.round((0.5 - ys / H) * segY)));
+    let xl = -1, xr = -1; for (let x = 0; x < GX; x++) { const i = row * GX + x; if (solid(i) && !cut(i)) { if (xl < 0) xl = x; xr = x; } }
+    const edgePt = (x) => V(pos.getX(row * GX + x), pos.getY(row * GX + x), pos.getZ(row * GX + x) - 0.003);
+    const cz = band.zmin / 2, hc = V(0, ys, cz), rc = new THREE.Raycaster(), toW = (p) => p.clone().applyMatrix4(mask.matrixWorld), inv = mask.matrixWorld.clone().invert();
+    const eR = edgePt(xl + 1), eL = edgePt(xr - 1);   // lattice x grows with +X (model's left)
+    const ang = (p) => Math.atan2(p.x - hc.x, p.z - hc.z);
+    const dbgA = []; const a0 = ang(eL) + 0.12, a1 = ang(eR) + Math.PI * 2 - 0.12, pts = [eL];
+    for (let k = 0; k <= 40; k++) { const a = a0 + (a1 - a0) * k / 40, d = V(Math.sin(a), 0, Math.cos(a));
+      const o = toW(hc.clone().addScaledVector(d, 0.3)), dirW = toW(hc).sub(o).normalize(); rc.set(o, dirW); rc.far = 0.3;
+      const hit = rc.intersectObjects(skin, false)[0]; dbgA.push((a * 57.3).toFixed(0) + (hit ? ':' + hit.object.material.name.slice(0, 12) + ':' + hit.distance.toFixed(3) : ':-')); if (!hit) continue;
+      const p = hit.point.applyMatrix4(inv); p.y = ys; pts.push(p.addScaledVector(d, 0.004)); strapPts++; }
+    pts.push(eR); log('DEBUG', { step: 'strap', skin: skin.length, hc: hc.toArray().map(v => v.toFixed(3)).join(','), rays: dbgA.length }, 'DEBUG');
+    const strap = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.0035, 8, false), new THREE.MeshStandardMaterial({ name: 'mask_twine', map: tw, roughness: 0.9 }));
     strap.name = 'opponent_mask_strap'; strap.castShadow = true; mask.add(strap);
   }
   bones.head.attach(mask);
   log('BUILD', { step: 'mask_fit', eye_span_cm: +(span * 100).toFixed(1), size_cm: `${(W * 100).toFixed(1)}x${(H * 100).toFixed(1)}`, rim_cm: +(rim * 100).toFixed(1),
-    pushed_vertices: pushed, max_push_cm: +(maxPush * 100).toFixed(1), edge_smoothed: smoothed, strap: !!tw, parent: bones.head.name });
+    pushed_vertices: pushed, max_push_cm: +(maxPush * 100).toFixed(1), edge_smoothed: smoothed, chin_trimmed_vertices: trimmed, beard_hidden_tris: `${beardHidden}/${beardTotal}`, strap: !!tw, strap_hits: strapPts, parent: bones.head.name });
   return mask;
 }
 

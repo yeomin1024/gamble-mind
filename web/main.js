@@ -1,4 +1,5 @@
-// VERSION: v1.2.0 — 2026-12-06 — rigged prisoner seated (white mask, scars) + my hands with a bracelet (web/opponent.js, web/hands.js, web/rig.js)
+// VERSION: v1.3.0 — 2026-12-06 — blue hover glow (post.js highlight), item description at the bottom centre, flashing usable frames / inspection X / engraved cheat cells (play.js), tall board objects at the back (arrange.js), mask chin + strap (opponent.js)
+// v1.2.0 — 2026-12-06 — rigged prisoner seated (white mask, scars) + my hands with a bracelet (web/opponent.js, web/hands.js, web/rig.js)
 // v1.1.0 — 2026-12-06 — the opponent: user's person model standing at the far side with the stitched mask (web/opponent.js, images 62–66)
 // v1.0.0 — 2026-12-06 — 블라인드 다이스 game mode (게임 바꾸기 button; cups on the result spots, dice on the left display during the result)
 // v0.9.0 — 2026-12-06 — blind-dice set (dice cup + 5 dice, web/dice.js) on the player's right corner plate, images 57–61
@@ -29,7 +30,7 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.2.0';
+export const VERSION = 'v1.3.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -284,7 +285,8 @@ async function main() {
   const hud = makeHud(icons);
   // game mode (v1.0.0): 블라인드 다이스 (default — user 2026-12-06 "블라인드 다이스 게임 규칙도 적용해줘") or 가위바위보; remembered
   let gameMode = (() => { try { return localStorage.getItem('gm_mode') === 'rps' ? 'rps' : 'dice'; } catch (_) { return 'dice'; } })();
-  const game = makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, mode: gameMode, setDark: (k) => { dark = k; } });
+  let hlFn = () => {};   // set once the post pass exists (v1.3.0 blue hover glow)
+  const game = makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, mode: gameMode, setDark: (k) => { dark = k; }, highlight: (l) => hlFn(l) });
   const modeBtn = $('b-mode');
   const showMode = () => { modeBtn.textContent = '게임: ' + (gameMode === 'dice' ? '블라인드 다이스' : '가위바위보'); };
   showMode();
@@ -380,6 +382,7 @@ async function main() {
 
   // horror filter (post.js) + brightness option
   const filter = makeHorrorFilter(renderer, { samples: lowQ ? 0 : 4, log });
+  hlFn = (l) => filter.highlight(l);
   const setFilter = (on) => { filter.set(on); $('b-filter').setAttribute('aria-pressed', on); try { localStorage.setItem('gm_filter', on ? '1' : '0'); } catch (_) { /* ignore */ } };
   try { if (localStorage.getItem('gm_filter') === '0') filter.set(false); } catch (_) { /* ignore */ }
   $('b-filter').setAttribute('aria-pressed', filter.on);
@@ -493,8 +496,7 @@ function makeHud(icons) {
       tipEl.hidden = false;
       tipEl.querySelector('b').textContent = t.title; tipEl.querySelector('p').textContent = t.body || '';
       const f = tipEl.querySelector('small'); f.textContent = t.foot || ''; f.hidden = !t.foot;
-      const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
-      tipEl.style.left = Math.min(innerWidth - w - 8, x + 16) + 'px'; tipEl.style.top = Math.max(8, Math.min(innerHeight - h - 8, y + 18)) + 'px';
+      // v1.3.0 "설명은 화면 하단쪽 중앙에 표시해": fixed caption box at the bottom centre (index.html #tip), not at the cursor
     },
     // card index (가위바위보) or { dice:[a,b], sum } (블라인드 다이스); -1/null hides
     peek(card) {
