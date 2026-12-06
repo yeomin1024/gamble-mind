@@ -1,4 +1,5 @@
-// VERSION: v1.6.0 — 2026-12-06 — shorter table + card pits (user 2026-12-06 "테이블 세로 크기를 좀 줄여 아이템 물건, 상대 테이블 경계선 간
+// VERSION: v1.6.1 — 2026-12-06 — groove line colour #3e2f21 (was #604c36, still bright under the lamp)
+// v1.6.0 — 2026-12-06 — shorter table + card pits (user 2026-12-06 "테이블 세로 크기를 좀 줄여 아이템 물건, 상대 테이블 경계선 간
 //   여백을 최소한으로 줄여" · "카드를 세우지말고 그 자리를 파서(모서리도 같이 파서 손 바로 넣을 수 있도록) 카드를 눕혀놓자").
 // Runs once after scene.js dressWorld (items already moved by arrange.js, whose slot rows were pulled in by the same config):
 //  1. every STRUCTURAL table mesh (slab, felt, rails, legs, apron, corner plates, side displays, iron bands …) is squashed along z by
@@ -89,7 +90,7 @@ export function compactTable({ table, layout, arr, log }) {
   } else log('BUILD', { step: 'card_pits', result: 'felt or slab not found', felt: !!felt, slab: !!slab, next: 'cards lie on the felt' }, 'WARNING');
   // v1.6.0 (user "흰색 선 … 선 표시가 방 분위기랑 전혀 맞지 않으니까 어울리도록 수정해"): the bright chalk-white cell / result lines
   // become dull scratched grooves — dirty bone brown, no glow — so they read as worn into the wood and felt
-  const groove = new THREE.MeshStandardMaterial({ color: C.line_color || '#604c36', roughness: 1, metalness: 0, emissive: '#140d07', emissiveIntensity: 1, name: 'scratched_groove' });
+  const groove = new THREE.MeshStandardMaterial({ color: C.line_color || '#3e2f21', roughness: 1, metalness: 0, emissive: '#140d07', emissiveIntensity: 1, name: 'scratched_groove' });
   let lines = 0;
   table.traverse(o => { if (o.isMesh && o.material?.name === 'chalk_white') { o.material = groove; lines++; } });
   log('TEXTURE', { step: 'line_restyle', meshes: lines, color: groove.color.getHexString(), was: 'chalk white (emissive)' });

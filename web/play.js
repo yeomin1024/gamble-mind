@@ -1,4 +1,5 @@
-// VERSION: v1.6.0 — 2026-12-06 — cards lie in pits as stacks (3 per type, PER_TYPE), yellow ACTIVE frame for items in use, simpler dried-blood
+// VERSION: v1.6.1 — 2026-12-06 — usable (clickable-now) frames dark brass #6a4e2c at 0.75, grooves #3e2f21 (v1.6.0 #e2c88e still read as white)
+// v1.6.0 — 2026-12-06 — cards lie in pits as stacks (3 per type, PER_TYPE), yellow ACTIVE frame for items in use, simpler dried-blood
 //   engraving, warm-bone usable frames, spots by prop (arrangement.spots), the loser's shock helmet drops in zap(), seat offsets (DZ)
 // v1.5.0 — 2026-12-06 — hands really hold things: grab = open hand turns to the prop's grip orientation, comes down on its
 //   grab point, the fingers close (data/hand_grips.json) and the prop becomes a child of the hand bone (it turns with the wrist);
@@ -83,7 +84,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   const frames = [];
   const makeFrame = (s, y, w, d) => {
     const g = new THREE.Group(); g.name = s.id + '_flash_frame'; g.visible = false;
-    const mat = new THREE.MeshBasicMaterial({ color: '#e2c88e', transparent: true, opacity: 0, depthWrite: false, toneMapped: false });   // v1.6.0 warm bone (was pure white)
+    const mat = new THREE.MeshBasicMaterial({ color: '#6a4e2c', transparent: true, opacity: 0, depthWrite: false, toneMapped: false });   // v1.6.1 dark brass (v1.6.0 #e2c88e still read as white)
     const lw = 0.011;
     for (const [px, pz, sx, sz] of [[-w / 2, 0, lw, d + lw], [w / 2, 0, lw, d + lw], [0, -d / 2, w, lw], [0, d / 2, w, lw]]) {
       const b = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.002, sz), mat); b.position.set(px, 0, pz); b.renderOrder = 3; g.add(b); }
@@ -930,7 +931,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       for (const c of cells) { const t = m && c.spot >= 0 && !menu ? intent({ kind: 'cell', cell: c }) : null; c.frame.on = !!(t && t.act && t.act !== 'memo' && t.w === '') || (menu && menu.c === c); n += c.frame.on; }
       { const t = m ? intent({ kind: 'dial' }) : null; dialFrame.on = !!(t && t.w === ''); n += dialFrame.on; }
       if (n !== flashCount) { log('GAME', { step: 'usable_frames', on: n, style: 'steady', items: items.filter(i => i.frame.on).map(i => i.prop).join('/') || '-', cells: cells.filter(c => c.frame.on).map(c => (c.seat ? 'opp:' : 'me:') + SN(c.spot)).join('/') || '-', dial: dialFrame.on, in_use: items.filter(i => i.dash.on).map(i => i.prop).join('/') || '-' }); flashCount = n; } }
-    for (const f of frames) { f.g.visible = f.on; f.mat.opacity = 1; }
+    for (const f of frames) { f.g.visible = f.on; f.mat.opacity = 0.75; }
     for (const d of dashes) d.update(now);
   }
   // ---------- v1.4.0 board-object menu: [딴짓하기] [1회용 속임수] next to the clicked object ----------

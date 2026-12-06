@@ -1,4 +1,5 @@
-// VERSION: v1.6.0 — 2026-12-06 — floating opponent face only + my arms hidden (face.js), shorter table + card pits (tablefit.js), shock
+// VERSION: v1.6.1 — 2026-12-06 — version bump (play.js usable-frame colour)
+// v1.6.0 — 2026-12-06 — floating opponent face only + my arms hidden (face.js), shorter table + card pits (tablefit.js), shock
 //   helmets (helmet.js), wall TV with the camera-B feed (tv.js); seats move in with the table
 // v1.5.0 — 2026-12-06 — loads data/hand_grips.json (finger poses + grips) for both actors; the opponent's hands run on the
 //   game clock; the seat camera leans with my body when I reach my far board
@@ -40,7 +41,7 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.6.0';
+export const VERSION = 'v1.6.1';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
