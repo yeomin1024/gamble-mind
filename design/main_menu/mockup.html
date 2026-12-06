@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!-- VERSION: v0.1.0 — 2026-12-06 — 메인 메뉴 분위기 목업 (설계 확인용, 실제 게임 코드 아님) -->
+<html lang="ko"><head><meta charset="utf-8"><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1920px;height:1080px;overflow:hidden;background:#000;font-family:"Gowun Dodum",sans-serif}
+.bg{position:absolute;inset:0;background:url(bg_room.png) center/cover;filter:brightness(.92) saturate(.9)}
+.vig{position:absolute;inset:0;background:
+ radial-gradient(ellipse 34% 46% at 50% 22%,rgba(255,180,90,.10),transparent 70%),
+ linear-gradient(90deg,rgba(0,0,0,.88) 0%,rgba(0,0,0,.62) 34%,rgba(0,0,0,.05) 55%,rgba(0,0,0,.25) 100%),
+ radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.75) 100%)}
+.grain{position:absolute;inset:0;opacity:.10;background-image:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
+/* 제목 */
+.title{position:absolute;left:130px;top:120px}
+.title .g{font-family:"Black Han Sans";font-size:138px;letter-spacing:10px;color:#d9c7a3;line-height:1;
+ text-shadow:0 0 1px #000,3px 4px 0 #1a120b,0 0 30px rgba(255,170,80,.15);
+ -webkit-mask:repeating-linear-gradient(97deg,#000 0 7px,rgba(0,0,0,.78) 7px 9px,#000 9px 23px)}
+.title .m{font-family:"Black Han Sans";font-size:138px;letter-spacing:10px;line-height:1;color:#ff3b30;margin-top:-6px;
+ text-shadow:0 0 8px #ff2a1f,0 0 26px rgba(255,40,30,.7),0 0 60px rgba(255,30,20,.35)}
+.title .m span.off{color:#5a1712;text-shadow:none}
+.tag{margin-top:22px;font-family:"NanumMyeongjo";font-size:28px;color:#b49a78;letter-spacing:6px}
+.tag b{color:#ff4b3e;font-weight:800}
+/* 메뉴 */
+.menu{position:absolute;left:130px;top:520px;width:560px}
+.item{position:relative;height:92px;margin-bottom:20px;display:flex;align-items:center;padding-left:84px;
+ background:linear-gradient(180deg,#3a2c20,#21170f);border:2px solid #4b3826;border-radius:4px;
+ box-shadow:inset 0 2px 0 rgba(255,220,170,.06),inset 0 -3px 6px rgba(0,0,0,.6),0 6px 14px rgba(0,0,0,.7)}
+.item::before,.item::after{content:"";position:absolute;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;
+ background:radial-gradient(circle at 35% 35%,#9a7f62,#3b2b1d 70%);box-shadow:0 1px 1px #000}
+.item::before{left:14px}.item::after{right:14px}
+.item .ko{font-family:"Black Han Sans";font-size:44px;color:#a48e70;letter-spacing:4px}
+.item .en{position:absolute;right:46px;font-family:"NanumGothicCoding";font-size:20px;color:#6b5a46;letter-spacing:4px}
+.item .led{position:absolute;left:40px;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;background:#2b0d0b;box-shadow:inset 0 1px 2px #000}
+.item.on{background:linear-gradient(180deg,#5a4229,#2e2014);border-color:#a2774a;transform:translateX(18px);
+ box-shadow:inset 0 2px 0 rgba(255,220,170,.18),0 0 28px rgba(255,170,80,.22),0 8px 18px rgba(0,0,0,.8)}
+.item.on .ko{color:#f3dfb8;text-shadow:0 0 14px rgba(255,190,110,.45)}
+.item.on .en{color:#d7a868}
+.item.on .led{background:#ff3326;box-shadow:0 0 10px #ff2a1f,0 0 22px rgba(255,40,30,.8)}
+.chain{position:absolute;left:-40px;top:520px;width:20px}
+/* CRT */
+.crt{position:absolute;right:120px;top:300px;width:560px;height:440px;border-radius:26px;padding:26px;
+ background:linear-gradient(160deg,#3d2f22,#1b130c);border:3px solid #5a4430;
+ box-shadow:inset 0 0 0 6px #120c07,0 20px 40px rgba(0,0,0,.85)}
+.crt .scr{position:relative;width:100%;height:100%;border-radius:40px/30px;overflow:hidden;
+ background:radial-gradient(ellipse at center,#0b2410 0%,#030a04 85%);box-shadow:inset 0 0 50px #000}
+.scr::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 2px,transparent 2px 4px)}
+.scr .hd{position:absolute;left:34px;top:26px;font-family:"NanumGothicCoding";font-size:22px;color:#46ff6a;letter-spacing:3px;text-shadow:0 0 8px #2cff55}
+.scr .big{position:absolute;left:34px;top:70px;font-family:"Black Han Sans";font-size:46px;color:#5dff7c;text-shadow:0 0 12px #2cff55}
+.scr .desc{position:absolute;left:34px;top:140px;width:440px;font-size:22px;line-height:1.55;color:#9dffad;text-shadow:0 0 6px rgba(60,255,90,.6)}
+.scr svg{position:absolute;left:0;bottom:56px}
+.scr .hp{position:absolute;left:34px;bottom:20px;font-family:"NanumGothicCoding";font-size:22px;color:#46ff6a;text-shadow:0 0 8px #2cff55}
+.scr .hp b{color:#ff3b30;text-shadow:0 0 8px #ff2a1f;margin-left:30px;font-weight:400}
+.redlamp{position:absolute;right:178px;top:276px;width:18px;height:18px;border-radius:50%;background:#ff3326;box-shadow:0 0 12px #ff2a1f,0 0 30px rgba(255,40,30,.7)}
+/* 바닥 */
+.foot{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;align-items:center;padding:0 130px;gap:44px;
+ background:linear-gradient(0deg,rgba(0,0,0,.9),transparent);font-family:"NanumGothicCoding";font-size:20px;color:#8a7558;letter-spacing:2px}
+.foot kbd{display:inline-block;padding:2px 10px;margin-right:8px;border:1px solid #6a5238;border-radius:3px;color:#d7b98e;background:#1c140d;font-family:inherit}
+.foot .ver{margin-left:auto;color:#5d4c38}
+.note{position:absolute;right:120px;top:760px;width:560px;font-size:19px;color:#7a6550;text-align:right;font-family:"NanumMyeongjo"}
+</style></head><body>
+<div class="bg"></div><div class="vig"></div><div class="grain"></div>
+
+<div class="title">
+ <div class="g">GAMBLE</div>
+ <div class="m">MI<span class="off">N</span>D</div>
+ <div class="tag">속이거나, <b>들키거나.</b></div>
+</div>
+
+<div class="menu">
+ <div class="item on"><span class="led"></span><span class="ko">게임 시작</span><span class="en">START</span></div>
+ <div class="item"><span class="led"></span><span class="ko">게임 로그</span><span class="en">LOG</span></div>
+ <div class="item"><span class="led"></span><span class="ko">설정</span><span class="en">SETTINGS</span></div>
+ <div class="item"><span class="led"></span><span class="ko">크레딧</span><span class="en">CREDIT</span></div>
+</div>
+
+<div class="redlamp"></div>
+<div class="crt"><div class="scr">
+ <div class="hd">▶ SELECT 01 / 04</div>
+ <div class="big">게임 시작</div>
+ <div class="desc">테이블에 앉는다.<br>규칙·게임 모드를 고르고<br>상대와 마주 앉는다.</div>
+ <svg width="508" height="90" viewBox="0 0 508 90"><polyline fill="none" stroke="#3dff63" stroke-width="3" style="filter:drop-shadow(0 0 5px #2cff55)"
+  points="0,55 120,55 140,55 152,20 164,80 176,55 290,55 310,55 322,14 334,84 346,55 508,55"/></svg>
+ <div class="hp">YOU ♥♥♥♥♥<b>OPP ♥♥♥♥♥</b></div>
+</div></div>
+
+<div class="foot"><span><kbd>↑↓</kbd>선택</span><span><kbd>Enter</kbd>결정</span><span><kbd>Esc</kbd>나가기</span><span class="ver">v0.26.1 · 연구·교육용 데모 — 실제 돈과 관계없음</span></div>
+</body></html>
