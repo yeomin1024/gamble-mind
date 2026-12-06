@@ -1,4 +1,6 @@
-// VERSION: v1.4.0 — 2026-12-06 — waits for the 합선기 hand scene before rolling; automatic view off (stable click positions)
+// VERSION: v1.5.0 — 2026-12-06 — cheat wait 20 → 45 s: the hand now picks the object up and puts it back before the peek (≈3 s at 60 fps,
+//   7 s in headless at 4 fps)
+// v1.4.0 — 2026-12-06 — waits for the 합선기 hand scene before rolling; automatic view off (stable click positions)
 // v1.0.0 — 2026-12-06 — browser play test for 블라인드 다이스 in the 3D room (Playwright)
 // Run: node tests/e2e_dice.cjs <out dir>
 // Checks: dice mode on, racks stay down, my cup click rolls (dice hidden under the cup), left display blank before the result and
@@ -28,7 +30,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   const at = (expr) => p.evaluate((expr) => { const g = __gm.game, o = eval(expr); const v = new o.position.constructor(); o.getWorldPosition(v); v.project(__gm.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, expr);
   const click = async (expr) => { const c = await at(expr); await p.mouse.move(c.x, c.y); await p.waitForTimeout(80); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(120); return c; };
   const myCup = `g.cups[0].cup.children[0]`, item = (prop) => `g.items.find(i => i.seat === 0 && i.prop === '${prop}').meshes[0]`, cell = (seat, spot) => `g.cells.find(c => c.seat === ${seat} && c.spot === ${spot}).hit`;
-  const myTurn = () => idle(() => { const g = __gm.game, m = g.match; return !g.busy && (m.is_over() || (m.actor() === 0 && m.picked[0] === -1) || (m.ask && m.first === 0)); });
+  const myTurn = () => idle(() => { const g = __gm.game, m = g.match; return !g.busy && (m.is_over() || (m.actor() === 0 && m.picked[0] === -1) || (m.ask && m.first === 0)); }, 150000);   // v1.5.0 the opponent picks things up by hand now (≈3 s each at 60 fps, far longer headless)
   await myTurn();
   ok(await p.evaluate(() => __gm.game.racks.every(r => !r.g.visible) && __gm.game.cups.every(c => c.holder.visible)), 'cards stay down, cups on the result spots');
   // tooltip on my cup
@@ -54,7 +56,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     if (st.over) break;
     if (st.ask) { await p.click('#b-pass'); await p.waitForTimeout(300); continue; }
     if (st.second && !cheated && !st.blocked && !st.found) {
-      await click(cell(0, st.point)); await idle(() => !__gm.game.busy, 20000);
+      await click(cell(0, st.point)); await idle(() => !__gm.game.busy, 45000);   // v1.5.0 the hand picks the object up and puts it back first (slow headless frames)
       ok(await p.evaluate(() => __gm.game.match.cheated && !document.getElementById('peek').hidden && /주사위/.test(document.getElementById('peek').textContent)), 'cheat → peek shows the opponent dice');
       await p.screenshot({ path: `${OUT}/02_peek.png` }); cheated = true;
     }

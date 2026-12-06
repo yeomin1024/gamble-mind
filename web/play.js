@@ -1,4 +1,10 @@
-// VERSION: v1.4.0 — 2026-12-06 — item scenes played with my hands (and the prisoner's), used items stay out with a running dashed
+// VERSION: v1.5.0 — 2026-12-06 — hands really hold things: grab = open hand turns to the prop's grip orientation, comes down on its
+//   grab point, the fingers close (data/hand_grips.json) and the prop becomes a child of the hand bone (it turns with the wrist);
+//   put back = same spot + orientation, fingers open. Uses: wrist turns (taser aim, glass tip, bottle shake, notebook turn-over),
+//   thumb presses (remote, lighter), index presses the alarm button, open palm pushes the polygraph. The opponent grabs its own
+//   items/objects the same way. Targets past 88 % of the arm come nearer (elbow stays bent) — my body leans, the thing slides the rest.
+//   User 2026-12-06 "1번으로 하자 기본 작업부터 해" (basic work before the pose editor).
+// v1.4.0 — 2026-12-06 — item scenes played with my hands (and the prisoner's), used items stay out with a running dashed
 //   frame and sink into the table when the turn ends, board-object menu (딴짓하기 / 1회용 속임수), engraving only under MY cheat point,
 //   frames plain on/off (no flashing), shock dial framed + glowing like the items, yellow '!' sign, red notebook cover, auto view hint
 // v1.4.0 (user 2026-12-06 "속임수 포인트 물건 바닥에만 빨간 문양 … 내 화면에서만 보이게 / 사용할 수 있는 아이템, 물건은 흰색 선 깜빡이지 말고
@@ -234,53 +240,95 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   // own board near the centre at full stretch) slide over the felt to under my hand first.
   const HA = actors.hands || null, OP = actors.opp || null, SC = actors.scene || W.root;
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-  const GRIP = V3(0, 0.03, 0.085);                    // wrist above + behind the grab point (fingers reach over the thing)
   const SHOW = { R: V3(0.2, 1.17, 1.28), L: V3(-0.2, 1.17, 1.28) };   // held up in front of me (inside the seat view)
-  const MOUTH = V3(0.04, 1.86, 1.86);                 // a sip: just under the camera
+  const MOUTH = V3(0.12, 1.36, 1.3);                  // a sip: raised in front of me, tipped toward me (nearer the camera the arm fills the view)
   const OPP_CHEST = V3(0, 1.55, -1.55), MY_CHEST = V3(0, 1.75, 1.75);
+  const UP = V3(0, 1, 0);
   const cars = new Set();
   const sideOf = (seat, x) => seat === 0 ? (x < 0 ? 'L' : 'R') : (x < 0 ? 'R' : 'L');   // the opponent faces me: its right = −x
-  function carry(meshes) {
+  // v1.5.0 grips (data/hand_grips.json): the pose that closes on a prop, the hand orientation while holding it, the grab point
+  const DEFAULT_GRIP = { pose: 'grip', orient: { roll: 0, pitch: 0, yaw: 0 }, at: [0.5, 0.6, 0.5] };
+  const gripOf = (prop) => ({ ...DEFAULT_GRIP, ...((HA || OP)?.ctl?.grips?.[prop] || {}) });
+  function carry(meshes, prop = '') {
     const bb = new THREE.Box3(); for (const o of meshes) if (o.visible) bb.expandByObject(o);
     if (bb.isEmpty()) for (const o of meshes) bb.expandByObject(o);
     const g = new THREE.Group(); g.name = 'carrier'; const base = V3((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2);
     SC.add(g); g.position.copy(base); g.updateMatrixWorld(true);
     const back = meshes.map(o => ({ o, parent: o.parent, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
     for (const o of meshes) g.attach(o);
-    const car = { g, base, h: bb.max.y - bb.min.y, glue: null, q0: new THREE.Quaternion(),
-      top() { return g.position.clone().add(V3(0, car.h, 0)); },
-      release() { if (!cars.has(car)) return; for (const r of back) { r.parent.add(r.o); r.o.position.copy(r.p); r.o.quaternion.copy(r.q); r.o.scale.copy(r.s); } SC.remove(g); cars.delete(car); } };
+    const spec = gripOf(prop), size = bb.getSize(V3(0, 0, 0));
+    const car = { g, base, prop, spec, h: size.y, glue: null, held: null, q0: new THREE.Quaternion(),
+      gripLocal: V3(bb.min.x + size.x * spec.at[0], bb.min.y + size.y * spec.at[1], bb.min.z + size.z * spec.at[2]).sub(base),
+      top() { return g.getWorldPosition(V3(0, 0, 0)).add(V3(0, car.h, 0)); },
+      gripPoint() { return car.gripLocal.clone().applyQuaternion(g.getWorldQuaternion(new THREE.Quaternion())).add(g.getWorldPosition(V3(0, 0, 0))); },
+      release() { if (!cars.has(car)) return; for (const r of back) { r.parent.add(r.o); r.o.position.copy(r.p); r.o.quaternion.copy(r.q); r.o.scale.copy(r.s); } g.parent?.remove(g); cars.delete(car); } };
     cars.add(car); return car;
   }
-  const wrist = (side) => HA.arms[side].c.getWorldPosition(new THREE.Vector3());
-  // per frame (after the hands were solved this frame): glued carriers sit under their wrist
-  function updateCars() { for (const c of cars) if (c.glue) c.g.position.copy(wrist(c.glue.side)).sub(GRIP).sub(V3(0, c.h, 0)).add(c.glue.off); }
-  const handTo = (side, p, dur = 0.4) => { if (!HA) return Promise.resolve(); const a = HA.arms[side], from = a.target.clone(); return tween(dur, k => a.target.lerpVectors(from, p, k)); };
-  const handHome = (side, dur = 0.45) => HA ? handTo(side, HA.rest[side], dur) : Promise.resolve();
-  const oppHandTo = (side, p, dur = 0.5) => { if (!OP) return Promise.resolve(); const a = OP.arms[side], from = a.target.clone(); return tween(dur, k => a.target.lerpVectors(from, p, k)); };
-  const oppHome = (side, dur = 0.5) => OP ? oppHandTo(side, OP.rest[side], dur) : Promise.resolve();
+  const wristOf = (A, side) => A.arms[side].c.getWorldPosition(new THREE.Vector3());
+  const wrist = (side) => wristOf(HA, side);
+  // per frame: glued carriers (things pushed along, not held) sit under their wrist; held ones are children of the hand bone
+  function updateCars() { for (const c of cars) if (c.glue) c.g.position.copy(wrist(c.glue.side)).sub(c.glue.lift).add(c.glue.off); }
+  /** keep the elbow bent: a target past 88 % of the arm comes nearer over the felt (same height) — the thing then slides the rest */
+  const REACH = 0.88;
+  function inReach(A, side, p) { const a = A.arms[side], sh = a.a.getWorldPosition(new THREE.Vector3()), L = a.len * REACH;
+    if (A.lean) sh.sub(A.lean);   // my body can lean up to leanMax toward the target (hands.js) — measure from the upright shoulder
+    const v = p.clone().sub(sh), dy = v.y, flat = V3(v.x, 0, v.z), n = flat.length() || 1, h = Math.sqrt(Math.max(0, L * L - dy * dy)) + (A.leanMax || 0) * 0.9;
+    if (n <= h) return p; return sh.clone().add(flat.multiplyScalar(h / n)).add(V3(0, dy, 0)); }
+  const actorTo = (A, side, p, dur = 0.4) => { if (!A) return Promise.resolve(); const a = A.arms[side], from = a.target.clone(), to = inReach(A, side, p); return tween(dur, k => a.target.lerpVectors(from, to, k)); };
+  const handTo = (side, p, dur = 0.4) => actorTo(HA, side, p, dur);
+  const handHome = (side, dur = 0.45) => HA ? Promise.all([handTo(side, HA.rest[side], dur), HA.setHand(side, { pose: 'open', orient: {} }, dur)]) : Promise.resolve();
+  const oppHandTo = (side, p, dur = 0.5) => actorTo(OP, side, p, dur);
+  const oppHome = (side, dur = 0.5) => OP ? Promise.all([oppHandTo(side, OP.rest[side], dur), OP.setHand(side, { pose: 'open', orient: {} }, dur)]) : Promise.resolve();
+  /** hand pose/orientation on the game clock (the actors blend on their own clock; this waits the same time here) */
+  const setHand = (A, side, o, dur = 0.25) => { if (!A) return Promise.resolve(); A.setHand(side, o, dur); return sleep(dur); };   // the actors run on the game clock (main.js)
+  /** move the hand so that its grip centre (with orientation `orient`) is at world point p */
+  const gripTo = (A, side, p, orient, dur = 0.4, pose = null) => Promise.all([actorTo(A, side, p.clone().sub(A.gripOffset(side, { roll: 0, pitch: 0, yaw: 0, ...orient })), dur), setHand(A, side, { orient, ...(pose ? { pose } : {}) }, dur)]);
   const carTo = (car, p, dur = 0.4, q = null) => { const from = car.g.position.clone(), q0 = car.g.quaternion.clone();
     return tween(dur, k => { car.g.position.lerpVectors(from, p, k); if (q) car.g.quaternion.slerpQuaternions(q0, q, k); }); };
-  // pick up: hand to the thing; if the arm stops short, the thing slides over the felt to under the hand; then it is glued
-  async function pickUp(side, car) {
-    if (!HA) return;
-    await handTo(side, car.top().add(GRIP), 0.45); await sleep(0.04);
-    const w = wrist(side), under = w.clone().sub(GRIP).sub(V3(0, car.h, 0)); under.y = car.base.y;
-    const slide = Math.hypot(under.x - car.base.x, under.z - car.base.z);
-    car.pick = under;
-    if (slide > 0.03) { log('GAME', { step: 'pick_slide', side, metres: +slide.toFixed(2), why: 'out of arm reach — slides to the hand' }, 'DEBUG'); await carTo(car, under, Math.min(0.7, 0.25 + slide * 0.35)); }
-    car.glue = { side, off: car.g.position.clone().sub(wrist(side).sub(GRIP).sub(V3(0, car.h, 0))) };
+  /** v1.5.0 grab: open hand turns to the grip orientation above the grab point, comes down, (a far thing slides over the felt to
+   *  the hand — arm reach), the fingers close (the prop's pose) and the thing becomes a child of the hand bone (turns with it) */
+  async function grab(A, side, car, who = 'me') {
+    if (!A) return;
+    const sp = car.spec, gp = car.gripPoint();
+    await Promise.all([gripTo(A, side, gp.clone().add(V3(0, 0.05, 0)), sp.orient, 0.36), setHand(A, side, { pose: 'open' }, 0.2)]);
+    await gripTo(A, side, gp, sp.orient, 0.14);
+    const reached = wristOf(A, side).add(A.gripOffset(side)), d = reached.clone().sub(gp);
+    const slide = Math.hypot(d.x, d.z);
+    car.pick = car.g.position.clone();
+    if (slide > 0.03) { car.pick.add(V3(d.x, 0, d.z)); log('GAME', { step: 'pick_slide', who, side, prop: car.prop, metres: +slide.toFixed(2), why: 'out of arm reach — slides to the hand' }, 'DEBUG'); await carTo(car, car.pick, Math.min(0.6, 0.2 + slide * 0.3)); }
+    await setHand(A, side, { pose: sp.pose }, 0.14);
+    car.pickWrist = A.arms[side].target.clone(); car.pickOrient = { roll: 0, pitch: 0, yaw: 0, ...sp.orient };
+    A.arms[side].hand.attach(car.g); car.held = { A, side };
+    log('HANDS', { step: 'grab', who, side, prop: car.prop, pose: sp.pose, orient: `${car.pickOrient.roll}/${car.pickOrient.pitch}/${car.pickOrient.yaw}`, slid_m: +slide.toFixed(2), miss_cm: +(Math.abs(d.y) * 100).toFixed(1) });
   }
-  // put back: hand to where it picked up, unglue, slide home (if it slid), hand home, meshes back
-  async function putBack(side, car, keepHidden = false) {
-    if (!HA) { car.release(); return; }
-    const q0 = car.g.quaternion.clone(); await Promise.all([handTo(side, (car.pick || car.base).clone().add(V3(0, car.h, 0)).add(GRIP), 0.45), tween(0.45, k => car.g.quaternion.slerpQuaternions(q0, car.q0, k))]);
-    car.glue = null; car.g.position.copy(car.pick || car.base);
-    await Promise.all([carTo(car, car.base, 0.35), handHome(side)]);
+  /** put back: hand returns to the grab spot + orientation, fingers open, the thing is let go (exact spot), slides home if it slid */
+  async function release(A, side, car, keepHidden = false) {
+    if (!A || !car.held) { car.release(); return; }
+    await Promise.all([actorTo(A, side, car.pickWrist, 0.4), setHand(A, side, { orient: car.pickOrient }, 0.4)]);
+    await setHand(A, side, { pose: 'open' }, 0.12);
+    SC.attach(car.g); car.held = null; car.g.position.copy(car.pick); car.g.quaternion.copy(car.q0);
+    await Promise.all([car.pick.distanceTo(car.base) > 0.005 ? carTo(car, car.base, 0.35) : null, A === HA ? handHome(side, 0.4) : oppHome(side, 0.4)]);
     car.release(); if (keepHidden) for (const o of car.g.children) o.visible = false;
   }
-  // a short held "use" (press / click): small dip of the held thing
-  const press = async (car, n = 1) => { for (let i = 0; i < n; i++) { const o = car.glue.off.clone(); await tween(0.09, k => { car.glue.off.y = o.y - 0.018 * k; }); await tween(0.11, k => { car.glue.off.y = o.y - 0.018 * (1 - k); }); } };
+  const pickUp = (side, car) => grab(HA, side, car, 'me');
+  const putBack = (side, car, keepHidden) => release(HA, side, car, keepHidden);
+  /** a short "use": the thumb presses (press pose) or the hand dips */
+  async function press(side, n = 1, A = HA) {
+    if (!A) { await sleep(0.2 * n); return; }
+    const pose = A.ctl?.poseOf?.(side), base = A.ctl?.poses?.[pose];
+    for (let i = 0; i < n; i++) {
+      if (pose === 'press' && base) { const down = JSON.parse(JSON.stringify(base)); down.thumb = [base.thumb[0] + 10, base.thumb[1] + 25, base.thumb[2] + 25, base.thumb[3]];
+        await setHand(A, side, { pose: down }, 0.09); await setHand(A, side, { pose: base }, 0.11); A.ctl.setHand(side, { pose: 'press' }, 0); }
+      else { const t = A.arms[side].target.clone(); await actorTo(A, side, t.clone().add(V3(0, -0.018, 0)), 0.09); await actorTo(A, side, t, 0.11); }
+    }
+  }
+  /** turn what the hand holds (in its hand-local frame) so a local axis points along a world direction (yaw only) */
+  async function aimHeld(car, localAxis, worldDir, dur = 0.3) {
+    const wq = car.g.getWorldQuaternion(new THREE.Quaternion()), now = localAxis.clone().applyQuaternion(wq).setY(0).normalize(), want = worldDir.clone().setY(0).normalize();
+    const turn = new THREE.Quaternion().setFromUnitVectors(now, want), parentQ = car.g.parent.getWorldQuaternion(new THREE.Quaternion());
+    const q0 = car.g.quaternion.clone(), q1 = parentQ.clone().invert().multiply(turn.multiply(wq));
+    await tween(dur, k => car.g.quaternion.slerpQuaternions(q0, q1, k));
+  }
   // effects
   function label(text, bg, fg = '#fff') {
     const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d');
@@ -326,18 +374,21 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   let boardDy = [0, 0];
   const boardTo = (seat, dy, dur) => { const from = boardDy[seat], parts = boardParts(seat);
     return tween(dur, k => { const v = from + (dy - from) * k, d = v - boardDy[seat]; for (const o of parts) o.position.y += d; boardDy[seat] = v; }); };
-  // the opponent's own item use: it lifts a little, turns, its nearer hand reaches part of the way, then all goes back
+  // the opponent's own item use (v1.5.0): its nearer hand really grabs the thing (grip data), lifts and turns it, then puts it back.
+  // Things out of its reach slide to its hand like mine.
   async function oppTool(it) {
     if (!it) return;
-    const car = carry(it.meshes), side = sideOf(1, car.base.x), lift = car.base.clone().add(V3(0, 0.1, 0.06));
-    const reach = OP ? OP.rest[side].clone().lerp(car.top().add(V3(0, 0.03, -0.08)), 0.45) : null;
-    await Promise.all([carTo(car, lift, 0.45, new THREE.Quaternion().setFromEuler(new THREE.Euler(0.35, 0, 0))), reach ? oppHandTo(side, reach, 0.45) : null]);
-    return { car, side, async done() { await Promise.all([carTo(car, car.base, 0.4, new THREE.Quaternion()), reach ? oppHome(side, 0.45) : null]); car.release(); } };
+    const car = carry(it.meshes, it.prop), side = sideOf(1, car.base.x);
+    if (!OP) { await carTo(car, car.base.clone().add(V3(0, 0.1, 0.06)), 0.45); return { car, side, async done() { await carTo(car, car.base, 0.4); car.release(); } }; }
+    await grab(OP, side, car, 'opp');
+    const o = car.pickOrient, lift = OP.arms[side].target.clone().add(V3(0, 0.16, 0.12));
+    await Promise.all([oppHandTo(side, lift, 0.4), setHand(OP, side, { orient: { ...o, pitch: o.pitch + 20 } }, 0.4)]);
+    return { car, side, async done() { await release(OP, side, car, it.stuck); } };
   }
   // ---- my item scenes ----
   async function myItem(it, run) {
     if (!it || it.gone || !HA) { await sleep(0.3); return; }   // no hands model → the effect only (callers finish onDown/onStick)
-    const car = carry(it.meshes), side = sideOf(0, car.base.x);
+    const car = carry(it.meshes, it.prop), side = sideOf(0, car.base.x);
     it.busy = true;
     try {
       await pickUp(side, car);
@@ -345,91 +396,116 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       await putBack(side, car, it.stuck);
     } finally { it.busy = false; }
   }
+  /** hold up in front of me: hand to SHOW (+ offset) with an orientation change on top of the grip one */
+  const showHeld = (car, side, add = {}, off = V3(0, 0, 0), dur = 0.5) => { const o = car.pickOrient;
+    return Promise.all([handTo(side, SHOW[side].clone().add(off), dur), setHand(HA, side, { orient: { roll: o.roll + (add.roll || 0), pitch: o.pitch + (add.pitch || 0), yaw: o.yaw + (add.yaw || 0) } }, dur)]); };
   async function itemScene(skill, seat, ev) {
     const it = itemOf(seat, skill === 'attention_item' ? 'attention' : skill);
     if (seat === 1) return oppScene(skill, it, ev);
     log('GAME', { step: 'item_scene', seat: 'me', item: it?.prop || skill, hands: !!HA });
     switch (skill) {
-      case 'block': return myItem(it, async (car, side) => { await handTo(side, SHOW[side], 0.5); await press(car); await Promise.all([blink(car.top(), '#5dff8a', 3), wave(car.g.position)]); });
-      case 'bluff_limit': return myItem(it, async (car, side) => {   // 테이저건: aim at the opponent's chest, fire
-        await handTo(side, SHOW[side].clone().add(V3(side === 'L' ? 0.08 : -0.08, 0.08, -0.06)), 0.5);
+      case 'block': return myItem(it, async (car, side) => { await showHeld(car, side, { pitch: 15 }); await press(side); await Promise.all([blink(car.top(), '#5dff8a', 3), wave(car.g.getWorldPosition(V3(0, 0, 0)))]); });
+      case 'bluff_limit': return myItem(it, async (car, side) => {   // 테이저건: wrist turns, the barrel points at the opponent's chest, fire
+        await showHeld(car, side, { pitch: 10, yaw: side === 'R' ? 12 : -12 }, V3(side === 'L' ? 0.08 : -0.08, 0.06, -0.08));
         const body = car.g.children.find(o => /_body$/.test(o.name)) || car.g.children[0];
-        const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(body.getWorldQuaternion(new THREE.Quaternion()));   // barrel = the taser's local +x (items.js)
-        const want = OPP_CHEST.clone().sub(car.g.position).normalize(), q = new THREE.Quaternion().setFromUnitVectors(fwd.setY(0).normalize(), want.clone().setY(0).normalize());
-        await tween(0.3, k => car.g.quaternion.slerpQuaternions(car.q0, q, k));
+        const toLocal = body.quaternion.clone();   // body's turn inside the carrier: barrel = the body's local +x (items.js)
+        await aimHeld(car, V3(1, 0, 0).applyQuaternion(toLocal), OPP_CHEST.clone().sub(car.g.getWorldPosition(V3(0, 0, 0))), 0.3);
+        await press(side);
         if (OP) OP.jolt(1.4); flash = 0.35;
         await bolt(car.top(), OPP_CHEST, 0.5); await sleep(0.3); });
-      case 'swap': return myItem(it, async (car, side) => { await handTo(side, SHOW[side], 0.5); await press(car); await sparks(car.top()); });
-      case 'magnify': {   // 돋보기: hold the lens out toward the watched object on the opponent's board
+      case 'swap': return myItem(it, async (car, side) => { await showHeld(car, side, { pitch: 15 }); await press(side); await sparks(car.top()); });
+      case 'magnify': {   // 돋보기: hold the lens out over the watched object on the opponent's board, tilted to look through
         const c = cellAt(1, ev.spot);
         return myItem(it, async (car, side) => { const tgt = c.hit.getWorldPosition(new THREE.Vector3()).add(V3(0, 0.2, 0));
-          await handTo(side, tgt, 0.7); await sleep(0.2); await tween(0.5, k => { car.glue.off.y = Math.sin(k * Math.PI) * 0.015; }); await sleep(0.5); });
+          const o = car.pickOrient;
+          await Promise.all([handTo(side, tgt, 0.7), setHand(HA, side, { orient: { ...o, pitch: o.pitch - 25 } }, 0.7)]);
+          await sleep(0.2); const t = HA.arms[side].target.clone(); await tween(0.6, k => { HA.arms[side].target.copy(t).add(V3(Math.sin(k * Math.PI * 2) * 0.02, Math.sin(k * Math.PI) * 0.015, 0)); }); await sleep(0.4); });
       }
-      case 'reset': return myItem(it, async (car, side) => {   // 리모컨: press — my board sinks into the table and comes back clean
-        await handTo(side, SHOW[side].clone().add(V3(0, 0.05, -0.05)), 0.5);
-        await tween(0.25, k => car.g.quaternion.slerpQuaternions(car.q0, new THREE.Quaternion().setFromEuler(new THREE.Euler(0.6, 0, 0)), k));
-        await press(car, 2); blink(car.top(), '#ff4a3a', 2, 0.05);
+      case 'reset': return myItem(it, async (car, side) => {   // 리모컨: turned toward me, the thumb presses — my board sinks and comes back clean
+        await showHeld(car, side, { roll: 20, pitch: 35 }, V3(0, 0.05, -0.05));
+        await press(side, 2); blink(car.top(), '#ff4a3a', 2, 0.05);
         await boardTo(0, -0.09, 0.45); ev.onDown && ev.onDown(); await sleep(0.25); await boardTo(0, 0, 0.45); });
-      case 'sticker': {   // 탐지 차단 스티커: the chosen object comes to my hand, the sticker goes on it, the object goes home
-        const c = cellAt(0, ev.spot); const obj = c && c.meshes.length ? carry(c.meshes) : null;
+      case 'sticker': {   // 탐지 차단 스티커: pinched, carried to the chosen object, pressed onto it with the fingertips, the hand goes home
+        const c = cellAt(0, ev.spot); const obj = c && c.meshes.length ? carry(c.meshes, c.slot.prop) : null;
         return myItem(it, async (car, side) => {
-          await handTo(side, SHOW[side].clone().add(V3(0, -0.12, -0.18)), 0.45);
-          if (obj) { const dst = wrist(side).sub(GRIP).add(V3(side === 'R' ? 0.13 : -0.13, -0.1, -0.06)); dst.y = obj.base.y; await carTo(obj, dst, 0.55); await handTo(side, obj.top().add(GRIP).add(V3(0, 0.01, 0)), 0.35); }
-          await press(car); for (const o of car.g.children) o.visible = false; it.stuck = true; ev.onStick && ev.onStick();
-          await handTo(side, SHOW[side], 0.35);
-          if (obj) { await carTo(obj, obj.base, 0.55); obj.release(); } });
+          if (obj) { const top = obj.top(); const o = car.pickOrient;
+            await gripTo(HA, side, top.clone().add(V3(0, 0.06, 0)), o, 0.55);
+            const miss = wrist(side).add(HA.gripOffset(side)).sub(top); miss.y = 0;   // out of reach: the object comes the rest of the way
+            if (miss.length() > 0.03) await carTo(obj, obj.g.position.clone().add(miss), 0.45);
+            await gripTo(HA, side, obj.top().add(V3(0, 0.012, 0)), o, 0.2); }
+          await press(side); for (const o of car.g.children) o.visible = false; it.stuck = true; ev.onStick && ev.onStick();
+          await handTo(side, HA.arms[side].target.clone().add(V3(0, 0.08, 0)), 0.25);
+          if (obj) { await carTo(obj, obj.base, 0.45); obj.release(); } });
       }
-      case 'attention': return myItem(it, async (car, side) => { await handTo(side, SHOW[side], 0.45); await press(car, 2); await blink(car.top(), '#ff3020', 4, 0.12); });
-      case 'detector': {   // 거짓말탐지기: it slides to the opponent's hand, the hand rests on it, the result shows, it comes back
+      case 'attention': {   // 경보 스위치: not lifted — the index finger presses its button
+        if (!it || !HA) { await sleep(0.3); return; }
+        const car = carry(it.meshes, it.prop), side = sideOf(0, car.base.x); it.busy = true;
+        try {
+          const btn = car.top().add(V3(0, 0.01, 0));
+          await Promise.all([gripTo(HA, side, btn.clone().add(V3(0, 0.06, 0)), { pitch: -10 }, 0.45), setHand(HA, side, { pose: 'point' }, 0.3)]);
+          const reach = wrist(side).add(HA.gripOffset(side)).sub(btn); reach.y = 0;
+          if (reach.length() > 0.03) { car.pick = car.g.position.clone().add(reach); await carTo(car, car.pick, 0.4); }
+          for (let i = 0; i < 2; i++) { await gripTo(HA, side, car.top().add(V3(0, -0.005, 0)), { pitch: -10 }, 0.1); await gripTo(HA, side, car.top().add(V3(0, 0.03, 0)), { pitch: -10 }, 0.12); }
+          await blink(car.top(), '#ff3020', 4, 0.12);
+          await Promise.all([car.pick ? carTo(car, car.base, 0.4) : null, handHome(side)]);
+        } finally { car.release(); it.busy = false; }
+        return;
+      }
+      case 'detector': {   // 거짓말탐지기: my open hand pushes it across to the opponent, its hand rests on the plate, the result shows
         if (!it) return;
-        const car = carry(it.meshes), side = sideOf(0, car.base.x), oside = 'R';
-        if (HA) { await handTo(side, car.top().add(GRIP), 0.45); }
-        const dst = OP ? OP.rest[oside].clone().add(V3(0.05, 0, 0.3)) : V3(-0.3, 0, -0.9); dst.y = car.base.y;
+        const car = carry(it.meshes, it.prop), side = sideOf(0, car.base.x), oside = 'R';
         const r0 = car.g.quaternion.clone(), turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI, 0)).multiply(r0);
-        await Promise.all([carTo(car, dst, 1.0, turn), handHome(side, 0.5)]);
-        if (OP) await oppHandTo(oside, car.top().add(V3(0, 0.03, -0.06)), 0.55);
+        const dst = OP ? OP.rest[oside].clone().add(V3(0.05, 0, 0.3)) : V3(-0.3, 0, -0.9); dst.y = car.base.y;
+        if (HA) {   // palm behind it (my side), then a push as far as my arm goes
+          const back = car.g.position.clone().add(V3(0, car.h * 0.6, car.h * 0.5 + 0.06));
+          await Promise.all([gripTo(HA, side, back, { pitch: 25 }, 0.45), setHand(HA, side, { pose: 'open' }, 0.3)]);
+          const push = car.g.position.clone().lerp(dst, 0.25); const d = push.clone().sub(car.g.position);
+          await Promise.all([carTo(car, push, 0.35), handTo(side, HA.arms[side].target.clone().add(d), 0.35)]);
+          handHome(side, 0.5);
+        }
+        await carTo(car, dst, 0.8, turn);
+        if (OP) { const plate = car.top(); await Promise.all([gripTo(OP, oside, plate.clone().add(V3(0, 0.02, 0)), {}, 0.55), setHand(OP, oside, { pose: 'open' }, 0.3)]); }
         await sleep(0.35); await popLabel(car.top().add(V3(0, 0.08, 0)), ev.cheated ? '거짓!' : '진실', ev.cheated ? '#b3160c' : '#3a5a3a', 1.2);
         if (OP) await oppHome(oside, 0.5);
         await carTo(car, car.base, 0.9, r0); car.release(); return;
       }
-      case 'expose': {   // 탐지기: my one hand holds the detector, the other lifts the chosen object in the middle; result on the detector
+      case 'expose': {   // 탐지기: one hand holds the detector, the other lifts the chosen object in the middle; result on the detector
         const c = cellAt(1, ev.spot); if (!it) return;
-        const obj = c && c.meshes.length ? carry(c.meshes) : null, other = 'R';
+        const obj = c && c.meshes.length ? carry(c.meshes, c.slot.prop) : null;
         return myItem(it, async (car, side) => {
-          const mid = V3(-0.05, 1.08, 0.72);
-          await handTo(side, mid.clone().add(V3(-0.12, 0, 0.05)), 0.55);
+          const other = side === 'L' ? 'R' : 'L', mid = V3(-0.02, 1.1, 0.74);
           if (obj && HA) {
-            await handTo(other, V3(0.12, 0.98, 0.62), 0.45); await sleep(0.04);
-            const under = wrist(other).sub(GRIP).sub(V3(0, obj.h, 0)); const flat = under.clone(); flat.y = obj.base.y;
-            await carTo(obj, flat, 0.9); obj.glue = { side: other, off: obj.g.position.clone().sub(wrist(other).sub(GRIP).sub(V3(0, obj.h, 0))) };
-            await handTo(other, mid.clone().add(V3(0.1, 0.06, 0)), 0.45);
-          }
-          await tween(0.6, k => { car.glue.off.x = Math.sin(k * Math.PI * 3) * 0.02; });
+            await grab(HA, other, obj, 'me');
+            await Promise.all([handTo(other, mid.clone().add(V3(other === 'R' ? 0.12 : -0.12, 0, 0.05)), 0.55), handTo(side, mid.clone().add(V3(side === 'R' ? 0.16 : -0.16, 0.08, 0.12)), 0.55)]);
+          } else await handTo(side, mid.clone().add(V3(-0.12, 0, 0.05)), 0.55);
+          const t = HA.arms[side].target.clone(); await tween(0.7, k => { HA.arms[side].target.copy(t).add(V3(Math.sin(k * Math.PI * 3) * 0.04, 0, -Math.sin(k * Math.PI) * 0.03)); });
           await popLabel(car.top().add(V3(0, 0.04, 0)), ev.hit ? '탐지!' : '없음', ev.hit ? '#b3160c' : '#2e2a26', 1.1);
-          if (obj) { obj.glue = null; await Promise.all([carTo(obj, obj.base, 0.8), handHome(other)]); obj.release(); }
+          if (obj && obj.held) await release(HA, other, obj);
         });
       }
     }
   }
   async function oppScene(skill, it, ev) {
     log('GAME', { step: 'item_scene', seat: 'opponent', item: it?.prop || skill });
-    if (skill === 'detector') {   // the opponent's polygraph comes to MY hand
-      if (!it) return; const car = carry(it.meshes), side = 'R', r0 = car.g.quaternion.clone();
+    if (skill === 'detector') {   // the opponent's polygraph comes to MY hand; my open hand rests on its plate
+      if (!it) return; const car = carry(it.meshes, it.prop), side = 'R', r0 = car.g.quaternion.clone();
       const dst = HA ? HA.rest[side].clone().add(V3(-0.02, 0, -0.26)) : V3(0.25, 0, 0.9); dst.y = car.base.y;
       await carTo(car, dst, 1.0, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI, 0)).multiply(r0));
-      if (HA) await handTo(side, car.top().add(GRIP).add(V3(0, -0.005, 0)), 0.5);
+      if (HA) await Promise.all([gripTo(HA, side, car.top().add(V3(0, 0.02, 0)), {}, 0.5), setHand(HA, side, { pose: 'open' }, 0.3)]);
       await sleep(0.3); await popLabel(car.top().add(V3(0, 0.1, 0)), ev.cheated ? '거짓!' : '진실', ev.cheated ? '#b3160c' : '#3a5a3a', 1.1);
       if (HA) await handHome(side, 0.45);
       await carTo(car, car.base, 0.9, r0); car.release(); return;
     }
     const t = await oppTool(it);
-    if (skill === 'bluff_limit') { await bolt((t?.car.top() || OPP_CHEST).clone(), MY_CHEST, 0.45); flash = 0.9; shake = Math.max(shake, 0.4); }
-    else if (skill === 'block' && t) await wave(t.car.g.position, '#7fe0ff');
-    else if (skill === 'swap' && t) await sparks(t.car.top(), 0.45);
-    else if (skill === 'attention' && t) await blink(t.car.top(), '#ff3020', 4, 0.12);
-    else if (skill === 'reset') { await boardTo(1, -0.09, 0.45); ev.onDown && ev.onDown(); await sleep(0.2); await boardTo(1, 0, 0.45); }
+    if (skill === 'bluff_limit') { if (t?.held !== false && t) { const body = t.car.g.children.find(o => /_body$/.test(o.name)) || t.car.g.children[0];
+        await aimHeld(t.car, V3(1, 0, 0).applyQuaternion(body.quaternion), MY_CHEST.clone().sub(t.car.g.getWorldPosition(V3(0, 0, 0))), 0.3); }
+      await bolt((t?.car.top() || OPP_CHEST).clone(), MY_CHEST, 0.45); flash = 0.9; shake = Math.max(shake, 0.4); }
+    else if (skill === 'block' && t) { await press(t.side, 1, OP); await wave(t.car.g.getWorldPosition(V3(0, 0, 0)), '#7fe0ff'); }
+    else if (skill === 'swap' && t) { await press(t.side, 1, OP); await sparks(t.car.top(), 0.45); }
+    else if (skill === 'attention' && t) { await press(t.side, 2, OP); await blink(t.car.top(), '#ff3020', 4, 0.12); }
+    else if (skill === 'reset') { if (t) await press(t.side, 2, OP); await boardTo(1, -0.09, 0.45); ev.onDown && ev.onDown(); await sleep(0.2); await boardTo(1, 0, 0.45); }
     else if (skill === 'sticker' && t) { for (const o of t.car.g.children) o.visible = false; it.stuck = true; ev.onStick && ev.onStick(); }
-    else if (skill === 'expose' && t) { const c = cellAt(0, ev.spot), obj = c && c.meshes.length ? carry(c.meshes) : null;
+    else if (skill === 'expose' && t) { const c = cellAt(0, ev.spot), obj = c && c.meshes.length ? carry(c.meshes, c.slot.prop) : null;
       if (obj) { await carTo(obj, obj.base.clone().add(V3(0, 0.14, -0.12)), 0.5); await tween(0.5, k => { obj.g.rotation.y = Math.sin(k * Math.PI * 4) * 0.2; }); }
       await popLabel(t.car.top().add(V3(0, 0.05, 0)), ev.hit ? '탐지!' : '없음', ev.hit ? '#b3160c' : '#2e2a26', 1.0);
       if (obj) { await carTo(obj, obj.base, 0.4, new THREE.Quaternion()); obj.release(); } }
@@ -440,30 +516,35 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   async function objectScene(seat, spot) {
     const c = cellAt(seat, spot); if (!c || !c.meshes.length || c.gone) return;
     const prop = c.slot.prop;
-    if (seat === 1 || !HA) {   // the opponent touches its own object: it hops and wobbles; its nearer hand goes part way
-      const car = carry(c.meshes), side = sideOf(1, car.base.x), reach = OP && seat === 1 ? OP.rest[side].clone().lerp(car.top(), 0.35) : null;
-      await Promise.all([reach ? oppHandTo(side, reach, 0.35) : null, tween(0.55, k => { car.g.position.y = car.base.y + Math.sin(k * Math.PI) * 0.05; car.g.rotation.z = Math.sin(k * Math.PI * 4) * 0.12 * (1 - k); })]);
-      if (reach) await oppHome(side, 0.35); car.release(); return;
+    if (seat === 1) {   // the opponent picks up its own object, turns it a little, puts it back
+      const car = carry(c.meshes, prop), side = sideOf(1, car.base.x);
+      if (!OP) { await tween(0.55, k => { car.g.position.y = car.base.y + Math.sin(k * Math.PI) * 0.05; }); car.release(); return; }
+      await grab(OP, side, car, 'opp'); const o = car.pickOrient;
+      await Promise.all([oppHandTo(side, OP.arms[side].target.clone().add(V3(0, 0.12, 0.05)), 0.35), setHand(OP, side, { orient: { ...o, roll: o.roll + 25 } }, 0.35)]);
+      await sleep(0.15); await release(OP, side, car); return;
     }
-    const car = carry(c.meshes), side = 'R';
+    if (!HA) return;
+    const car = carry(c.meshes, prop), side = 'R';
     log('GAME', { step: 'object_scene', object: prop, spot: SN(spot) });
     await pickUp(side, car);
-    const R = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
+    const o = car.pickOrient, turn = (add, dur) => setHand(HA, side, { orient: { roll: o.roll + (add.roll || 0), pitch: o.pitch + (add.pitch || 0), yaw: o.yaw + (add.yaw || 0) } }, dur);
     switch (prop) {
-      case 'glass':   // a sip
-        await handTo(side, MOUTH.clone().add(GRIP), 0.6); await tween(0.4, k => car.g.quaternion.slerpQuaternions(car.q0, R(0.9, 0, 0), k)); await sleep(0.45); await tween(0.35, k => car.g.quaternion.slerpQuaternions(R(0.9, 0, 0), car.q0, k)); break;
-      case 'bottle':   // shake + a short pour tilt
-        await handTo(side, SHOW[side].clone().add(V3(0, 0.05, 0)), 0.5); { const t0 = now; await tween(0.8, () => { car.g.quaternion.copy(R(0, 0, Math.sin((now - t0) * 26) * 0.28)); }, k => k); }
-        await tween(0.3, k => car.g.quaternion.slerpQuaternions(car.q0, R(0, 0, 1.1), k)); await sleep(0.3); break;
-      case 'lighter': {   // flick: a flame
-        await handTo(side, SHOW[side], 0.5); await press(car); const f = glow('#ffa23a', 0.07); SC.add(f);
+      case 'glass':   // a sip: to the mouth, the wrist tips the glass toward me
+        await gripTo(HA, side, MOUTH, o, 0.6); await turn({ pitch: 40 }, 0.4); await sleep(0.45); await turn({}, 0.35); break;
+      case 'bottle':   // shake (the wrist rolls back and forth), then a short pour tilt
+        await showHeld(car, side, {}, V3(0, 0.05, 0)); for (let i = 0; i < 3; i++) { await turn({ roll: -25 }, 0.12); await turn({ roll: 20 }, 0.12); }
+        await turn({ pitch: -40 }, 0.3); await sleep(0.3); break;
+      case 'lighter': {   // the thumb flicks the wheel: a flame
+        await showHeld(car, side, {}); const base = HA.ctl.poses[car.spec.pose] || HA.ctl.poses.grip, flick = JSON.parse(JSON.stringify(base)); flick.thumb = [0, 10, 0, -25];
+        await setHand(HA, side, { pose: flick }, 0.12); await setHand(HA, side, { pose: base }, 0.1);
+        const f = glow('#ffa23a', 0.07); SC.add(f);
         const t0 = now; await tween(0.9, () => { f.position.copy(car.top()).add(V3(0, 0.03, 0)); f.scale.setScalar(0.06 + Math.sin((now - t0) * 30) * 0.01); }, k => k); SC.remove(f); break;
       }
-      case 'cigarette_pack':   // tap the pack on the other palm
-        await handTo(side, SHOW[side], 0.5); await press(car, 3); break;
-      case 'notebook':   // flip it over and back
-        await handTo(side, SHOW[side].clone().add(V3(0, 0.03, 0)), 0.5); await tween(0.45, k => car.g.quaternion.slerpQuaternions(car.q0, R(0, 0, Math.PI), k)); await sleep(0.25); await tween(0.45, k => car.g.quaternion.slerpQuaternions(R(0, 0, Math.PI), car.q0, k)); break;
-      default: await handTo(side, SHOW[side], 0.5); await sleep(0.3);
+      case 'cigarette_pack':   // tap the pack: three short dips of the wrist
+        await showHeld(car, side, { pitch: 20 }); for (let i = 0; i < 3; i++) { await turn({ pitch: 35 }, 0.08); await turn({ pitch: 15 }, 0.1); } break;
+      case 'notebook':   // turn it over (palm up) and back
+        await showHeld(car, side, {}, V3(0, 0.03, 0)); await turn({ roll: 150 }, 0.5); await sleep(0.3); await turn({}, 0.45); break;
+      default: await showHeld(car, side, {}); await sleep(0.3);
     }
     await putBack(side, car);
   }

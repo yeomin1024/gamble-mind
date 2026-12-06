@@ -1,0 +1,28 @@
+{
+  "version": "v1.0.0",
+  "note": "v1.5.0 basic hand data (user 2026-12-06 \"1번으로 하자 기본 작업부터 해\"). poses: per finger [curl joint 1, joint 2, joint 3, side] in degrees added to the relaxed rest hand (side = fingers together / thumb swing across the palm). grips: per prop — the pose that closes on it, the hand orientation while holding (roll = thumb up / palm inward, pitch = fingers up, yaw = fingers inward, degrees) and the grab point in the prop's box (0..1 on x, y, z; y 0 = bottom). The pose editor (next step) writes this same file.",
+  "poses": {
+    "open":  { "thumb": [0, 0, 0, 0],      "index": [0, 0, 0, 0],    "middle": [0, 0, 0, 0],    "ring": [0, 0, 0, 0],    "pinky": [0, 0, 0, 0] },
+    "grip":  { "thumb": [30, 20, 20, 10],  "index": [50, 70, 45, 5], "middle": [55, 72, 45, 0], "ring": [58, 72, 45, 5], "pinky": [62, 72, 45, 8] },
+    "pinch": { "thumb": [10, 10, 20, 30],  "index": [38, 40, 25, 0], "middle": [45, 60, 35, 0], "ring": [62, 75, 45, 4], "pinky": [70, 80, 50, 6] },
+    "press": { "thumb": [0, 5, 5, -15],    "index": [50, 70, 45, 5], "middle": [55, 72, 45, 0], "ring": [58, 72, 45, 5], "pinky": [62, 72, 45, 8] },
+    "point": { "thumb": [30, 20, 20, 10],  "index": [0, 4, 4, 0],    "middle": [80, 95, 60, 0], "ring": [82, 95, 60, 5], "pinky": [85, 95, 60, 8] },
+    "cup":   { "thumb": [20, 15, 10, 20],  "index": [25, 30, 20, 4], "middle": [25, 32, 22, 0], "ring": [28, 35, 22, 4], "pinky": [32, 38, 25, 6] }
+  },
+  "grips": {
+    "taser":           { "pose": "grip",  "orient": { "roll": 80, "pitch": 0, "yaw": 0 },  "at": [0.5, 0.5, 0.5] },
+    "remote":          { "pose": "press", "orient": { "roll": 15, "pitch": 0, "yaw": 0 },  "at": [0.5, 0.6, 0.5] },
+    "magnifier":       { "pose": "grip",  "orient": { "roll": 60, "pitch": 0, "yaw": 0 },  "at": [0.5, 0.5, 0.5] },
+    "signal_blocker":  { "pose": "grip",  "orient": { "roll": 10, "pitch": 0, "yaw": 0 },  "at": [0.5, 0.75, 0.5] },
+    "alarm_switch":    { "pose": "grip",  "orient": { "roll": 10, "pitch": 0, "yaw": 0 },  "at": [0.5, 0.75, 0.5] },
+    "short_circuiter": { "pose": "grip",  "orient": { "roll": 10, "pitch": 0, "yaw": 0 },  "at": [0.5, 0.75, 0.5] },
+    "device_detector": { "pose": "grip",  "orient": { "roll": 80, "pitch": 0, "yaw": 0 },  "at": [0.5, 0.5, 0.5] },
+    "block_sticker":   { "pose": "pinch", "orient": { "roll": 0, "pitch": 0, "yaw": 0 },   "at": [0.5, 1.0, 0.5] },
+    "polygraph":       { "pose": "open",  "orient": { "roll": 0, "pitch": 0, "yaw": 0 },   "at": [0.5, 1.0, 0.5] },
+    "glass":           { "pose": "cup",   "orient": { "roll": 85, "pitch": 0, "yaw": 0 },  "at": [0.5, 0.45, 0.5] },
+    "bottle":          { "pose": "grip",  "orient": { "roll": 85, "pitch": 0, "yaw": 0 },  "at": [0.5, 0.4, 0.5] },
+    "lighter":         { "pose": "grip",  "orient": { "roll": 85, "pitch": 0, "yaw": 0 },  "at": [0.5, 0.45, 0.5] },
+    "cigarette_pack":  { "pose": "cup",   "orient": { "roll": 10, "pitch": 0, "yaw": 0 },  "at": [0.5, 0.8, 0.5] },
+    "notebook":        { "pose": "pinch", "orient": { "roll": 0, "pitch": 0, "yaw": 0 },   "at": [0.5, 1.0, 0.5] }
+  }
+}

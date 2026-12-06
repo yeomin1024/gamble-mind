@@ -1,4 +1,6 @@
-// VERSION: v1.4.0 — 2026-12-06 — automatic table view while I choose an item/object, closer overview, live hands/opponent (actors for
+// VERSION: v1.5.0 — 2026-12-06 — loads data/hand_grips.json (finger poses + grips) for both actors; the opponent's hands run on the
+//   game clock; the seat camera leans with my body when I reach my far board
+// v1.4.0 — 2026-12-06 — automatic table view while I choose an item/object, closer overview, live hands/opponent (actors for
 //   item scenes), board-object menu (딴짓하기 / 1회용 속임수), description box bottom-left (play.js, hands.js, opponent.js, rules.js)
 // v1.3.0 — 2026-12-06 — blue hover glow (post.js highlight), item description at the bottom centre, flashing usable frames / inspection X / engraved cheat cells (play.js), tall board objects at the back (arrange.js), mask chin + strap (opponent.js)
 // v1.2.0 — 2026-12-06 — rigged prisoner seated (white mask, scars) + my hands with a bracelet (web/opponent.js, web/hands.js, web/rig.js)
@@ -32,7 +34,7 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.4.0';
+export const VERSION = 'v1.5.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -131,10 +133,12 @@ async function main() {
   const t0 = performance.now();
   log('LOAD', { stage: 'start', version: VERSION, ua: navigator.userAgent.split(') ')[0] + ')' });
   status('좌표 데이터 읽는 중…', 0.03);
-  const [layout, props, contract, items, cuffs, arrangement] = await Promise.all([
+  const [layout, props, contract, items, cuffs, arrangement, grips] = await Promise.all([
     getJSON('data/layout.json'), getJSON('data/room_props.json'), getJSON('data/game_contract.json'), getJSON('data/table_items.json'),
     getJSON('data/ceiling_cuffs.json'), getJSON('data/table_arrangement.json'),
+    getJSON('data/hand_grips.json').catch(e => { log('LOAD', { stage: 'hand_grips', error: e.message, next: 'hands keep the rest pose' }, 'WARNING'); return null; }),
   ]);
+  log('LOAD', { stage: 'hand_grips', version: grips?.version || '-', poses: grips ? Object.keys(grips.poses).join('/') : '-', grips: grips ? Object.keys(grips.grips).length : 0 });
   log('LOAD', { stage: 'data', layout_version: layout.version, slots: layout.slots.length, item_slots: layout.slots.filter(s => s.prop).length, cards: layout.cards.length, monitors: layout.monitors.length, room_props: props.length, item_types: Object.keys(items).length, ceiling_cuff_bundles: cuffs.length });
 
   status('재질 이미지 확인 중…', 0.06);
@@ -215,10 +219,10 @@ async function main() {
     log('BUILD', { step: 'opponent_chair', shifted_z: OPPONENT.chairShift, parts: moved });
     timed('BUILD', 'opponent_scars', () => scarAndGrime(person, opp.bones, log));
     if (opp.ok) timed('BUILD', 'mask', () => fitMask(person, opp.bones, (w, h) => buildMask({ front: imgs.maskFront, height: imgs.maskHeight, inside: imgs.maskInside, twine: imgs.maskTwine, surface: imgs.maskSurface }, texOf, log, w, h), log));
-    oppActor = makeOppActor(opp.bones, log);
+    oppActor = makeOppActor(opp.bones, log, undefined, grips);
   }
   const hands = timed('BUILD', 'player_hands', () => placeHands(handsModel, log));
-  if (hands) { scene.add(hands.group); handsActor = makeHandsActor(hands, log); try { addBracelet(hands, { leather: imgs.cupLeather, brass: imgs.cupRim }, texOf, log); } catch (e) { log('BUILD', { step: 'bracelet', result: 'failed', error: e.message, at: (e.stack || '').split('\n').slice(1, 4).join(' | '), next: 'hands shown without it' }, 'WARNING'); } }
+  if (hands) { scene.add(hands.group); handsActor = makeHandsActor(hands, log, undefined, grips); try { addBracelet(hands, { leather: imgs.cupLeather, brass: imgs.cupRim }, texOf, log); } catch (e) { log('BUILD', { step: 'bracelet', result: 'failed', error: e.message, at: (e.stack || '').split('\n').slice(1, 4).join(' | '), next: 'hands shown without it' }, 'WARNING'); } }
   log('BUILD', { step: 'credits', opponent: person ? OPPONENT.credit : '-', hands: handsModel ? HANDS.credit : '-' });
   const diceKit = makeDiceKit({ faces: imgs.diceFaces, bone: imgs.diceBone, leather: imgs.cupLeather, inside: imgs.cupInside, rim: imgs.cupRim }, (im, o) => makeTex(im, { aniso, ...o }), log);
   const c = W.check;
@@ -455,6 +459,7 @@ async function main() {
     qSeat.setFromEuler(eSeat);
     cam.position.lerpVectors(seatEye, overEye, b);
     cam.position.x += Math.sin(t * 0.37) * 0.006 * breathe; cam.position.y += Math.sin(t * 0.8) * 0.004 * breathe;
+    if (handsActor?.lean) cam.position.addScaledVector(handsActor.lean, 0.85 * (1 - b));   // v1.5.0 I lean over the table to reach my far board
     cam.quaternion.slerpQuaternions(qSeat, over.quat, b);
     cam.fov = THREE.MathUtils.lerp(seatVfov(cam.aspect) * look.zoom, over.vfov, b);
     if (window.__gm?.freeCam) {   // debug/screenshot hook: { pos:[x,y,z], target:[x,y,z], fov }
@@ -468,7 +473,7 @@ async function main() {
     const view = b > 0.995 ? 'whole_table' : b < 0.005 ? 'seat' : null;
     if (view && view !== lastView) { log('CAMERA', { view, fov: cam.fov, eye: cam.position.toArray().map(v => +v.toFixed(2)).join(',') }); lastView = view; }
 
-    if (oppActor) oppActor.update(t * (reduce ? 0 : 1), dt);
+    if (oppActor) oppActor.update(t * (reduce ? 0 : 1), dt * (window.__gm?.slow || 1));   // v1.5.0 game clock (hand blends match the scene timing)
     if (handsActor) handsActor.update(dt * (window.__gm?.slow || 1));
     autoView(dt);
 
