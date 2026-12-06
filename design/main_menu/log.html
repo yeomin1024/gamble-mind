@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<!-- VERSION: v0.3.0 — 2026-12-06 — 게임 로그 화면 목업 (숫자는 예시) -->
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="sub.css"><style>
+.stats{position:absolute;left:130px;top:196px;display:flex;gap:20px}
+.stat{width:396px;height:104px;padding:14px 22px}
+.stat small{display:block;font-family:"NanumGothicCoding";font-size:17px;letter-spacing:3px;color:#8a7558}
+.stat b{font-family:"Black Han Sans";font-weight:400;font-size:40px;color:#e8d6b2}
+.stat b em{font-style:normal;font-size:24px;color:#a48e70;margin-left:8px}
+.ex{position:absolute;right:130px;top:166px;font-family:"NanumGothicCoding";font-size:16px;color:#5d4c38}
+.filter{position:absolute;left:130px;top:338px;display:flex;gap:10px}
+.filter span{padding:6px 16px;font-size:19px;border:2px solid #4b3826;border-radius:4px;color:#8a7558}
+.filter span.on{border-color:#a2774a;color:#f3dfb8;background:#2e2014}
+.list{position:absolute;left:130px;top:392px;width:640px}
+.row{height:66px;margin-bottom:8px;display:grid;grid-template-columns:26px 74px 1fr 64px 70px;align-items:center;gap:12px;padding:0 18px;font-size:20px;color:#a48e70}
+.row .d{font-family:"NanumGothicCoding";font-size:16px;color:#7a6550;line-height:1.3}
+.row .g{font-family:"Black Han Sans";font-size:24px;color:#c9b08a}
+.row .lv{font-family:"NanumGothicCoding";font-size:17px}
+.row .res{font-family:"Black Han Sans";font-size:28px;text-align:right}
+.row.on{transform:translateX(12px)} .row.on .g{color:#f3dfb8}
+.detail{left:812px;top:332px;width:978px;height:640px}
+.dh{display:flex;align-items:baseline;gap:18px;font-size:20px}
+.dh b{font-family:"Black Han Sans";font-weight:400;font-size:34px;color:#5dff7c}
+table{width:100%;margin-top:18px;border-collapse:collapse;font-size:19px}
+th{font-family:"NanumGothicCoding";font-weight:400;font-size:16px;color:#46c060;text-align:left;padding:6px 8px;border-bottom:1px solid #1f6a30}
+td{padding:7px 8px;border-bottom:1px solid rgba(40,120,60,.25)}
+td.c{color:#ffd27a;text-shadow:0 0 6px rgba(255,200,90,.5)}
+tr.void td{color:#4f8f5c}
+.sum{position:absolute;left:28px;right:28px;bottom:20px;font-size:19px;color:#7fe596;border-top:1px dashed #1f6a30;padding-top:10px}
+</style></head><body><div class="spot"></div><div class="grain"></div>
+<div class="top"><h1>게임 로그</h1><span class="step">지난 매치 기록</span><span class="logo">GAMBLE <b>MIND</b></span></div><div class="line"></div>
+<div class="ex">※ 화면 숫자는 예시 데이터</div>
+<div class="stats">
+ <div class="stat plate"><small>전적</small><b>12전 <span class="win">7승</span> <span class="lose">5패</span></b></div>
+ <div class="stat plate"><small>승률</small><b>58<em>%</em></b></div>
+ <div class="stat plate"><small>밝혀내기 적중</small><b>9<em>/ 14번</em></b></div>
+ <div class="stat plate"><small>들킨 속임수</small><b>4<em>번</em></b></div>
+</div>
+<div class="filter"><span class="on">전체</span><span>블라인드 다이스</span><span>개수 한정 가위바위보</span></div>
+<div class="list">
+ <div class="row plate on"><span class="led r"></span><span class="d">12-06<br>21:14</span><span class="g">개수 한정 가위바위보</span><span class="lv">AI-중</span><span class="res win">승</span></div>
+ <div class="row plate"><span class="led"></span><span class="d">12-06<br>20:41</span><span class="g">블라인드 다이스</span><span class="lv">AI-상</span><span class="res lose">패</span></div>
+ <div class="row plate"><span class="led"></span><span class="d">12-05<br>23:02</span><span class="g">개수 한정 가위바위보</span><span class="lv">AI-상</span><span class="res lose">패</span></div>
+ <div class="row plate"><span class="led"></span><span class="d">12-05<br>22:30</span><span class="g">블라인드 다이스</span><span class="lv">AI-중</span><span class="res win">승</span></div>
+ <div class="row plate"><span class="led"></span><span class="d">12-05<br>21:55</span><span class="g">개수 한정 가위바위보</span><span class="lv">AI-하</span><span class="res win">승</span></div>
+ <div class="row plate"><span class="led"></span><span class="d">12-04<br>19:12</span><span class="g">개수 한정 가위바위보</span><span class="lv">AI-중</span><span class="res win">승</span></div>
+ <div class="row plate" style="opacity:.5"><span class="led"></span><span class="d">12-04<br>18:40</span><span class="g">블라인드 다이스</span><span class="lv">AI-하</span><span class="res win">승</span></div>
+</div>
+<div class="crt detail"><div class="s">
+ <div class="dh"><b>#12 · 승</b><span>개수 한정 가위바위보 · AI-중 · 12-06 21:14 · 8판 (무효 1)</span></div>
+ <table>
+  <tr><th>판</th><th>먼저 낸 쪽</th><th>나</th><th>상대</th><th>속임수·스킬</th><th>결과</th><th>생명력 나/상대</th></tr>
+  <tr><td>1</td><td>상대</td><td>바위</td><td>가위</td><td class="c">내 속임수 (모자)</td><td class="win">승</td><td>5 / 4</td></tr>
+  <tr><td>2</td><td>나</td><td>보</td><td>가위</td><td>—</td><td class="lose">패</td><td>4 / 4</td></tr>
+  <tr class="void"><td>3</td><td>상대</td><td>가위</td><td>보</td><td class="c">상대 밝혀내기 ★적중</td><td>무효</td><td>4 / 4</td></tr>
+  <tr><td>3</td><td>상대</td><td>바위</td><td>바위</td><td>—</td><td>비김</td><td>4 / 4</td></tr>
+  <tr><td>4</td><td>나</td><td>가위</td><td>보</td><td class="c">내 바꿔치기</td><td class="win">승</td><td>4 / 3</td></tr>
+  <tr><td>5</td><td>상대</td><td>보</td><td>바위</td><td class="c">2칸 걸기 (나)</td><td class="win">승</td><td>4 / 1</td></tr>
+  <tr><td>6</td><td>나</td><td>바위</td><td>보</td><td class="c">거짓말탐지기 → 썼다</td><td class="lose">패</td><td>3 / 1</td></tr>
+  <tr><td>7</td><td>상대</td><td>가위</td><td>보</td><td>—</td><td class="win">승</td><td>3 / 0</td></tr>
+ </table>
+ <div class="sum">내 속임수 3번 · 들킴 1번 · 상대 딴짓 2번 · 밝혀내기 1/1</div>
+</div></div>
+<div class="foot"><span><kbd>↑↓</kbd>매치</span><span><kbd>←→</kbd>게임 거르기</span><span><kbd>Esc</kbd>메인 화면</span><span class="r">기록은 이 기기에만 저장</span></div>
+</body></html>

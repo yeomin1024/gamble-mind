@@ -1,0 +1,27 @@
+/* VERSION: v0.3.0 — 2026-12-06 — 하위 화면(게임 로그·설정·크레딧) 공통 꼴 */
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1920px;height:1080px;overflow:hidden;background:#000;font-family:"Gowun Dodum";color:#d9c7a3;position:relative}
+.spot{position:absolute;inset:0;background:radial-gradient(ellipse 42% 55% at 50% 30%,rgba(255,170,80,.08),transparent 70%)}
+.grain{position:absolute;inset:0;opacity:.07;background-image:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 3px)}
+.top{position:absolute;left:130px;right:130px;top:64px;display:flex;align-items:flex-end}
+.top h1{font-family:"Black Han Sans";font-weight:400;font-size:64px;letter-spacing:6px;color:#e8d6b2}
+.top .step{margin-left:28px;margin-bottom:12px;font-family:"NanumGothicCoding";font-size:20px;color:#8a7558;letter-spacing:3px}
+.top .logo{margin-left:auto;font-family:"Black Han Sans";font-size:30px;letter-spacing:4px;color:#6b5a46}
+.top .logo b{font-weight:400;color:#ff3b30;text-shadow:0 0 10px rgba(255,40,30,.6)}
+.line{position:absolute;left:130px;right:130px;top:156px;height:2px;background:linear-gradient(90deg,#4b3826,#2a1e14 70%,transparent)}
+.sec{position:absolute;font-family:"NanumGothicCoding";font-size:19px;letter-spacing:4px;color:#8a7558}
+.plate{background:linear-gradient(180deg,#3a2c20,#21170f);border:2px solid #4b3826;border-radius:4px;box-shadow:inset 0 2px 0 rgba(255,220,170,.06),0 6px 14px rgba(0,0,0,.8)}
+.plate.on{background:linear-gradient(180deg,#5a4229,#2e2014);border-color:#a2774a;box-shadow:0 0 26px rgba(255,170,80,.2),0 8px 18px rgba(0,0,0,.8)}
+.led{display:inline-block;width:16px;height:16px;border-radius:50%;background:#2b0d0b;box-shadow:inset 0 1px 2px #000;flex:none}
+.led.r{background:#ff3326;box-shadow:0 0 10px #ff2a1f,0 0 22px rgba(255,40,30,.8)}
+.led.g{background:#3dff63;box-shadow:0 0 10px #2cff55,0 0 22px rgba(60,255,90,.6)}
+.crt{position:absolute;border-radius:20px;padding:16px;background:linear-gradient(160deg,#3d2f22,#1b130c);border:3px solid #5a4430;box-shadow:inset 0 0 0 5px #120c07,0 16px 30px rgba(0,0,0,.85)}
+.crt>.s{position:relative;width:100%;height:100%;border-radius:26px/20px;overflow:hidden;padding:22px 28px;background:radial-gradient(ellipse,#0b2410,#030a04 85%);box-shadow:inset 0 0 40px #000;color:#9dffad;text-shadow:0 0 6px rgba(60,255,90,.55)}
+.crt>.s::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.33) 0 2px,transparent 2px 4px);pointer-events:none}
+.mono{font-family:"NanumGothicCoding"}
+.foot{position:absolute;left:0;right:0;bottom:0;height:60px;display:flex;align-items:center;padding:0 130px;gap:40px;font-family:"NanumGothicCoding";font-size:19px;color:#8a7558;letter-spacing:2px}
+.foot kbd{display:inline-block;padding:2px 10px;margin-right:8px;border:1px solid #6a5238;border-radius:3px;color:#d7b98e;background:#1c140d;font-family:inherit}
+.foot .r{margin-left:auto;color:#5d4c38}
+.btn{display:flex;align-items:center;justify-content:center;gap:12px;font-family:"Black Han Sans";font-size:28px;color:#c9b08a}
+.btn.red{background:linear-gradient(180deg,#7a1d15,#430d09);border:2px solid #c2422f;border-radius:4px;color:#ffe0d0;box-shadow:0 0 26px rgba(255,50,30,.28),0 8px 18px rgba(0,0,0,.8)}
+.win{color:#5dff7c;text-shadow:0 0 8px rgba(60,255,90,.6)} .lose{color:#ff4b3e;text-shadow:0 0 8px rgba(255,40,30,.6)}

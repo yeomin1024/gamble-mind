@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- VERSION: v0.1.0 — 2026-12-06 — 메인 메뉴 설계도 (구역·치수·동작) -->
+<!-- VERSION: v0.3.0 — 2026-12-06 — 메인 메뉴 설계도 · 멀티플레이(개발 중 잠금) 추가 -->
 <html lang="ko"><head><meta charset="utf-8"><style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{width:1920px;height:1080px;background:#0f1a24;color:#cfe3f2;font-family:"Gowun Dodum";overflow:hidden;
@@ -14,8 +14,10 @@ h1{position:absolute;left:40px;top:34px;font-family:"Black Han Sans";font-size:4
 .z.grn{border-color:#4ef070;color:#b4ffc2}
 .z.amb{border-color:#f0b860;color:#ffe0aa}
 .n{position:absolute;width:34px;height:34px;border-radius:50%;background:#f0b860;color:#1a1208;font-family:"Black Han Sans";font-size:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px #0f1a24}
-.it{position:absolute;left:98px;width:420px;height:69px;border:2px solid #f0b860;display:flex;align-items:center;padding-left:58px;font-family:"Black Han Sans";font-size:30px;color:#ffe0aa;background:rgba(240,184,96,.06)}
+.it{position:absolute;left:98px;width:420px;height:60px;border:2px solid #f0b860;display:flex;align-items:center;padding-left:58px;font-family:"Black Han Sans";font-size:30px;color:#ffe0aa;background:rgba(240,184,96,.06)}
 .it i{position:absolute;left:22px;width:14px;height:14px;border-radius:50%;border:2px solid #ff5a4e}
+.it.lock{border-color:#59718a;color:#59718a;background:repeating-linear-gradient(135deg,rgba(89,113,138,.15) 0 8px,transparent 8px 16px)}.it.lock i{border-color:#59718a}
+.it .st{position:absolute;left:210px;font-family:"Black Han Sans";font-size:18px;color:#ff8a80;border:2px solid #ff5a4e;padding:0 8px;transform:rotate(-6deg)}
 .it.on{left:112px;background:rgba(240,184,96,.18)}.it.on i{background:#ff5a4e;box-shadow:0 0 10px #ff5a4e}
 .it em{position:absolute;right:16px;font-style:normal;font-family:"NanumGothicCoding";font-size:15px;color:#c9a46a;letter-spacing:2px}
 .dim{position:absolute;font-family:"NanumGothicCoding";font-size:14px;color:#8fb2cc}
@@ -38,16 +40,17 @@ h1{position:absolute;left:40px;top:34px;font-family:"Black Han Sans";font-size:4
  <div class="z solid" style="left:98px;top:90px;width:490px;height:250px"><b style="font-family:'Black Han Sans';font-size:56px;line-height:1;color:#e9f3fb;font-weight:400">GAMBLE<br><span style="color:#ff5a4e">MIND</span></b><div style="margin-top:12px">속이거나, <span style="color:#ff8a80">들키거나.</span></div></div>
  <div class="n" style="left:80px;top:72px">1</div>
  <!-- 메뉴 -->
- <div class="it on" style="top:390px"><i></i>게임 시작<em>START</em></div>
- <div class="it" style="top:474px"><i></i>게임 로그<em>LOG</em></div>
- <div class="it" style="top:558px"><i></i>설정<em>SETTINGS</em></div>
- <div class="it" style="top:642px"><i></i>크레딧<em>CREDIT</em></div>
- <div class="n" style="left:80px;top:372px">2</div>
- <div class="n" style="left:552px;top:392px">3</div>
- <div class="dim" style="left:98px;top:716px">판 420×69 (실제 560×92) · 간격 15 (20)</div>
+ <div class="it on" style="top:380px"><i></i>게임 시작<em>START</em></div>
+ <div class="it lock" style="top:450px"><i></i>멀티플레이<span class="st">🔒 개발 중</span><em>MULTI</em></div>
+ <div class="it" style="top:520px"><i></i>게임 로그<em>LOG</em></div>
+ <div class="it" style="top:590px"><i></i>설정<em>SETTINGS</em></div>
+ <div class="it" style="top:660px"><i></i>크레딧<em>CREDIT</em></div>
+ <div class="n" style="left:80px;top:362px">2</div>
+ <div class="n" style="left:552px;top:382px">3</div>
+ <div class="dim" style="left:98px;top:728px">판 420×60 (실제 560×80) · 간격 10 (14)</div>
  <!-- CRT -->
  <div class="z grn solid" style="left:930px;top:225px;width:420px;height:330px;border-radius:18px">
-  <div style="font-family:'NanumGothicCoding'">▶ SELECT 01/04</div>
+  <div style="font-family:'NanumGothicCoding'">▶ SELECT 01/05</div>
   <div style="font-family:'Black Han Sans';font-size:30px;margin:6px 0">고른 메뉴 이름</div>
   <div>메뉴 설명 2~3줄</div>
   <svg width="396" height="70" style="position:absolute;left:10px;bottom:46px"><polyline fill="none" stroke="#4ef070" stroke-width="2.5" points="0,40 110,40 120,12 130,62 140,40 260,40 270,8 280,66 290,40 396,40"/></svg>
@@ -66,7 +69,7 @@ h1{position:absolute;left:40px;top:34px;font-family:"Black Han Sans";font-size:4
 
 <div class="notes">
  <div class="c"><b><span>1</span>제목 로고</b><p>GAMBLE = 낡은 아이보리 글자(벗겨진 결) · MIND = 빨간 네온, 글자 하나가 가끔 꺼짐(고장 난 간판) · 아래 한 줄 "속이거나, 들키거나."</p></div>
- <div class="c"><b><span>2</span>메뉴 4개 = 녹슨 금속 명판</b><p>게임 시작 · 게임 로그 · 설정 · 크레딧. 테이블 테두리와 같은 나무·철 재질, 양 끝 리벳. 한글 크게, 영어 작게.</p></div>
+ <div class="c"><b><span>2</span>메뉴 5개 = 녹슨 금속 명판</b><p>게임 시작 · <span style="color:#ff8a80">멀티플레이(🔒 개발 중 — 회색, 고를 수 없음, ↑↓ 도 건너뜀)</span> · 게임 로그 · 설정 · 크레딧. 테이블 테두리와 같은 나무·철 재질, 양 끝 리벳. 한글 크게, 영어 작게.</p></div>
  <div class="c"><b><span>3</span>고른 메뉴</b><p>오른쪽으로 18px 밀림 + 판이 밝아짐(펜던트 빛) + 왼쪽 <span style="color:#ff8a80">빨간 LED</span>(팔찌 LED 색) 켜짐. 바뀔 때 릴레이 '딸깍' 소리.</p></div>
  <div class="c" style="border-color:#4ef070;background:rgba(78,240,112,.06)"><b style="color:#b4ffc2"><span style="background:#4ef070">4</span>CRT 설명 화면</b><p>테이블 모니터와 같은 초록 인광. 고른 메뉴 이름·설명이 바뀌어 뜸. 아래 심전도 + 생명력(나 초록 · 상대 빨강) — 게임 화면 미리 보기.</p></div>
  <div class="c"><b><span>5</span>조작 안내 줄</b><p>키보드·마우스 둘 다. 마우스를 올리면 고른 메뉴가 바뀜. 오른쪽 끝에 버전과 '실제 돈과 관계없음'.</p></div>

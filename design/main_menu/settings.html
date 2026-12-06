@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!-- VERSION: v0.3.0 — 2026-12-06 — 설정 화면 목업 (게임 탭 = 지금 웹판 설정 항목) -->
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="sub.css"><style>
+.tabs{position:absolute;left:130px;top:200px;width:330px}
+.tab{height:104px;margin-bottom:14px;padding:16px 22px 0 56px;position:relative}
+.tab .led{position:absolute;left:22px;top:22px}
+.tab b{display:block;font-family:"Black Han Sans";font-weight:400;font-size:32px;color:#a48e70}
+.tab small{font-size:17px;color:#6b5a46}
+.tab.on{transform:translateX(14px)} .tab.on b{color:#f3dfb8;text-shadow:0 0 12px rgba(255,190,110,.4)} .tab.on small{color:#c9a46a}
+.items{position:absolute;left:520px;top:200px;width:760px}
+.it{height:100px;margin-bottom:14px;display:flex;align-items:center;padding:0 26px;gap:18px}
+.it .n{flex:1}
+.it .n b{display:block;font-family:"Black Han Sans";font-weight:400;font-size:30px;color:#c9b08a}
+.it .n small{font-size:17px;color:#7a6550}
+.it .k{font-family:"NanumGothicCoding";font-size:17px;color:#7a6550;border:1px solid #4b3826;padding:1px 8px;border-radius:3px}
+.it.on .n b{color:#f3dfb8}
+/* 토글 스위치 = 낡은 전기 스위치 */
+.sw{width:118px;height:50px;border-radius:6px;background:#140e09;border:2px solid #4b3826;position:relative;box-shadow:inset 0 2px 6px #000}
+.sw::before{content:"";position:absolute;top:4px;left:4px;width:52px;height:38px;border-radius:4px;background:linear-gradient(180deg,#6a5238,#3a2c20);box-shadow:0 2px 3px #000}
+.sw span{position:absolute;top:12px;font-family:"NanumGothicCoding";font-size:17px}
+.sw.off span{right:14px;color:#6b5a46} .sw.off span::after{content:"끔"}
+.sw.on::before{left:60px;background:linear-gradient(180deg,#a2774a,#5a4229)}
+.sw.on span{left:14px;color:#5dff7c;text-shadow:0 0 6px #2cff55} .sw.on span::after{content:"켬"}
+.seg{display:flex;border:2px solid #4b3826;border-radius:4px;overflow:hidden}
+.seg span{width:60px;height:46px;display:flex;align-items:center;justify-content:center;font-family:"Black Han Sans";font-size:24px;color:#7a6550;background:#1c140d}
+.seg span.on{background:#5a4229;color:#f3dfb8}
+.desc{left:1320px;top:200px;width:470px;height:470px}
+.desc .h{font-family:"NanumGothicCoding";font-size:19px;color:#46ff6a;letter-spacing:2px}
+.desc .t{font-family:"Black Han Sans";font-size:40px;color:#5dff7c;margin:10px 0 14px}
+.desc p{font-size:21px;line-height:1.6}
+.desc .warn{margin-top:16px;color:#ffd27a;text-shadow:0 0 6px rgba(255,200,90,.5)}
+.bottom{position:absolute;left:520px;top:900px;display:flex;gap:18px}
+.bottom .btn{height:74px}
+.ok{position:absolute;right:130px;top:900px;width:300px;height:74px}
+</style></head><body><div class="spot"></div><div class="grain"></div>
+<div class="top"><h1>설정</h1><span class="step">SETTINGS</span><span class="logo">GAMBLE <b>MIND</b></span></div><div class="line"></div>
+<div class="tabs">
+ <div class="tab plate on"><span class="led r"></span><b>게임</b><small>보기·시간 제한·기본 난이도</small></div>
+ <div class="tab plate"><span class="led"></span><b>상대 행동</b><small>AI 스킬 10가지 켜기·끄기</small></div>
+ <div class="tab plate"><span class="led"></span><b>화면</b><small>밝기·깜박임·노이즈 줄이기</small></div>
+ <div class="tab plate"><span class="led"></span><b>소리</b><small>전체·효과음·배경음</small></div>
+ <div class="tab plate"><span class="led"></span><b>조작</b><small>키 안내 (S·F·G·B·R…)</small></div>
+</div>
+<div class="items">
+ <div class="it plate on"><div class="n"><b>3D 방</b><small>도박방 안에서 게임 · 끄면 2D 테이블</small></div><span class="k">V</span><div class="sw on"><span></span></div></div>
+ <div class="it plate"><div class="n"><b>시야 제한</b><small>상대 쪽이 어둡게 보임</small></div><div class="sw off"><span></span></div></div>
+ <div class="it plate"><div class="n"><b>턴 시간 제한 30초</b><small>시간이 지나면 저절로 냄</small></div><div class="sw on"><span></span></div></div>
+ <div class="it plate"><div class="n"><b>기본 난이도</b><small>게임 선택 화면의 처음 값</small></div><div class="seg"><span>하</span><span class="on">중</span><span>상</span></div></div>
+ <div class="it plate"><div class="n"><b>규칙 보기</b><small>스킬·판 규칙 전체</small></div><span class="k">H</span><div class="btn plate" style="width:118px;height:50px;font-size:22px">열기</div></div>
+</div>
+<div class="crt desc"><div class="s">
+ <div class="h">▶ 게임 › 3D 방</div>
+ <div class="t">3D 방 · 켬</div>
+ <p>녹슨 도박방 3D 모델 안의<br>테이블에서 게임한다.<br>끄면 위에서 본 2D 테이블.</p>
+ <p class="warn">⚠ 지금 3D 방은<br>개수 한정 가위바위보만.<br>블라인드 다이스는 2D 로.</p>
+</div></div>
+<div class="bottom"><div class="btn plate" style="width:250px">기본값으로</div></div>
+<div class="btn red ok">적용 ✓</div>
+<div class="foot"><span><kbd>↑↓</kbd>항목</span><span><kbd>←→</kbd>값 바꾸기</span><span><kbd>Tab</kbd>탭</span><span><kbd>Esc</kbd>메인 화면</span><span class="r">설정은 이 기기에 저장</span></div>
+</body></html>

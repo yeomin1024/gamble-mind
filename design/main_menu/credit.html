@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- VERSION: v0.3.0 — 2026-12-06 — 크레딧 화면 목업 (위로 천천히 흐름 · 제작자 이름은 자리만) -->
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="sub.css"><style>
+.lamp{position:absolute;left:50%;top:0;width:1100px;height:1080px;margin-left:-550px;background:radial-gradient(ellipse 50% 60% at 50% 0%,rgba(255,175,90,.16),transparent 70%)}
+.cord{position:absolute;left:50%;top:0;width:2px;height:70px;background:#3a2c20}
+.bulb{position:absolute;left:50%;top:66px;width:90px;height:40px;margin-left:-45px;border-radius:45px 45px 8px 8px;background:linear-gradient(180deg,#5a4229,#2a1e14);box-shadow:0 18px 40px rgba(255,180,90,.45)}
+.bulb::after{content:"";position:absolute;left:33px;top:34px;width:24px;height:14px;border-radius:0 0 12px 12px;background:#ffd590;box-shadow:0 0 20px #ffb45a,0 0 50px rgba(255,170,80,.7)}
+.roll{position:absolute;left:0;right:0;top:180px;bottom:80px;overflow:hidden;
+ -webkit-mask:linear-gradient(180deg,transparent 0,#000 14%,#000 82%,transparent 100%)}
+.col{position:absolute;left:50%;top:40px;width:900px;margin-left:-450px;text-align:center}
+.logo2{font-family:"Black Han Sans";font-size:96px;letter-spacing:8px;color:#d9c7a3;line-height:1}
+.logo2 b{font-weight:400;color:#ff3b30;text-shadow:0 0 10px #ff2a1f,0 0 30px rgba(255,40,30,.6)}
+.tg{font-family:"NanumMyeongjo";font-size:26px;color:#b49a78;letter-spacing:6px;margin:16px 0 70px}
+.blk{margin-bottom:56px}
+.blk h3{font-family:"NanumGothicCoding";font-weight:400;font-size:20px;letter-spacing:6px;color:#8a7558;margin-bottom:14px}
+.blk h3::before,.blk h3::after{content:"";display:inline-block;width:60px;height:1px;background:#4b3826;vertical-align:middle;margin:0 18px}
+.blk p{font-size:30px;color:#e8d6b2;line-height:1.5}
+.blk p small{display:block;font-size:20px;color:#8a7558}
+.ph{color:#6b5a46;border:1px dashed #4b3826;padding:0 14px}
+.cards{position:absolute;left:150px;top:560px;transform:rotate(-14deg)}
+.cards div,.cards2 div{position:absolute;width:150px;height:230px;border-radius:10px;background:linear-gradient(160deg,#5a3a2a,#2a170f);border:4px solid #2a1e14;box-shadow:0 14px 30px #000}
+.cards div::after,.cards2 div::after{content:"";position:absolute;inset:12px;border:2px solid rgba(201,160,110,.3);border-radius:6px}
+.cards2{position:absolute;right:300px;top:600px;transform:rotate(12deg)}
+.foot .skip{margin-left:auto}
+</style></head><body><div class="lamp"></div><div class="grain"></div>
+<div class="cord"></div><div class="bulb"></div>
+<div class="cards" style="opacity:.55"><div></div><div style="left:40px;top:-10px;transform:rotate(8deg)"></div></div>
+<div class="cards2" style="opacity:.45"><div></div><div style="left:-34px;top:10px;transform:rotate(-10deg)"></div></div>
+<div class="roll"><div class="col">
+ <div class="logo2">GAMBLE <b>MIND</b></div>
+ <div class="tg">속이거나, 들키거나.</div>
+ <div class="blk"><h3>기획 · 개발</h3><p><span class="ph">제작자 이름</span></p></div>
+ <div class="blk"><h3>3D 방 모델</h3><p>"The Room" — Delton Hulbert<small>Sketchfab · CC-BY-4.0 (텍스처 크기·재질 형식만 바꿈)</small></p></div>
+ <div class="blk"><h3>라이브러리</h3><p>three.js<small>MIT License</small></p></div>
+ <div class="blk"><h3>글꼴</h3><p>Black Han Sans · Gowun Dodum · 나눔명조 · 나눔고딕코딩<small>SIL Open Font License</small></p></div>
+ <div class="blk"><h3>안내</h3><p style="font-size:24px;color:#b49a78">연구·교육용 데모 — 실제 돈·현금화와 관계없습니다.</p></div>
+</div></div>
+<div class="foot"><span><kbd>Space</kbd>빠르게</span><span><kbd>Esc</kbd>메인 화면</span><span class="skip r">크레딧은 위로 천천히 흐름 · 끝나면 메인 화면</span></div>
+</body></html>
