@@ -1,4 +1,6 @@
-// VERSION: v1.6.1 — 2026-12-06 — usable (clickable-now) frames dark brass #6a4e2c at 0.75, grooves #3e2f21 (v1.6.0 #e2c88e still read as white)
+// VERSION: v1.7.0 — 2026-12-06 — in-use frame = one solid yellow line blinking on/off + ACTIVE sprite floating below the item;
+//   cheat sign = carved diamond + dot (not confusable with the X / ring marks); all lines & marks take strip images 72–78 (lines.js)
+// v1.6.1 — 2026-12-06 — usable (clickable-now) frames dark brass #6a4e2c at 0.75, grooves #3e2f21 (v1.6.0 #e2c88e still read as white)
 // v1.6.0 — 2026-12-06 — cards lie in pits as stacks (3 per type, PER_TYPE), yellow ACTIVE frame for items in use, simpler dried-blood
 //   engraving, warm-bone usable frames, spots by prop (arrangement.spots), the loser's shock helmet drops in zap(), seat offsets (DZ)
 // v1.5.0 — 2026-12-06 — hands really hold things: grab = open hand turns to the prop's grip orientation, comes down on its
@@ -48,6 +50,7 @@
 // '!' = a mark from 속임수/딴짓 this turn (red on a yellow sign, over the object). My own point = the red engraving under it (only I see it).
 // Research/educational build — no money, no cash-out.
 import * as THREE from 'three';
+import { stripUV } from './lines.js';
 import { log } from './log.js';
 import { GambleMatch, AiBrain, Phase, RULES, CARD_NAMES, CARD_KEYS, WHY_TEXT, DICE, MODE_NAMES } from './rules.js';
 import { CUP, DIE_SIZE } from './dice.js';
@@ -76,35 +79,42 @@ const MEMO = ['none', 'suspect', 'clear', 'point'];
 const MEMO_KO = { none: '표시 없음', suspect: '의심 (?)', clear: '아님 (✗)', point: '포인트 (붉은 원)' };
 const PER_TYPE = 3;   // v1.6.0 cards per type at the start (user "가위바위보 3종류 카드는 각각 3개씩"; was 6)
 
-export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, setDark, diceKit, mode: gameMode = 'dice', highlight = () => {}, actors = {}, log: _log = log }) {
+export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, setDark, diceKit, lineKit = null, mode: gameMode = 'dice', highlight = () => {}, actors = {}, log: _log = log }) {
   const table = W.table, top = layout.table.top_y;
+  lineKitRef = lineKit;   // v1.7.0 module-level marks (chalk / blood / engrave strokes, ACTIVE plate) read the strip images through it
   // ---------- mesh maps ----------
   const meshesOf = (prefix) => { const out = []; W.root.traverse(o => { if (o.isMesh && o.name.startsWith(prefix)) out.push(o); }); return out; };
   // v1.3.0 flashing frame (off until the thing is usable now): 4 thin bars round the slot, unlit white
   const frames = [];
   const makeFrame = (s, y, w, d) => {
     const g = new THREE.Group(); g.name = s.id + '_flash_frame'; g.visible = false;
-    const mat = new THREE.MeshBasicMaterial({ color: '#6a4e2c', transparent: true, opacity: 0, depthWrite: false, toneMapped: false });   // v1.6.1 dark brass (v1.6.0 #e2c88e still read as white)
+    // v1.6.1 dark brass (v1.6.0 #e2c88e still read as white) · v1.7.0 strip image 73 (line_usable_brass) when present
+    const mat = lineKit ? lineKit.mat('lineUsable', '#6a4e2c', { basic: true, opacity: 0 }) : new THREE.MeshBasicMaterial({ color: '#6a4e2c', transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
     const lw = 0.011;
     for (const [px, pz, sx, sz] of [[-w / 2, 0, lw, d + lw], [w / 2, 0, lw, d + lw], [0, -d / 2, w, lw], [0, d / 2, w, lw]]) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.002, sz), mat); b.position.set(px, 0, pz); b.renderOrder = 3; g.add(b); }
+      const geo = new THREE.BoxGeometry(sx, 0.002, sz); stripUV(geo);
+      const b = new THREE.Mesh(geo, mat); b.position.set(px, 0, pz); b.renderOrder = 3; g.add(b); }
     g.position.set(s.position[0], y + 0.0035, s.position[2]); table.add(g);
     const f = { g, mat, on: false }; frames.push(f); return f;
   };
-  // v1.4.0 "사용중인 아이템은 흰색 선이 동적으로": an item in use gets dashes running round its slot until it sinks
-  const dashes = [];
-  const makeDash = (s, y, w, d, n = 22) => {
+  // v1.4.0 "사용중인 아이템은 흰색 선이 동적으로": an item in use gets a frame round its slot until it sinks
+  // v1.7.0 (user 2026-12-06 "사용중 표시는 점선으로 하지말고 그냥 선으로 해 그리고 문구는 물건 아래에 띄우게 하고 · 텍스처 이미지 선으로
+  //   나왔다가 사라졌다가로 표시하면돼"): one solid yellow line (strip image 74 line_active_yellow when present) that blinks on/off
+  //   (BLINK s on, BLINK s off), and the ACTIVE plate floats just below the object (toward my seat, facing the camera), steady.
+  // (the list keeps its old name `dashes` — the e2e test and __gm read it)
+  const dashes = [], BLINK = 0.45;
+  const makeDash = (s, y, w, d) => {
     const g = new THREE.Group(); g.name = s.id + '_in_use_frame'; g.visible = false;
-    // v1.6.0 (user "아이템 사용 중은 노란색 영역선, 영역 안에 active 문구를 적절히 넣자"): yellow running dashes + an ACTIVE plate inside
-    const mat = new THREE.MeshBasicMaterial({ color: '#ffc61a', transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false });
-    const geo = new THREE.BoxGeometry(1, 0.002, 1), bars = [];
-    const lab = activeLabel(Math.min(w * 0.62, 0.2)); lab.position.set(0, 0.0005, (s.owner === 'opponent' ? -1 : 1) * (d / 2 - 0.034)); g.add(lab);
-    for (let i = 0; i < n; i++) { const b = new THREE.Mesh(geo, mat); b.renderOrder = 3; g.add(b); bars.push(b); }
+    const mat = lineKit ? lineKit.mat('lineActive', '#ffc61a', { basic: true, opacity: 0.95 }) : new THREE.MeshBasicMaterial({ color: '#ffc61a', transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false });
+    const line = new THREE.Group(); line.name = s.id + '_in_use_line'; g.add(line);
+    const lw = 0.012;
+    for (const [px, pz, sx, sz] of [[-w / 2, 0, lw, d + lw], [w / 2, 0, lw, d + lw], [0, -d / 2, w, lw], [0, d / 2, w, lw]]) {
+      const geo = new THREE.BoxGeometry(sx, 0.002, sz); stripUV(geo);
+      const b = new THREE.Mesh(geo, mat); b.position.set(px, 0, pz); b.renderOrder = 3; line.add(b); }
+    const lab = activeLabel(Math.min(w * 0.7, 0.16)); lab.position.set(0, 0.035, d / 2 - 0.025); g.add(lab);   // below the object as seen from my seat
     g.position.set(s.position[0], y + 0.004, s.position[2]); table.add(g);
-    const P = 2 * (w + d), seg = P / n * 0.55, lw = 0.012;
-    const at = (u) => { u = ((u % P) + P) % P; if (u < w) return [-w / 2 + u, -d / 2, 1]; u -= w; if (u < d) return [w / 2, -d / 2 + u, 0]; u -= d; if (u < w) return [w / 2 - u, d / 2, 1]; u -= w; return [-w / 2, d / 2 - u, 0]; };
-    const D = { g, on: false, update(t) { if (!D.on) { g.visible = false; return; } g.visible = true; const off = t * 0.12;
-      bars.forEach((b, i) => { const [x, z, horiz] = at(off + i * P / n + seg / 2); b.position.set(x, 0, z); b.scale.set(horiz ? seg : lw, 1, horiz ? lw : seg); }); } };
+    const D = { g, on: false, line, label: lab, get lit() { return line.visible; },
+      update(t) { if (!D.on) { g.visible = false; return; } g.visible = true; line.visible = Math.floor(t / BLINK) % 2 === 0; } };
     dashes.push(D); return D;
   };
   let itemOutlinesHidden = 0, notebookTinted = 0;
@@ -577,7 +587,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     await putBack(side, car);
   }
   // used items stay out (moving dashed frame) until the turn ends, then sink into the table
-  function markUsed(it) { if (!it || it.used) return; it.used = true; log('GAME', { step: 'item_in_use', seat: it.seat === 0 ? 'me' : 'opponent', item: it.prop, frame: 'running dashes' }); }
+  function markUsed(it) { if (!it || it.used) return; it.used = true; log('GAME', { step: 'item_in_use', seat: it.seat === 0 ? 'me' : 'opponent', item: it.prop, frame: 'solid blinking line + ACTIVE below' }); }
   async function sinkUsed(why) {
     const list = items.filter(i => i.used && !i.gone); if (!list.length) return;
     for (const it of list) { it.gone = true; for (const o of it.meshes) o.userData.y0 ??= o.position.y; }
@@ -923,7 +933,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     log('INPUT', { action: 'hover_glow', target: key || 'none', meshes: list?.length || 0 }, 'DEBUG');
   }
   // which frames are on: my usable items/cells/dial now (same test as the click: intent().w === '')
-  // v1.4.0 "흰색 선 깜빡이지 말고 그냥 나타났다 사라지게": plain on/off (v1.3.0 pulsed 9×/s); items in use: running dashes
+  // v1.4.0 "흰색 선 깜빡이지 말고 그냥 나타났다 사라지게": plain on/off (v1.3.0 pulsed 9×/s); items in use: a solid line blinking on/off (v1.7.0)
   let flashT = 0, flashCount = -1;
   function updateFrames(dt) {
     if ((flashT += dt) > 0.12) { flashT = 0; let n = 0;
@@ -1069,7 +1079,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     /** test hook: play an item scene (skill as rules.js names it) or a board-object scene without the rules */
     debugScene(skill, seat, ev = {}) { return new Promise(r => enqueue(async () => { if (skill === 'object') await objectScene(seat, ev.spot); else await itemScene(skill, seat, ev); r(); })); },
     get match() { return m; }, get busy() { return busy; },
-    get debug() { return { disp, busy, gen, now: +now.toFixed(2), tweens: tweens.length, timers: timers.length, mode, racks: racks.map(r => +r.up.toFixed(2)).join('/') }; }, get shake() { return shake; }, cells, items, racks,
+    get debug() { return { disp, busy, gen, now: +now.toFixed(2), tweens: tweens.length, timers: timers.length, mode, racks: racks.map(r => +r.up.toFixed(2)).join('/') }; }, get shake() { return shake; }, cells, items, racks, redrawMarks: () => drawCells(),
   };
 }
 
@@ -1087,8 +1097,10 @@ function makeBang() {
   s.center.set(0.5, 0); s.scale.set(0.075, 0.075, 1); s.name = 'cell_bang'; return s;
 }
 // chalk helpers (rough, broken strokes on the wood)
+// v1.7.0 strokes take the strip images 76 (mark_chalk_white) / 77 (mark_blood_paint) / 78 (mark_engrave_cut) as a pattern when present
+const pat = (x, k, px, ang = 0) => lineKitRef?.stroke(x, k, px, ang) || null;
 function chalk(x, pts, width = 7, alpha = 0.85) {
-  x.save(); x.strokeStyle = `rgba(232,226,210,${alpha})`; x.lineCap = 'round'; x.lineJoin = 'round';
+  x.save(); x.strokeStyle = pat(x, 'markChalk', width * 3) || `rgba(232,226,210,${alpha})`; x.lineCap = 'round'; x.lineJoin = 'round';
   for (let pass = 0; pass < 3; pass++) {
     x.lineWidth = width * (1 - pass * 0.28); x.globalAlpha = 0.55 + pass * 0.2;
     x.beginPath(); pts.forEach(([px, py], i) => { const jx = (Math.random() - 0.5) * 2.2, jy = (Math.random() - 0.5) * 2.2; i ? x.lineTo(px + jx, py + jy) : x.moveTo(px + jx, py + jy); }); x.stroke();
@@ -1098,7 +1110,7 @@ function chalk(x, pts, width = 7, alpha = 0.85) {
 function chalkX(x, cx, cy) { const r = 24; chalk(x, [[cx - r, cy - r], [cx + r, cy + r]]); chalk(x, [[cx + r, cy - r], [cx - r * 0.9, cy + r * 1.05]]); }
 function chalkQ(x, cx, cy) { const pts = []; for (let a = -2.6; a <= 0.9; a += 0.25) pts.push([cx + Math.cos(a) * 15, cy - 10 + Math.sin(a) * 15]); pts.push([cx + 2, cy + 8], [cx + 1, cy + 16]); chalk(x, pts, 6); chalk(x, [[cx + 1, cy + 27], [cx + 2, cy + 29]], 8); }
 function bloodRing(x, cx, cy, rx, ry) {
-  x.save(); x.strokeStyle = 'rgba(120,18,10,0.9)'; x.lineCap = 'round';
+  x.save(); x.strokeStyle = pat(x, 'markBlood', 30) || 'rgba(120,18,10,0.9)'; x.lineCap = 'round';
   for (let p = 0; p < 3; p++) { x.lineWidth = 9 - p * 2.5; x.beginPath(); for (let a = 0.3; a < Math.PI * 2 + 0.2; a += 0.12) { const k = 1 + (Math.random() - 0.5) * 0.06; const px = cx + Math.cos(a) * rx * k, py = cy + Math.sin(a) * ry * k; a < 0.35 ? x.moveTo(px, py) : x.lineTo(px, py); } x.stroke(); }
   x.fillStyle = 'rgba(110,14,8,0.85)'; x.fillRect(cx + rx * 0.62, cy + ry * 0.62, 5, 16); x.beginPath(); x.arc(cx + rx * 0.62 + 2.5, cy + ry * 0.62 + 18, 4, 0, Math.PI * 2); x.fill();
   x.restore();
@@ -1118,7 +1130,7 @@ function bigX(x, w, h, red) {
   if (!red) { chalk(x, a, 13, 0.95); chalk(x, b, 13, 0.95); return; }
   x.save(); x.lineCap = 'round';
   for (const [p, q] of [a, b]) for (let pass = 0; pass < 3; pass++) {
-    x.strokeStyle = ['rgba(90,8,4,0.95)', 'rgba(178,22,12,0.95)', 'rgba(230,60,40,0.7)'][pass]; x.lineWidth = [17, 12, 4][pass];
+    x.strokeStyle = (pass === 1 && pat(x, 'markBlood', 40, Math.atan2(q[1] - p[1], q[0] - p[0]))) || ['rgba(90,8,4,0.95)', 'rgba(178,22,12,0.95)', 'rgba(230,60,40,0.7)'][pass]; x.lineWidth = [17, 12, 4][pass];
     x.beginPath(); x.moveTo(p[0] + (Math.random() - 0.5) * 3, p[1]); x.lineTo((p[0] + q[0]) / 2 + (Math.random() - 0.5) * 4, (p[1] + q[1]) / 2); x.lineTo(q[0], q[1] + (Math.random() - 0.5) * 3); x.stroke(); }
   x.fillStyle = 'rgba(140,14,8,0.9)'; for (const [dx, len] of [[0.3, 14], [0.62, 20], [0.8, 10]]) { const px = w * dx, py = h * 0.5 + (dx - 0.5) * 30; x.fillRect(px, py, 4, len); x.beginPath(); x.arc(px + 2, py + len + 2, 3.5, 0, Math.PI * 2); x.fill(); }
   x.restore();
@@ -1126,28 +1138,34 @@ function bigX(x, w, h, red) {
 // v1.4.0 red engraved sigil under MY cheat object — thick carved grooves (dark cut, red fill, lit lower lip) + a faint red glow so it
 // reads at a glance from the seat (v1.3.0 lines were 1.4–2.2 px: "굵고 명확하게")
 // v1.6.0 "ACTIVE" plate for an item in use: stencil-style yellow letters on a dark strip, lying flat, readable from my seat
-let activeTex = null;
+let activeTex = null, lineKitRef = null;
+// v1.7.0 floating ACTIVE label: a camera-facing sprite on the plate image 75 (label_active_plate) or a dark plate, stencil letters
 function activeLabel(width) {
   if (!activeTex) {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 112; const x = c.getContext('2d');
-    x.fillStyle = 'rgba(12,9,4,0.82)'; x.fillRect(0, 0, 512, 112);
-    x.strokeStyle = '#ffc61a'; x.lineWidth = 6; x.strokeRect(5, 5, 502, 102);
-    x.fillStyle = '#ffc61a'; x.font = 'bold 74px "Arial Black", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText('ACTIVE', 256, 60);
+    const c = document.createElement('canvas'); c.width = 512; c.height = 144; const x = c.getContext('2d');
+    const plate = lineKitRef?.img('activePlate');
+    if (plate) x.drawImage(plate, 0, 0, 512, 144);
+    else { x.fillStyle = 'rgba(14,11,6,0.9)'; x.fillRect(0, 0, 512, 144); x.strokeStyle = '#8a6a1c'; x.lineWidth = 5; x.strokeRect(6, 6, 500, 132); }
+    x.fillStyle = '#ffc61a'; x.font = 'bold 82px "Arial Black", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.shadowColor = 'rgba(0,0,0,0.85)'; x.shadowBlur = 6; x.fillText('ACTIVE', 256, 76);
     activeTex = new THREE.CanvasTexture(c); activeTex.colorSpace = THREE.SRGBColorSpace; activeTex.anisotropy = 8;
   }
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 112 / 512), new THREE.MeshBasicMaterial({ map: activeTex, transparent: true, depthWrite: false, toneMapped: false }));
-  m.rotation.x = -Math.PI / 2; m.renderOrder = 3; m.name = 'active_label'; return m;
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: activeTex, transparent: true, depthWrite: false, toneMapped: false }));
+  m.scale.set(width, width * 144 / 512, 1); m.center.set(0.5, 0); m.renderOrder = 4; m.name = 'active_label'; return m;
 }
 function engrave(x, w, h, seed) {
-  // v1.6.0 (user "빨간색 문양(복잡하게 하지마) … 방 분위기랑 어울리도록"): one scratched ring + a slash, dried-blood red, no glow
-  const cx = w / 2, cy = h / 2, R = h * 0.36;
-  const groove = (draw, width) => {
-    x.save(); x.lineCap = 'round';
-    x.strokeStyle = 'rgba(20,4,2,0.9)'; x.lineWidth = width + 2.5; x.beginPath(); draw(0, 0); x.stroke();
-    x.strokeStyle = 'rgba(122,24,16,0.95)'; x.lineWidth = width; x.beginPath(); draw(0, 0); x.stroke();
-    x.strokeStyle = 'rgba(170,60,40,0.45)'; x.lineWidth = Math.max(1, width * 0.3); x.beginPath(); draw(0.8, 0.8); x.stroke();
-    x.restore(); };
-  groove((o, p) => x.ellipse(cx + o, cy + p, R * 1.45, R, 0.05 * ((seed % 3) - 1), 0.15, Math.PI * 2 - 0.25), 4.5);   // ring, left open a little (cut by hand)
-  groove((o, p) => { x.moveTo(cx - R * 0.9 + o, cy + R * 0.55 + p); x.lineTo(cx + R * 0.9 + o, cy - R * 0.55 + p); }, 4);
+  // v1.6.0 (user "빨간색 문양(복잡하게 하지마) … 방 분위기랑 어울리도록"): one scratched ring + a slash
+  // v1.7.0 (user 2026-12-06 "문양도 변경해야돼 엑스표시랑 헷갈리지 않게"): the ring + slash read like the red X / the red memo ring →
+  //   a carved upright DIAMOND with a round dot in the middle (no crossing lines, no circle outline), dried-blood fill / strip image 78
+  const cx = w / 2, cy = h / 2, R = h * 0.4, Rx = R * 0.62, tilt = 0.04 * ((seed % 3) - 1);
+  const pts = [[0, -R], [Rx, 0], [0, R], [-Rx, 0]].map(([px, py]) => [cx + px * Math.cos(tilt) - py * Math.sin(tilt), cy + px * Math.sin(tilt) + py * Math.cos(tilt)]);
+  const diamond = (o) => { x.beginPath(); pts.forEach(([px, py], i) => i ? x.lineTo(px + o, py + o) : x.moveTo(px + o, py + o)); x.closePath(); };
+  x.save(); x.lineJoin = 'miter';
+  x.strokeStyle = 'rgba(20,4,2,0.92)'; x.lineWidth = 8; diamond(0); x.stroke();                               // dark cut
+  x.strokeStyle = pat(x, 'markEngrave', 22) || 'rgba(122,24,16,0.95)'; x.lineWidth = 5; diamond(0); x.stroke();   // dried-blood fill
+  x.strokeStyle = 'rgba(170,60,40,0.4)'; x.lineWidth = 1.5; diamond(1); x.stroke();                           // lit lower lip
+  const r = R * 0.17;
+  x.fillStyle = 'rgba(20,4,2,0.92)'; x.beginPath(); x.arc(cx, cy, r + 2, 0, Math.PI * 2); x.fill();
+  x.fillStyle = pat(x, 'markEngrave', 22) || 'rgba(122,24,16,0.95)'; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+  x.restore();
 }

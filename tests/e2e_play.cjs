@@ -1,4 +1,5 @@
-// VERSION: v1.6.0 — 2026-12-06 — cards lie in pits (stack count checks instead of the rising rack)
+// VERSION: v1.7.0 — 2026-12-06 — a 404 is not a page error when it is an image the page logs as pending ChatGPT (line images 72–78); any other 404 fails
+// v1.6.0 — 2026-12-06 — cards lie in pits (stack count checks instead of the rising rack)
 // v1.4.0 — 2026-12-06 — item scenes (wait until idle between uses), used items stay out with running dashes then sink at
 //   the turn end, 딴짓 / 1회용 속임수 through the board-object menu, automatic view off for stable click positions (gm_autocam 0)
 // v0.8.0 — 2026-12-05 — browser play test for the 3D room game (Playwright, clicks on projected 3D objects)
@@ -14,7 +15,8 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = [], logs = [];
-  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { logs.push(m.text()); if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errs.push(m.text()); });
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { logs.push(m.text()); if (m.type() === 'error' && !/ERR_FAILED|status of 404/.test(m.text())) errs.push(m.text()); });
+  const nf = []; p.on('response', r => { if (r.status() === 404) nf.push(decodeURIComponent(new URL(r.url()).pathname)); });
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml' };
   await p.route('http://gm.test/**', r => { const rel = decodeURIComponent(new URL(r.request().url()).pathname).replace(/^\/+/, '') || 'index.html'; const f = path.join(ROOT, rel);
     if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' }); r.fulfill({ status: 200, contentType: types[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) }); });
@@ -100,6 +102,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok(end.over && end.shown, `match ended with result overlay (hp ${end.hp})`);
   ok(polyUsed, 'polygraph used in a lost round'); ok(cheated, 'cheated at least once'); ok(oneshot, '1회용 속임수 used once');
   await p.screenshot({ path: `${OUT}/05_end.png` });
+  { const pend = logs.filter(l => /pending_chatgpt=/.test(l)).map(l => (l.match(/pending_chatgpt=(\S+)/) || [])[1] || '').join(','); const bad = nf.filter(u => !(/^\/assets\/textures\/[\w-]+\.jpg$/.test(u) && pend.includes(u.split('/').pop().replace('.jpg', '')))); ok(bad.length === 0, `404 only for images pending ChatGPT (${nf.length} pending 404s) ${bad.slice(0, 3).join(' ')}`); }
   ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
   console.log(`[TEST] e2e_play pass=${pass} fail=${fail} rounds=${rounds}`);
   fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n'));

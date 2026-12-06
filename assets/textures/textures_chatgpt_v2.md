@@ -1,6 +1,6 @@
-# Gamble Mind 재질 이미지 추가 52장 — ChatGPT용 (읽고 그대로 만들고 각 저장 경로에 올리기)
+# Gamble Mind 재질 이미지 추가 59장 — ChatGPT용 (읽고 그대로 만들고 각 저장 경로에 올리기)
 
-작성 2026-12-06 v3.7 · Claude — v3.7: 두 자리 천장에 매다는 전기충격 모자 67~71번 (20~66번은 다 올라와 있으니 **67~71번 다섯 장만** 만들면 됨 — 모자 겉 철판 67·꼭대기 단자판 68·안쪽 스펀지 69·가죽 턱끈 70·늘어진 굵은 전선 71 · 전극·집게는 기존 `prop_copper_terminal`, 천장 받침·도르래는 기존 `iron_plate_rivets`·`iron_rust`) · v3.6: 상대 얼굴에 씌울 가면 62~66번 (20~61번은 다 올라와 있으니 **62~66번 다섯 장만** 만들면 됨 — 사용자가 준 가면 사진과 똑같은 가면: 앞면 색 62·높낮이 63·안쪽 64·꿰맨 노끈 65·표면 결 66) · v3.5: 블라인드 다이스용 주사위·주사위 통 57~61번 (20~56번은 다 올라와 있으니 **57~61번 다섯 장만** 만들면 됨) · v3.4: 거짓말 탐지기를 손을 얹는 간단한 형태로 바꿈 — 손 얹는 판 55번·바늘 계기 56번 (몸통은 기존 `prop_blackened_steel`, 옛 기록지 45번은 새 형태에서 안 씀) · v3.3: 새 아이템 테이저건·리모컨·탐지 차단 스티커용 51~54번 (몸통·손잡이·방아쇠·종이 받침은 기존 이미지 `prop_molded_polymer`·`prop_grip_rubber`·`prop_black_bakelite`·`prop_aged_paper` 를 씀) · v3.2: 사용자 지적 "술잔, 술병은 그대로인데?" — 술잔 유리 때 마스크 49번 · 술병 상표 50번 추가 (20~48번은 다 올라와 있으니 **49·50번 두 장만** 만들면 됨) · v3.1: 20번 프롬프트가 이미지 도구의 폭력 관련 심사에서 거절돼 다시 씀 ('손으로 만든 합선 장치'·'불에 탄 자국이 뿜어져 나감'·'불법'·'피' 낱말을 빼고 '옛날 전기 시험 상자 윗판'·'검붉은 얼룩'으로 — 배치·크기 그대로) · v3.0: 모든 장에 공포·섬뜩한 분위기 + 옅은 마른 핏자국 규칙, 분위기 안 맞는 기존 이미지 10장을 다시 만드는 37~47번(`_v2`), 감시카메라 몸통 48번 · v2.1: 2차 전수 조사로 27~36번 10장 추가 (전광판·판돈 표시창·CRT 화면 바탕, 라이터·돋보기 테, 술병 코르크·갈색 유리, 담뱃갑·은박 띠, 수첩 고무줄, 드럼통, 양동이) · v2.0: 합선기 3장 + 한 색·빌린 이미지 면 4장
+작성 2026-12-06 v3.8 · Claude — v3.8: 테이블 위 **모든 선 표시**를 방 분위기에 맞춘 띠 이미지 72~78번 (20~71번은 다 올라와 있으니 **72~78번 일곱 장만** 만들면 됨 — 칸 선 홈 72·누를 수 있음 틀 놋쇠 73·사용 중 틀 노란 페인트 74·ACTIVE 판 바탕 75(글자는 게임이 씀)·흰 분필 획 76·마른 피 붓 획 77·속임수 자리 문양 새김 78) · v3.7: 두 자리 천장에 매다는 전기충격 모자 67~71번 (20~66번은 다 올라와 있으니 **67~71번 다섯 장만** 만들면 됨 — 모자 겉 철판 67·꼭대기 단자판 68·안쪽 스펀지 69·가죽 턱끈 70·늘어진 굵은 전선 71 · 전극·집게는 기존 `prop_copper_terminal`, 천장 받침·도르래는 기존 `iron_plate_rivets`·`iron_rust`) · v3.6: 상대 얼굴에 씌울 가면 62~66번 (20~61번은 다 올라와 있으니 **62~66번 다섯 장만** 만들면 됨 — 사용자가 준 가면 사진과 똑같은 가면: 앞면 색 62·높낮이 63·안쪽 64·꿰맨 노끈 65·표면 결 66) · v3.5: 블라인드 다이스용 주사위·주사위 통 57~61번 (20~56번은 다 올라와 있으니 **57~61번 다섯 장만** 만들면 됨) · v3.4: 거짓말 탐지기를 손을 얹는 간단한 형태로 바꿈 — 손 얹는 판 55번·바늘 계기 56번 (몸통은 기존 `prop_blackened_steel`, 옛 기록지 45번은 새 형태에서 안 씀) · v3.3: 새 아이템 테이저건·리모컨·탐지 차단 스티커용 51~54번 (몸통·손잡이·방아쇠·종이 받침은 기존 이미지 `prop_molded_polymer`·`prop_grip_rubber`·`prop_black_bakelite`·`prop_aged_paper` 를 씀) · v3.2: 사용자 지적 "술잔, 술병은 그대로인데?" — 술잔 유리 때 마스크 49번 · 술병 상표 50번 추가 (20~48번은 다 올라와 있으니 **49·50번 두 장만** 만들면 됨) · v3.1: 20번 프롬프트가 이미지 도구의 폭력 관련 심사에서 거절돼 다시 씀 ('손으로 만든 합선 장치'·'불에 탄 자국이 뿜어져 나감'·'불법'·'피' 낱말을 빼고 '옛날 전기 시험 상자 윗판'·'검붉은 얼룩'으로 — 배치·크기 그대로) · v3.0: 모든 장에 공포·섬뜩한 분위기 + 옅은 마른 핏자국 규칙, 분위기 안 맞는 기존 이미지 10장을 다시 만드는 37~47번(`_v2`), 감시카메라 몸통 48번 · v2.1: 2차 전수 조사로 27~36번 10장 추가 (전광판·판돈 표시창·CRT 화면 바탕, 라이터·돋보기 테, 술병 코르크·갈색 유리, 담뱃갑·은박 띠, 수첩 고무줄, 드럼통, 양동이) · v2.0: 합선기 3장 + 한 색·빌린 이미지 면 4장
 
 이 이미지들은 3D 모델 **표면에 씌우는 재질 사진**이다. 장면 그림이 아니다. 조명·그림자·원근은 게임이 따로 계산하므로 이미지에는 넣지 않는다. (1~19번 이미지는 `textures_chatgpt.md` v1.1 — 이미 다 올라와 있으니 만들지 않는다.)
 
@@ -58,11 +58,18 @@
 | 69 | `assets/textures/helmet_sponge_lining.jpg` | 1024×1024 | 상하좌우 | 모자 안쪽 젖은 스펀지 받침 (머리에 닿는 쪽) |
 | 70 | `assets/textures/helmet_strap_leather.jpg` | 1024×1024 | 좌우만 | 모자 가죽 턱끈·테두리 띠 |
 | 71 | `assets/textures/helmet_cable_rubber.jpg` | 1024×1024 | 상하좌우 | 천장에서 모자까지 늘어진 굵은 검은 고무 전선 |
+| 72 | `assets/textures/line_groove.jpg` | 1024×1024 | 좌우만 | 테이블·나무판의 칸 선, 결과 칸 선 (긁어 판 홈 — 지금 흙색 한 색) |
+| 73 | `assets/textures/line_usable_brass.jpg` | 1024×1024 | 좌우만 | '지금 누를 수 있음' 틀 (바랜 놋쇠 상감 줄 — 나타났다 사라짐) |
+| 74 | `assets/textures/line_active_yellow.jpg` | 1024×1024 | 좌우만 | '아이템 사용 중' 틀 (벗겨진 노란 경고 페인트 줄 — 깜빡임) |
+| 75 | `assets/textures/label_active_plate.jpg` | 1536×1024 가로 | 없음 (한 장) | 사용 중 아이템 아래 뜨는 ACTIVE 판 바탕 (빈 철판 — 글자는 게임이 씀) |
+| 76 | `assets/textures/mark_chalk_white.jpg` | 1024×1024 | 상하좌우 | 흰 분필 획 (조사했는데 없음 X·메모 ?·작은 X) |
+| 77 | `assets/textures/mark_blood_paint.jpg` | 1024×1024 | 상하좌우 | 마른 피 붓 획 (조사해서 찾음 빨간 X·메모 빨간 동그라미) |
+| 78 | `assets/textures/mark_engrave_cut.jpg` | 1024×1024 | 상하좌우 | 내 속임수 자리 문양(마름모 + 점) 새김 속 — 칼로 판 홈에 스민 검붉은 얼룩 |
 
 ## ChatGPT에게 — 이 파일을 읽으면 할 일
 
 0. 이 주소를 지금 새로 열어 그 내용만 쓴다. 답의 첫 줄에 이 파일 맨 위 '작성' 줄을 그대로 적는다. 저장소 `assets/textures/` 에 이미 있는 파일 이름은 건너뛴다.
-1. 아래 그림을 **20번부터 차례로 모두** 만든다. (v3.7 기준 20~66번은 이미 올라와 있으니 **67번부터 71번까지**) (저장소에 이미 있는 번호는 건너뛴다) 질문하지 말고, 한 장을 만든 뒤 멈추지 말고 다음 장으로 넘어간다. 이미지 한도로 멈추면 사용자가 `계속`이라고 보낸다 → 아직 안 만든 번호부터 이어서.
+1. 아래 그림을 **20번부터 차례로 모두** 만든다. (v3.8 기준 20~71번은 이미 올라와 있으니 **72번부터 78번까지**) (저장소에 이미 있는 번호는 건너뛴다) 질문하지 말고, 한 장을 만든 뒤 멈추지 말고 다음 장으로 넘어간다. 이미지 한도로 멈추면 사용자가 `계속`이라고 보낸다 → 아직 안 만든 번호부터 이어서.
 2. 각 장은 그 칸의 **프롬프트(``` 안)를 바꾸지 않고 그대로** 쓴다. 크기는 위 표대로.
 3. **공통 규칙 (모든 장)**
    - 정면·수직으로 내려다본 **평면 사진** (정사영). 원근·기울기·소실점 없음.
@@ -74,6 +81,7 @@
    - **분위기 (모든 장)** — 지하 불법 도박방의 **공포스럽고 섬뜩한** 느낌. 깨끗하거나 새것 같은 것, 밝고 쨍한 색, 깔끔한 벡터·UI 그림 없음. 바랜 색·때·얼룩·긁힘.
    - **옅은 핏자국 (20·49번 빼고 모든 장 — 20번은 프롬프트에 적힌 검붉은 얼룩만, 49번은 회색 마스크라 없음)** — 오래되어 마른 핏자국을 **살짝**: 검붉은 작은 점 몇 개, 작게 문질러진 자국, 번진 지문 하나 정도. 드물고 은은하게. 잔인한 장면·피 웅덩이·튄 자국 많이·선명한 빨강 없음.
    - **가면(62~66번)은 사용자가 준 가면 사진과 똑같은 가면**이다 (사진: https://raw.githubusercontent.com/yeomin1024/gamble-mind/b4e07e21d2aa65aa7032b79dc2267aef4174436d/assets/reference/mask/mask_reference.webp — 62번을 만들기 전에 이 사진을 열어 보고, 사진 속 가면을 정면·고른 조명의 재질 사진으로 다시 만든다). 62번 프롬프트에 적힌 꿰맨 자리·상처·얼룩·`1184` 글씨의 위치를 그대로 지킨다. 62번의 `1184` 는 '글자·숫자 없음' 규칙의 예외(가면에 찍힌 숫자). 62·63번은 **가면 바깥과 눈·입·콧구멍 구멍을 순검정(RGB 0,0,0)**으로 — 게임이 이 검정을 잘라 구멍을 낸다. **63번은 새로 그리지 말고 방금 만든 62번 그림을 고쳐서**(윤곽·구멍·꿰맨 자리 위치가 62번과 한 픽셀도 어긋나지 않게) 흑백 높낮이로 바꾼다.
+   - **선 띠(72·73·74번)**는 한 줄의 선을 아주 가까이서 찍은 사진이다: 선 하나가 **왼쪽 끝에서 오른쪽 끝까지 가로로** 지나가며 **그림 위아래 전체 높이를 채운다**(선 바깥 바탕 없음, 가장자리 여백 없음). 게임이 이 그림을 1cm 남짓한 가는 띠로 줄여 선마다 길게 반복해 붙인다 — 그래서 위·아래 끝은 선의 양쪽 가장자리, 왼쪽·오른쪽 끝은 서로 이어져야 한다. 빛나거나 새것 같은 선 없음. 76·77·78번은 획 '재질'이다 — 그림 전체가 그 재질로 꽉 차고(모양·글자·X·동그라미를 그리지 않음), 게임이 X·동그라미·마름모 모양으로 잘라 쓴다.
    - '`_v2`' 이름의 장(37~47번)은 **기존 이미지를 대신하는 새 판**이다. 기존 파일은 지우거나 덮어쓰지 않는다.
    - 가운데 일부만 쓰는 장(43·44·45번)은 프롬프트에 적힌 띠 **안에만** 그림을 넣고, 띠 바깥은 같은 바탕이 이어지게.
 4. 한 장마다 바로 위에 번호와 저장 경로를 한 줄 적는다 (예: `21. assets/textures/prop_copper_terminal.jpg`).
@@ -406,6 +414,48 @@ Texture 1024x1024 that tiles seamlessly left-to-right only, straight-on orthogra
 
 ```
 Seamless tileable texture, 1024x1024, top-down orthographic photo of the surface of old thick black rubber-insulated electrical cable, as a material wrapped around a long tube, filling the image. Dark charcoal rubber (#2a2826 to #3e3a36), not pure black, fine lengthwise extrusion lines running exactly left to right, small age cracks, grey dust, dull grease smudges, a few faded cloth-tape patches in dirty beige. Matte rubber, not glossy. Must tile seamlessly in both directions with no visible seams and no single large central feature. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no stripes of other colours, no objects, no people. Mid exposure. Mood: old, neglected and eerie - grimy, desaturated.
+```
+
+## 72. line_groove.jpg — 칸 선·결과 칸 선 홈 (1024×1024, 좌우만 이어짐)
+
+```
+Texture 1024x1024 that tiles seamlessly left-to-right only, extreme close-up straight-on orthographic photo of ONE straight groove line scratched and gouged by hand into an old dark wooden gambling table, the groove running horizontally across the whole image and filling the full image height (the top and bottom image edges are the two edges of the groove, no surface outside it). Inside the groove: rough splintered torn wood fibres, dark brown-black grime and old dirt packed in (#2a2018 to #4a3a2a), faint traces of old pale chalk dust worn almost away along the bottom of the cut, tiny chips and nicks along both edges, a few small faint dark reddish-brown specks. Left and right ends continue seamlessly (no end of the line). Matte, dull, not glowing, not painted, nothing white or bright. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no numbers, no objects, no people. Mid exposure. Mood: grim, eerie underground illegal gambling den - old, grimy, desaturated.
+```
+
+## 73. line_usable_brass.jpg — '지금 누를 수 있음' 틀 (1024×1024, 좌우만 이어짐)
+
+```
+Texture 1024x1024 that tiles seamlessly left-to-right only, extreme close-up straight-on orthographic photo of ONE straight strip of old brass wire inlaid flush into dark wood, the strip running horizontally across the whole image and filling the full image height (the top and bottom image edges are the two edges of the brass strip, no wood outside it). Dull tarnished brass (#8a6a3a to #b08a4a), brown-black tarnish in patches, faint green verdigris in tiny scratches, fine lengthwise wear lines, grime ground into small dents, a few small faint dark reddish-brown specks. Left and right ends continue seamlessly. Satin to matte, not polished, not shiny gold, not glowing. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no numbers, no objects, no people. Mid exposure. Mood: grim, eerie underground illegal gambling den - old, grimy, desaturated.
+```
+
+## 74. line_active_yellow.jpg — '아이템 사용 중' 틀 (1024×1024, 좌우만 이어짐)
+
+```
+Texture 1024x1024 that tiles seamlessly left-to-right only, extreme close-up straight-on orthographic photo of ONE straight stripe of old industrial yellow warning paint brushed on dark wood, the stripe running horizontally across the whole image and filling the full image height (the top and bottom image edges are the two edges of the paint stripe, no wood outside it). Strong but aged mustard-yellow paint (#d8a820 to #f0c030), clearly yellow, with brush streaks running lengthwise, chipped and flaking patches showing dark wood underneath (small, so the stripe still reads as solid yellow), black grime and dust in the cracks, a few small faint dark reddish-brown specks. Left and right ends continue seamlessly. Matte, no gloss, not glowing, no black-and-yellow hazard stripes. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no numbers, no objects, no people. Mid exposure. Mood: grim, eerie underground illegal gambling den - old, grimy.
+```
+
+## 75. label_active_plate.jpg — ACTIVE 판 바탕 (1536×1024 가로, 한 장)
+
+```
+Horizontal texture, 1536x1024 (landscape), straight-on orthographic photo of a small blank old stamped steel name tag plate filling the whole image edge to edge. Dark blackened steel (#2a2622 to #3e3832), not pure black, a thin raised rim all around about 4% of the width inside the image edges with dull worn yellow paint left on the rim, a small rusty rivet in each of the four corners, fine scratches, rust freckles, grime, a few small faint dark reddish-brown specks. The large centre area is plain, flat and EMPTY - the game writes a word there. Matte. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no letters, no numbers, no logos, no symbols, no objects, no people. Mid exposure. Mood: grim, eerie underground illegal gambling den - old, grimy, desaturated.
+```
+
+## 76. mark_chalk_white.jpg — 흰 분필 획 (1024×1024, 상하좌우 이어짐)
+
+```
+Seamless tileable texture, 1024x1024, extreme close-up top-down orthographic photo of a thick smeared layer of old white-grey chalk rubbed onto rough dark wood, the chalk filling the whole image edge to edge (no shape, no letter, no outline). Dusty off-white to bone grey chalk (#c8c2b2 to #e0dacb), never pure white, uneven coverage with grainy texture, dark wood grain showing through in streaky gaps, smudged finger wipes, powdery dust, a few small faint dark reddish-brown specks. Must tile seamlessly in both directions with no visible seams and no single large central feature. Matte. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no numbers, no X, no symbols, no objects, no people. Mid exposure. Mood: grim, eerie underground illegal gambling den - old, grimy.
+```
+
+## 77. mark_blood_paint.jpg — 마른 피 붓 획 (1024×1024, 상하좌우 이어짐)
+
+```
+Seamless tileable texture, 1024x1024, extreme close-up top-down orthographic photo of a thick layer of old dried dark red paint brushed on rough dark wood, the paint filling the whole image edge to edge (no shape, no letter, no outline), the look of old dried blood-coloured paint. Dark crimson to brownish maroon (#5a0c08 to #9a1c12), coarse brush bristle streaks, thicker crusted ridges, cracked dry patches, thin areas where dark wood grain shows through, grime and dust. Must tile seamlessly in both directions with no visible seams and no single large central feature. Matte, dry, not wet, not glossy, not bright red. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no numbers, no X, no symbols, no drips, no objects, no people, no gore. Mid exposure. Mood: grim, eerie underground illegal gambling den - old, grimy.
+```
+
+## 78. mark_engrave_cut.jpg — 속임수 자리 문양 새김 속 (1024×1024, 상하좌우 이어짐)
+
+```
+Seamless tileable texture, 1024x1024, extreme close-up top-down orthographic photo of the bottom of deep knife cuts in old dark wood, filling the whole image edge to edge (no shape, no letter, no outline): splintered torn wood fibres stained deep brownish red (#4a0e08 to #7a1e12) as if dark red ink or old dried stain soaked into the cut, darker almost black-red where it pooled, lighter raw wood fibres catching through in thin streaks, grime and dust. Must tile seamlessly in both directions with no visible seams and no single large central feature. Matte, dry, not wet, not glossy, not bright red, not glowing. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no numbers, no symbols, no objects, no people, no gore. Mid exposure. Mood: grim, eerie underground illegal gambling den - old, grimy.
 ```
 
 ---

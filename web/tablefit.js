@@ -1,4 +1,5 @@
-// VERSION: v1.6.1 — 2026-12-06 — groove line colour #3e2f21 (was #604c36, still bright under the lamp)
+// VERSION: v1.7.0 — 2026-12-06 — groove lines take strip image 72 (line_groove) when present, UVs along each bar (lines.js)
+// v1.6.1 — 2026-12-06 — groove line colour #3e2f21 (was #604c36, still bright under the lamp)
 // v1.6.0 — 2026-12-06 — shorter table + card pits (user 2026-12-06 "테이블 세로 크기를 좀 줄여 아이템 물건, 상대 테이블 경계선 간
 //   여백을 최소한으로 줄여" · "카드를 세우지말고 그 자리를 파서(모서리도 같이 파서 손 바로 넣을 수 있도록) 카드를 눕혀놓자").
 // Runs once after scene.js dressWorld (items already moved by arrange.js, whose slot rows were pulled in by the same config):
@@ -9,6 +10,7 @@
 //     and side (card + 1 cm, 5 cm deep down to the slab), each with a round finger notch cut into the owner's edge.
 // Returns { pits, floorY, S } for play.js (cards lie in the pits).
 import * as THREE from 'three';
+import { stripUV } from './lines.js';
 
 const KEEP = /^(player|opponent)_|^stake_|^dice|_result/;
 
@@ -48,7 +50,7 @@ function holedSlab(name, rect, holes, yBottom, depth, mat) {
   return m;
 }
 
-export function compactTable({ table, layout, arr, log }) {
+export function compactTable({ table, layout, arr, log, lineKit = null }) {
   const C = arr.compact || {}, S = C.table_scale_z ?? 1;
   const top = layout.table.top_y;
   table.updateMatrixWorld(true);
@@ -90,10 +92,12 @@ export function compactTable({ table, layout, arr, log }) {
   } else log('BUILD', { step: 'card_pits', result: 'felt or slab not found', felt: !!felt, slab: !!slab, next: 'cards lie on the felt' }, 'WARNING');
   // v1.6.0 (user "흰색 선 … 선 표시가 방 분위기랑 전혀 맞지 않으니까 어울리도록 수정해"): the bright chalk-white cell / result lines
   // become dull scratched grooves — dirty bone brown, no glow — so they read as worn into the wood and felt
-  const groove = new THREE.MeshStandardMaterial({ color: C.line_color || '#3e2f21', roughness: 1, metalness: 0, emissive: '#140d07', emissiveIntensity: 1, name: 'scratched_groove' });
+  // v1.7.0: the groove strip image 72 (line_groove) along each bar when it is there
+  const groove = lineKit ? lineKit.mat('lineGroove', C.line_color || '#3e2f21', { emissive: '#140d07' }) : new THREE.MeshStandardMaterial({ color: C.line_color || '#3e2f21', roughness: 1, metalness: 0, emissive: '#140d07' });
+  groove.name = 'scratched_groove';
   let lines = 0;
-  table.traverse(o => { if (o.isMesh && o.material?.name === 'chalk_white') { o.material = groove; lines++; } });
-  log('TEXTURE', { step: 'line_restyle', meshes: lines, color: groove.color.getHexString(), was: 'chalk white (emissive)' });
+  table.traverse(o => { if (o.isMesh && o.material?.name === 'chalk_white') { o.material = groove; o.geometry = o.geometry.clone(); stripUV(o.geometry); lines++; } });
+  log('TEXTURE', { step: 'line_restyle', meshes: lines, look: lineKit?.has('lineGroove') ? 'image line_groove' : `flat #${groove.color.getHexString()}`, was: 'chalk white (emissive)' });
   log('BUILD', { step: 'table_compact', scale_z: S, squashed_meshes: list.length, table_depth_m: layout.table.size[2], felt_depth_m: layout.table.felt_size[2],
     pits: pits.length, pit_size_m: `${pw.toFixed(3)}x${pd.toFixed(3)}`, pit_depth_m: +(top - floorY).toFixed(3), notch_r: notch, cards_z: C.cards_z, felt: feltNew ? 'code (holes)' : 'glb' });
   return { pits, floorY: felt && slab ? floorY : top, S, dz: +(1.35 * (1 - S)).toFixed(4) };

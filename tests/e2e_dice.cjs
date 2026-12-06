@@ -1,4 +1,5 @@
-// VERSION: v1.5.0 — 2026-12-06 — cheat wait 20 → 45 s: the hand now picks the object up and puts it back before the peek (≈3 s at 60 fps,
+// VERSION: v1.7.0 — 2026-12-06 — same 404 rule as e2e_play (pending ChatGPT images only)
+// v1.5.0 — 2026-12-06 — cheat wait 20 → 45 s: the hand now picks the object up and puts it back before the peek (≈3 s at 60 fps,
 //   7 s in headless at 4 fps)
 // v1.4.0 — 2026-12-06 — waits for the 합선기 hand scene before rolling; automatic view off (stable click positions)
 // v1.0.0 — 2026-12-06 — browser play test for 블라인드 다이스 in the 3D room (Playwright)
@@ -13,7 +14,8 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = [], logs = [];
-  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { logs.push(m.text()); if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errs.push(m.text()); });
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { logs.push(m.text()); if (m.type() === 'error' && !/ERR_FAILED|status of 404/.test(m.text())) errs.push(m.text()); });
+  const nf = []; p.on('response', r => { if (r.status() === 404) nf.push(decodeURIComponent(new URL(r.url()).pathname)); });
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml' };
   await p.route('http://gm.test/**', r => { const rel = decodeURIComponent(new URL(r.request().url()).pathname).replace(/^\/+/, '') || 'index.html'; const f = path.join(ROOT, rel);
     if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' }); r.fulfill({ status: 200, contentType: types[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) }); });
@@ -66,6 +68,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await idle(() => __gm.game.match.is_over() && !__gm.game.busy, 120000);
   ok(!(await p.isHidden('#match-over')), 'match ended with result overlay');
   ok(cheated, 'cheated at least once');
+  { const pend = logs.filter(l => /pending_chatgpt=/.test(l)).map(l => (l.match(/pending_chatgpt=(\S+)/) || [])[1] || '').join(','); const bad = nf.filter(u => !(/^\/assets\/textures\/[\w-]+\.jpg$/.test(u) && pend.includes(u.split('/').pop().replace('.jpg', '')))); ok(bad.length === 0, `404 only for images pending ChatGPT (${nf.length} pending 404s) ${bad.slice(0, 3).join(' ')}`); }
   ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
   fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n'));
   console.log(`[TEST] e2e_dice pass=${pass} fail=${fail} rounds=${rounds}`);

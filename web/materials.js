@@ -1,4 +1,5 @@
-// VERSION: v1.6.0 — 2026-12-06 — opponent face image + alpha (opp_face*), shock helmet images 67–71 (helmet*)
+// VERSION: v1.7.0 — 2026-12-06 — line/mark strip images 72–78 (pending ChatGPT)
+// v1.6.0 — 2026-12-06 — opponent face image + alpha (opp_face*), shock helmet images 67–71 (helmet*)
 // v1.1.0 — 2026-12-06 — mask images 62-66 (opponent mask; pending until delivered) · v0.9.0 — 2026-12-06 — dice images 57-61 (diceFaces/diceBone/cupLeather/cupInside/cupRim; pending until delivered) · v0.7.0 — new item images 51-56 (taser, remote, block sticker, hand-rest polygraph; pending) · v0.6.3 — tumbler grime mask + bottle label images (49/50, pending) · v0.6.1 — detector v2 crops widened to the delivered border · v0.6.0 — mood v2 swaps (MOOD_V2), cctv housing image (pending) · v0.5.1 — 2nd audit images 27-36 · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
 // v0.4.0 — only the face/band images the GLBs do not carry are loaded here; all other
 //   surfaces keep the GLB's embedded images (docs/all-surface-texture-audit.md)
@@ -45,6 +46,9 @@ export const IMAGE_FILES = {
   oppFace: 'opp_face', oppFaceAlpha: 'opp_face_alpha',
   // v1.6.0 shock helmets (web/helmet.js) — images 67–71
   helmetShell: 'helmet_shell_metal', helmetPlate: 'helmet_top_plate', helmetSponge: 'helmet_sponge_lining', helmetStrap: 'helmet_strap_leather', helmetCable: 'helmet_cable_rubber',
+  // v1.7.0 (user 2026-12-06 "모든 선 표시 텍스처 이미지도 방 분위기에 맞춰") — line / mark strips 72–78 (web/lines.js)
+  lineGroove: 'line_groove', lineUsable: 'line_usable_brass', lineActive: 'line_active_yellow', activePlate: 'label_active_plate',
+  markChalk: 'mark_chalk_white', markBlood: 'mark_blood_paint', markEngrave: 'mark_engrave_cut',
 };
 // v0.6.0 mood pass (user 2026-12-05 "공포스럽고 섬뜩한 분위기랑 어울리지 않는 텍스처 모두 찾아서"): images that are too clean /
 // bright for the room. When `<name>_v2.jpg` exists the viewer swaps it in for the GLB's embedded image of that name
@@ -60,7 +64,8 @@ export const MOOD_V2 = {
 export const PENDING_IMAGES = ['shortPanel', 'copper', 'redWire', 'darkGlass', 'bakelite', 'blackout', 'cardboard',
   'chrome', 'cork', 'pack', 'foil', 'elastic', 'brownGlass', 'ledPanel', 'crtGlass', 'drum', 'galv', 'cctvHousing',
   'glassGrime', 'bottleLabel', 'taserCasing', 'taserFront', 'remoteFace', 'blockSticker', 'handPlate', 'gauge',
-  'diceFaces', 'diceBone', 'cupLeather', 'cupInside', 'cupRim', 'maskFront', 'maskHeight', 'maskInside', 'maskTwine', 'maskSurface'];
+  'diceFaces', 'diceBone', 'cupLeather', 'cupInside', 'cupRim', 'maskFront', 'maskHeight', 'maskInside', 'maskTwine', 'maskSurface',
+  'lineGroove', 'lineUsable', 'lineActive', 'activePlate', 'markChalk', 'markBlood', 'markEngrave'];
 
 function loadImage(src) {
   return new Promise(res => {

@@ -1,4 +1,5 @@
-// VERSION: v1.6.1 — 2026-12-06 — version bump (play.js usable-frame colour)
+// VERSION: v1.7.0 — 2026-12-06 — line kit (lines.js) passed to tablefit + play (textured line marks, images 72–78)
+// v1.6.1 — 2026-12-06 — version bump (play.js usable-frame colour)
 // v1.6.0 — 2026-12-06 — floating opponent face only + my arms hidden (face.js), shorter table + card pits (tablefit.js), shock
 //   helmets (helmet.js), wall TV with the camera-B feed (tv.js); seats move in with the table
 // v1.5.0 — 2026-12-06 — loads data/hand_grips.json (finger poses + grips) for both actors; the opponent's hands run on the
@@ -32,6 +33,7 @@ import { OPPONENT, poseOpponent, makeOppActor } from './opponent.js';
 import { HANDS, placeHands, makeHandsActor } from './hands.js';
 import { buildFloatingFace } from './face.js';
 import { compactTable } from './tablefit.js';
+import { makeLineKit } from './lines.js';
 import { makeHelmet } from './helmet.js';
 import { buildWallTV, TV } from './tv.js';
 import { loadGLB, dressWorld } from './scene.js';
@@ -41,7 +43,7 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.6.1';
+export const VERSION = 'v1.7.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -210,7 +212,9 @@ async function main() {
   }));
   scene.add(W.root);
   // v1.6.0 shorter table + card pits (tablefit.js); both seats move in by the same amount (dz) so the eye/table distance stays
-  const fit = timed('BUILD', 'table_compact', () => compactTable({ table: W.table, layout, arr: arrangement, log }));
+  // v1.7.0 line / mark strip images 72–78 (web/lines.js) — flat v1.6.1 colours until they arrive
+  const lineKit = makeLineKit(imgs, (im, o) => makeTex(im, { aniso, ...o }), log);
+  const fit = timed('BUILD', 'table_compact', () => compactTable({ table: W.table, layout, arr: arrangement, log, lineKit }));
   W.compact = fit;
   if (fit.dz) {
     SEAT.eye[2] -= fit.dz; OVER.eye[2] -= fit.dz; OVER.eyeNarrow[2] -= fit.dz;
@@ -334,7 +338,7 @@ async function main() {
   // game mode (v1.0.0): 블라인드 다이스 (default — user 2026-12-06 "블라인드 다이스 게임 규칙도 적용해줘") or 가위바위보; remembered
   let gameMode = (() => { try { return localStorage.getItem('gm_mode') === 'rps' ? 'rps' : 'dice'; } catch (_) { return 'dice'; } })();
   let hlFn = () => {};   // set once the post pass exists (v1.3.0 blue hover glow)
-  const game = makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, mode: gameMode, setDark: (k) => { dark = k; }, highlight: (l) => hlFn(l),
+  const game = makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, lineKit, mode: gameMode, setDark: (k) => { dark = k; }, highlight: (l) => hlFn(l),
     actors: { hands: handsActor, opp: oppActor, scene, helmets } });
   // v1.4.0 automatic view (user 2026-12-06 "아이템이나 물건 선택할 수 있을 때 자동으로 테이블 전체 시점으로 변경되도록 하고 그 외 나머지는
   //   원래 시점으로"): the whole-table view while game.choosing (a usable item/object/dial frame is on, a target is being picked, or
