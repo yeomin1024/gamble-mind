@@ -1,4 +1,5 @@
-// VERSION: v1.8.0 — 2026-12-06 — taser probes, magnifier stand + view (wait for the camera before the cell click), 합선기 card
+// VERSION: v1.9.0 — 2026-12-06 — shock staging checks (dread → helmet → blackout → pain → smoke/recover); the click aims again after the view settles
+// v1.8.0 — 2026-12-06 — taser probes, magnifier stand + view (wait for the camera before the cell click), 합선기 card
 //   borders, polygraph lamp + view, screenshots of each
 // v1.7.0 — 2026-12-06 — a 404 is not a page error when it is an image the page logs as pending ChatGPT (line images 72–78); any other 404 fails
 // v1.6.0 — 2026-12-06 — cards lie in pits (stack count checks instead of the rising rack)
@@ -119,6 +120,10 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok(polyUsed, 'polygraph used in a lost round'); ok(cheated, 'cheated at least once'); ok(oneshot, '1회용 속임수 used once');
   await p.screenshot({ path: `${OUT}/05_end.png` });
   { const pend = logs.filter(l => /pending_chatgpt=/.test(l)).map(l => (l.match(/pending_chatgpt=(\S+)/) || [])[1] || '').join(','); const bad = nf.filter(u => !(/^\/assets\/textures\/[\w-]+\.jpg$/.test(u) && pend.includes(u.split('/').pop().replace('.jpg', '')))); ok(bad.length === 0, `404 only for images pending ChatGPT (${nf.length} pending 404s) ${bad.slice(0, 3).join(' ')}`); }
+  ok(logs.some(l => /step=shock_stage/.test(l)) && logs.some(l => /step=shock_blackout/.test(l)), 'shock staging: helmet + cut to black');
+  ok(!logs.some(l => /step=shock_stage seat=opponent/.test(l)) || logs.some(l => /step=expression dread=1/.test(l)) && logs.some(l => /step=expression dread=0\.4 pain=1/.test(l)), 'opponent shock: dread face, then pain face');
+  ok(!logs.some(l => /step=shock_stage seat=me/.test(l)) || logs.some(l => /step=shock_recover seat=me/.test(l)), 'my shock: sight comes back slowly');
+  ok(await p.evaluate(() => { const b = document.getElementById('black'); return !b || +getComputedStyle(b).opacity < 0.05; }), 'no black layer left over');
   ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
   console.log(`[TEST] e2e_play pass=${pass} fail=${fail} rounds=${rounds}`);
   fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n'));

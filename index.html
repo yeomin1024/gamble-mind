@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gamble Mind 도박방</title>
-<!-- VERSION: v1.4.0 — 2026-12-06 — description box bottom-left (notes move above it), board-object menu (#obj-menu: 딴짓하기 / 1회용 속임수), 자동 시점 button · v1.3.0 — 2026-12-06 — horror-tinted type (Song Myung body, East Sea Dokdo titles — bundled OFL subsets in assets/fonts) and caption plates (soot + dried-blood edge, slight flicker); item description fixed at the bottom centre · v1.0.0 — 2026-12-06 — 게임 바꾸기 button (블라인드 다이스 / 가위바위보), peek panel shows dice too · v0.8.0 — 2026-12-05 — playable room: game HUD (banner, prompt, notices, tooltip, peeked card, result), 넘어가기/취소/새 경기 buttons. Code: web/ -->
+<!-- VERSION: v1.9.0 — 2026-12-06 — #black layer (shock cut-to-black, sight returning from the centre) · v1.4.0 — 2026-12-06 — description box bottom-left (notes move above it), board-object menu (#obj-menu: 딴짓하기 / 1회용 속임수), 자동 시점 button · v1.3.0 — 2026-12-06 — horror-tinted type (Song Myung body, East Sea Dokdo titles — bundled OFL subsets in assets/fonts) and caption plates (soot + dried-blood edge, slight flicker); item description fixed at the bottom centre · v1.0.0 — 2026-12-06 — 게임 바꾸기 button (블라인드 다이스 / 가위바위보), peek panel shows dice too · v0.8.0 — 2026-12-05 — playable room: game HUD (banner, prompt, notices, tooltip, peeked card, result), 넘어가기/취소/새 경기 buttons. Code: web/ -->
 <!-- v0.3.0 — 2026-12-05 — player-seat web viewer of the latest room + table GLBs (cards, 20 items, stake dial) + look-down full-table view -->
 <style>
 /* v1.3.0 (user 2026-12-06 "글씨체, 자막 배경은 공포스러운 느낌 살짝 들도록"): fonts bundled (the artifact host blocks font CDNs) — SIL OFL 1.1, assets/fonts/OFL-*.txt */
@@ -77,6 +77,7 @@ summary::-webkit-details-marker{display:none}
 #peek img{width:30px;height:30px;filter:invert(.9) sepia(.5)}
 #peek em{font-style:normal}#peek img[hidden]{display:none}
 #flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(220,235,255,.85),rgba(120,160,255,.5));opacity:0;mix-blend-mode:screen}
+#black{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,var(--core,1)),#000 70%);opacity:0}
 #match-over{position:fixed;inset:0;display:grid;place-content:center;gap:10px;text-align:center;background:rgba(0,0,0,.55)}
 #match-over h2{margin:0;font:400 68px/1 var(--title);letter-spacing:.06em;color:#d9cdb5;text-shadow:0 0 18px rgba(170,16,10,.7),0 3px 3px #000}#match-over p{margin:0;color:var(--dim)}
 .act{border-color:#c9a46a}
@@ -103,6 +104,7 @@ summary::-webkit-details-marker{display:none}
 <div id="obj-menu" hidden role="menu" aria-label="물건 행동"><em></em><button id="m-bluff" type="button" role="menuitem">딴짓하기<small></small></button><button id="m-oneshot" type="button" role="menuitem">1회용 속임수<small></small></button></div>
 <div id="peek" hidden><em>엿본 상대 카드</em> <img alt=""><span></span></div>
 <div id="flash"></div>
+<div id="black"></div>
 <div id="match-over" hidden><h2></h2><p></p><div><button id="b-again" type="button" class="act">다시 하기</button></div></div>
 <div id="hint">드래그로 둘러보기 · 물건에 커서를 올리면 설명 · 클릭으로 카드·아이템 사용 · Esc 취소</div>
 <nav class="bar" aria-label="게임·보기 조작">

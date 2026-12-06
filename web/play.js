@@ -1,4 +1,7 @@
-// VERSION: v1.8.0 — 2026-12-06 — items reworked (user 2026-12-06 list): 탐지기 reusable on any object (no ACTIVE) · 테이저건 fires
+// VERSION: v1.9.0 — 2026-12-06 — shock staging (zap): the face dreads before the helmet drops, a pain grimace on the hit, the
+//   view cuts to black and back (opponent) / goes black and returns slowly from the centre, blurred (me), the helmet thuds,
+//   trembles, smokes · a standing magnifier never takes a click (it stood in front of the cells) · magnifier view higher
+// v1.8.0 — 2026-12-06 — items reworked (user 2026-12-06 list): 탐지기 reusable on any object (no ACTIVE) · 테이저건 fires
 //   two wired probes, the hit face shivers (no lightning) · 전파차단기 lamps red → green (no wave) · 돋보기 stands in front of the
 //   opponent's board, the view follows, choosable places breathe white, stays for the round · 합선기 ACTIVE at once (my view only),
 //   my card stacks breathe blue while choosing, the chosen one red · 거짓말탐지기 lamp green/red + view to it and back · sticker
@@ -313,6 +316,8 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   // glued to a wrist (it then follows the solved hand exactly). Far things (my arm cannot reach the opponent's half, nor my
   // own board near the centre at full stretch) slide over the felt to under my hand first.
   const HA = actors.hands || null, OP = actors.opp || null, SC = actors.scene || W.root;
+  const FACE = actors.face || null;   // v1.9.0 floating face (expressions: dread / pain)
+  const black = (v, core = 1, blur = 0) => hud.black ? hud.black(v, core, blur) : null;   // v1.9.0 shock blackout layer
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   const DZ = W.compact?.dz || 0;   // v1.6.0 the table is shorter: my seat moved DZ toward the centre, the opponent's too
   const SHOW = { R: V3(0.2, 1.17, 1.28 - DZ), L: V3(-0.2, 1.17, 1.28 - DZ) };   // held up in front of me (inside the seat view)
@@ -469,7 +474,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     const it = itemOf(0, 'magnify'); if (!it || it.stand) return;
     const car = carry(it.meshes, it.prop); it.stand = car; it.busy = true;
     const bb = boardBox(1), at = V3((bb.min.x + bb.max.x) / 2, top, bb.max.z + 0.08), [p, q] = standTarget(car, at, V3(0, 0, -1));
-    focusOn(V3(at.x, 1.3, at.z + 0.62), V3(at.x, top + 0.03, (bb.min.z + bb.max.z) / 2), 52, 'magnifier: choose a place');
+    focusOn(V3(at.x, top + 0.62, at.z + 0.5), V3(at.x, top + 0.02, (bb.min.z + bb.max.z) / 2), 52, 'magnifier: choose a place');   // v1.9.0 higher: looks over the standing lens
     log('GAME', { step: 'magnifier_stand', seat: 'me', at: [at.x, at.z].map(v => +v.toFixed(2)).join(','), view: 'opponent board' });
     await carTo(car, p, 0.6, q);
   }
@@ -695,6 +700,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     gen++; busy = 0; queue = Promise.resolve(); tweens.length = 0; timers.length = 0;   // old steps are dropped, never resumed
     pendingCard = [-1, -1];
     for (const h of actors.helmets || []) if (h) { h.set(0); h.crackle(false); }
+    FACE?.setExpr({ dread: 0, pain: 0 }, 99); black(0); setDark(1);
     setDark(1); hud.peek(-1);
     m = new GambleMatch();
     m.setup(seed, null, new AiBrain('mid'), { spot_names: spotNames, per_type: PER_TYPE, hp: 5, mode: gameMode });   // v1.6.0 3 of each card (was 6)
@@ -926,14 +932,48 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     N(seat === 0 ? '합선 — 불이 꺼진 사이 카드를 바꿔치기했습니다' : '합선! 불이 꺼진 사이 상대 카드가 바뀌었습니다', seat === 0 ? 'good' : 'bad');
   }
   // v1.6.0 the loser's shock helmet drops from the ceiling onto the head, crackles for the hits, winds back up (helmet.js)
+  // v1.9.0 shock staging (user 2026-12-06 "전기충격 시 모자 내려오기 전 가면 표정이 안좋아지고 충격받으면 고통스러워하는 표정 잠깐
+  //   나오고 … 화면 안보였다가 다시보이는 연출, 연기가 나는 연출 … 나도 모자가 내 시점에서 모자가 씌워지고 떨리는 연출, 안보였다가
+  //   서서히 다시 보이는 연출"):
+  //   opponent: dread face → helmet drops (thud) → a beat → crackle + pain face + jolt, the view cuts to black on the hit and
+  //             comes straight back, arcs keep flickering for the rest of the hits → smoke → the face eases → helmet winds up
+  //   me:       the helmet comes down over my view (thud, small shake) → crackle, the view trembles, blue flashes → black →
+  //             sight comes back slowly from the centre, blurred at first → smoke → helmet winds up
   async function zap(loser, dmg) {
-    const H = (actors.helmets || [])[loser];
-    if (H) { log('GAME', { step: 'helmet', seat: loser, action: 'lower', hits: 2 + dmg }); await tween(0.5, k => H.set(k)); H.crackle(true); }
-    if (loser === 1) OP?.jolt?.(0.6 + dmg * 0.25);
-    if (loser === 0) { flash = 1; shake = 0.35 + dmg * 0.08; }
-    for (let i = 0; i < 2 + dmg; i++) { await tween(0.05, k => setDark(1 - k * (loser === 0 ? 0.2 : 0.6))); await tween(0.07, k => setDark(0.4 + k * 0.6)); }
+    const H = (actors.helmets || [])[loser], hits = 2 + dmg, me = loser === 0;
+    log('GAME', { step: 'shock_stage', seat: me ? 'me' : 'opponent', dmg, hits, helmet: !!H, face: !!FACE });
+    if (!me && FACE) { FACE.setExpr({ dread: 1 }, 2.2); await sleep(0.7); }
+    if (H && me) {   // I look up at it coming down from the ceiling, then it drops over my head and my view comes back down
+      const eye = cam.position.clone(); log('GAME', { step: 'helmet', seat: loser, action: 'lower', hits, view: 'look up' });
+      focusOn(eye, eye.clone().add(V3(0, 0.85, -0.75)), 70, 'my helmet coming down');
+      await tween(1.5, k => H.set(k * 0.72), k => k); focusOff();
+      await tween(0.45, k => H.set(0.72 + k * 0.28), k => k * k); H.thud?.(); shake = Math.max(shake, 0.45);
+    } else if (H) { log('GAME', { step: 'helmet', seat: loser, action: 'lower', hits }); await tween(0.8, k => H.set(k), k => k * k); H.thud?.(); }
+    if (me) shake = Math.max(shake, 0.25);
+    await sleep(me ? 0.45 : 0.5);
+    if (H) H.crackle(true);
+    if (!me) { FACE?.setExpr({ pain: 1, dread: 0.4 }, 9); OP?.jolt?.(1.2 + dmg * 0.35); }
+    // the hit: a hard cut to black
+    black(1); flash = me ? 0.4 : 0; await sleep(me ? 0.12 : 0.28);
+    if (!me) black(0);
+    log('GAME', { step: 'shock_blackout', seat: me ? 'me' : 'opponent', cut_s: me ? 0.12 : 0.28 });
+    for (let i = 0; i < hits; i++) {   // each hit: a flicker of light + (me) a white-blue flash and a shake
+      if (me) { black(0.25 + Math.random() * 0.25, 0.4, 1.5); flash = 0.85; shake = Math.max(shake, 0.6 + dmg * 0.1); }
+      await tween(0.05, k => setDark(1 - k * (me ? 0.25 : 0.6))); await tween(0.09, k => setDark(0.4 + k * 0.6));
+      if (me) black(1); await sleep(me ? 0.08 : 0.12);
+    }
     setDark(1);
-    if (H) { H.crackle(false); await sleep(0.25); await tween(0.7, k => H.set(1 - k)); log('GAME', { step: 'helmet', seat: loser, action: 'raised' }); }
+    if (H) { H.crackle(false); H.smoke?.(me ? 12 : 22); }
+    if (!me) { FACE?.setExpr({ pain: 0, dread: 0.6 }, 1.6); black(0); }
+    else {   // black, then sight comes back slowly from the centre, blurred
+      black(1); await sleep(0.6);
+      await tween(2.2, k => { const e = k * k * (3 - 2 * k); black(1 - e * 0.98, 1 - e, 8 * (1 - e)); shake = Math.max(shake, 0.15 * (1 - k)); });
+      black(0);
+      log('GAME', { step: 'shock_recover', seat: 'me', fade_s: 2.2 });
+    }
+    await sleep(0.4);
+    if (H) { await tween(0.8, k => H.set(1 - k)); log('GAME', { step: 'helmet', seat: loser, action: 'raised' }); }
+    if (!me) FACE?.setExpr({ dread: 0 }, 1);
   }
 
   // ---------- input ----------
@@ -942,7 +982,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, cam);
-    const vis = hitList.filter(o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; });
+    const vis = hitList.filter(o => { if (hitInfo.get(o)?.item?.stand) return false; for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; });   // v1.9.0 a standing magnifier never takes the click (it stands in front of the cells)
     const hit = ray.intersectObjects(vis, false)[0];
     return hit ? hitInfo.get(hit.object) : null;
   }
@@ -1182,7 +1222,8 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     /** test hook: play an item scene (skill as rules.js names it) or a board-object scene without the rules */
     debugScene(skill, seat, ev = {}) { return new Promise(r => enqueue(async () => { if (skill === 'object') await objectScene(seat, ev.spot); else await itemScene(skill, seat, ev); r(); })); },
     get match() { return m; }, get busy() { return busy; },
-    get focus() { return focus; },   // v1.8.0 camera focus for item scenes (main.js)
+    get focus() { return focus; },
+    debugZap: (loser, dmg = 1) => enqueue(() => zap(loser, dmg)),   // v1.9.0 test/screenshot hook: the shock staging alone   // v1.8.0 camera focus for item scenes (main.js)
     get debug() { return { disp, busy, gen, now: +now.toFixed(2), tweens: tweens.length, timers: timers.length, mode, racks: racks.map(r => +r.up.toFixed(2)).join('/') }; }, get shake() { return shake; }, cells, items, racks, redrawMarks: () => drawCells(),
   };
 }
