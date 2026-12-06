@@ -29,14 +29,14 @@ function roundedDie(size, radius, seg = 5) {
     const d = v.clone().sub(c); if (d.lengthSq() > 0) v.copy(c).add(d.normalize().multiplyScalar(radius));
     p.setXYZ(i, v.x, v.y, v.z);
   }
-  // atlas UVs: each face group gets its pip tile
+  // atlas UVs: each face group gets its pip tile (texture flipY → v = 1 is the image top: row 0 → v 0.5–1, row 1 → v 0–0.5)
   const uv = g.attributes.uv, done = new Set();   // each face owns its vertices; indices repeat inside a face
   for (const [fi, grp] of g.groups.entries()) {
     const [col, row] = TILE[FACE_PIPS[fi]];
     for (let k = grp.start; k < grp.start + grp.count; k++) {
       const i = g.index.getX(k);
       if (done.has(i)) continue; done.add(i);
-      uv.setXY(i, (col + uv.getX(i)) / 3, (1 - row - 1 + uv.getY(i)) / 2);
+      uv.setXY(i, (col + uv.getX(i)) / 3, (1 - row + uv.getY(i)) / 2);
     }
   }
   g.clearGroups(); g.addGroup(0, g.index.count, 0);
@@ -64,7 +64,7 @@ export function buildDiceSet(imgs, makeTex, place, log) {
   const faces = tex('faces', { repeat: false }), bone = tex('bone', { srgb: false });
   if (faces) faces.anisotropy = 8;
   const dieMat = new THREE.MeshStandardMaterial({ name: 'dice_bone', map: faces, color: faces ? '#ffffff' : '#d8ccb0', roughness: 0.55,
-    bumpMap: bone, bumpScale: bone ? 0.25 : 0 });
+    bumpMap: bone, bumpScale: bone ? 0.02 : 0 });
   const dieGeo = roundedDie(S, S * 0.16);
   for (const [i, [dx, dz, top, ry]] of place.dice.entries()) {
     const d = new THREE.Mesh(dieGeo, dieMat); d.name = `dice_die_${i + 1}`;
@@ -76,11 +76,14 @@ export function buildDiceSet(imgs, makeTex, place, log) {
   const R0 = 0.040, R1 = 0.047, H = 0.105, T = 0.004;   // base radius, mouth radius, height, wall
   const cup = new THREE.Group(); cup.name = 'dice_cup'; cup.position.set(...(place.cup || [0, 0, 0])); g.add(cup);
   if (place.cupTilt) cup.rotation.set(...place.cupTilt);
-  const leather = tex('leather', {}); if (leather) { leather.wrapS = THREE.RepeatWrapping; leather.wrapT = THREE.ClampToEdgeWrapping; }
+  // 59 as delivered: the stitched seam is at 21.7 % of the width (measured, darkest column) → offset so it sits at u = 0 = back
+  const LEATHER_SEAM_U = 0.217;
+  const leather = tex('leather', {}); if (leather) { leather.wrapS = THREE.RepeatWrapping; leather.wrapT = THREE.ClampToEdgeWrapping; leather.offset.x = LEATHER_SEAM_U; }
   const inside = tex('inside', {}); if (inside) inside.repeat.set(3, 1);
   const rimT = tex('rim', {}); if (rimT) rimT.repeat.set(4, 0.25);
-  const outM = new THREE.MeshStandardMaterial({ name: 'dice_cup_leather', map: leather, color: leather ? '#ffffff' : '#4a1612', roughness: 0.7 });
-  const inM = new THREE.MeshStandardMaterial({ name: 'dice_cup_felt', map: inside, color: inside ? '#ffffff' : '#2a2a2a', roughness: 0.95, side: THREE.BackSide });
+  // 59/60 are dark by request (leather mean RGB 55/30/22, felt 36/41/29) → in the dim room they read black; lift ×1.4 / ×1.3
+  const outM = new THREE.MeshStandardMaterial({ name: 'dice_cup_leather', map: leather, color: leather ? new THREE.Color(1.4, 1.4, 1.4) : '#4a1612', roughness: 0.55 });
+  const inM = new THREE.MeshStandardMaterial({ name: 'dice_cup_felt', map: inside, color: inside ? new THREE.Color(1.3, 1.3, 1.3) : '#2a2a2a', roughness: 0.95, side: THREE.BackSide });
   const brM = new THREE.MeshStandardMaterial({ name: 'dice_cup_brass', map: rimT, color: rimT ? '#ffffff' : '#7a5a2a', roughness: 0.45, metalness: 0.8 });
   // outside: open cylinder, UV u runs once around (the leather seam sits at the back, −z)
   const outer = new THREE.Mesh(new THREE.CylinderGeometry(R1, R0, H, 48, 1, true, Math.PI, Math.PI * 2), outM); outer.name = 'dice_cup_outer';

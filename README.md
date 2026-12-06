@@ -24,6 +24,7 @@ Godot 없이 브라우저에서 보는 확인용 판이다. `index.html` + `web/
 - 앉은 시점 = `scripts/handoff_viewer.gd` 플레이어 카메라와 같은 값. 테이블 전체 시점의 시야각은 화면 비율마다 자동 계산(로그 `CAMERA fits_whole_table`).
 - 배경 물건·다시 깐 전선·수갑 = `web/decor.js` (표 한 곳에서 위치를 고침). 뒷벽만 무조명으로 어둡고 나머지 방은 보조광으로 보임.
 - 재질 = GLB 안 이미지 그대로(`docs/all-surface-texture-audit.md`) + GLB에 없는 정면 그림(`assets/textures/*_front.jpg` 등). 점검 로그 `BUILD check=handoff … result=PASS`(카드 6·물건 22·빈 칸 2·방 소품 20 — 기대값은 `data/layout.json` 에서).
+- **블라인드 다이스 주사위 5개 + 주사위 통 (v0.9.0)** = `web/dice.js` — 내 쪽 오른쪽 모서리 철판 위, 이미지 57~61(`prop_dice_*`). 규칙 없음(보이기만).
 - 감시카메라 2대 = `web/cctv.js` (GLB 상자 `cctv` 는 숨김, 테이블을 향함).
 - 합선기(`short_circuiter`, 양쪽 `*_left_r2c3`) = GLB에 아직 없어 `web/items.js` 가 코드로 만듦 (`tools/build_models.py` 반영은 Blender 환경에서 할 일).
 - 표면 전수 조사 = `web/audit.js` (로그 `AUDIT`, 콘솔 `__gm.audit.flagged`). 이미지가 필요한 면은 `assets/textures/textures_chatgpt_v2.md`(20~48번, 29장 — 공포·섬뜩한 분위기 + 옅은 핏자국, 분위기 안 맞는 기존 이미지는 `_v2` 로 다시)로 ChatGPT에 요청 — 전광판·판돈 표시창·CRT 화면도 이미지 바탕 위에 코드로 숫자를 그림 — 올라오면 뷰어가 저절로 씀.
