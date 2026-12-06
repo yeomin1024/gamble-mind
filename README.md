@@ -13,7 +13,7 @@
 4. **F1** 방+테이블 / **F2** 방만 / **F3** 테이블만 / **L** 작업 조명으로 전환합니다.
 5. Blender에서 `assets/models/layout_blockout.blend`를 열어 named parts를 교체해 모델링합니다.
 
-## 웹 판 — 플레이어 시점 도박방 (v1.1.0, 2026-12-06) — 게임 가능 (블라인드 다이스 · 가위바위보)
+## 웹 판 — 플레이어 시점 도박방 (v1.2.0, 2026-12-06) — 게임 가능 (블라인드 다이스 · 가위바위보)
 
 Godot 없이 브라우저에서 보는 확인용 판이다. `index.html` + `web/` (Three.js r170 동봉). 모양은 저장소 GLB(`assets/models/room_blockout.glb`·`table_blockout.glb`) 그대로, 좌표 점검은 같은 `data/*.json`.
 
@@ -25,7 +25,9 @@ Godot 없이 브라우저에서 보는 확인용 판이다. `index.html` + `web/
 - 배경 물건·다시 깐 전선·수갑 = `web/decor.js` (표 한 곳에서 위치를 고침). 뒷벽만 무조명으로 어둡고 나머지 방은 보조광으로 보임.
 - 재질 = GLB 안 이미지 그대로(`docs/all-surface-texture-audit.md`) + GLB에 없는 정면 그림(`assets/textures/*_front.jpg` 등). 점검 로그 `BUILD check=handoff … result=PASS`(카드 6·물건 22·빈 칸 2·방 소품 20 — 기대값은 `data/layout.json` 에서).
 - **블라인드 다이스 (v1.0.0)** — 바 메뉴 [게임: …] 로 가위바위보와 바꿈(처음은 블라인드 다이스). 결과 카드 자리에 각자 주사위 통 + 주사위 2개(`web/dice.js`, 이미지 57~61) · 내 통 클릭 = 가린 채 굴림 · 둘 다 굴리면 함께 열어 합이 큰 쪽 승(같으면 비김) · 속임수 = 먼저 굴린 주사위 엿보기 · 합선기 = 엿보는 사람에게 보일 가짜 결과(1·2 / 6·6) · 왼쪽 전광판은 결과 확인 동안만 두 사람 주사위와 합. 시험 `node tests/e2e_dice.cjs <폴더>`.
-- **상대 모습 (v1.1.0)** — 사용자가 올린 사람 모델(`assets/models/opponent_convict.glb`, 죄수복 좀비 · 뼈대 없는 서 있는 자세)을 키 1.8 m 로 테이블 건너편에 세우고, 이미지 62~66 으로 코드에서 만든 바느질 가면을 얼굴에 씌움(`web/opponent.js` — 높이맵 63 = 모양·구멍, 62 = 색, 64 = 안쪽, 65 = 머리 끈, 66 = 잔결). 가면은 얼굴 형상을 따라 밀어내 얼굴이 뚫고 나오지 않음(로그 `mask_fit`). 앉힐 수 없는 모델이라 상대 의자는 0.55 m 뒤로 뺌.
+- **상대 모습 (v1.2.0)** — 사용자가 올린 뼈대 있는 죄수 모델(`assets/models/opponent_prisoner.glb`)을 상대 의자에 앉힘(척추·목·다리·팔을 불러올 때 한 번 자세 잡기, 팔은 2관절 IK 로 테이블 가장자리, 고개는 플레이어 쪽, 숨쉬기 흔들림). 크기 = 키 1.85 m × 1.3 배(`OPPONENT.scale`), 상대 의자는 테이블 쪽으로 0.2 m. **흰 가면 + 이목구비(눈·눈썹·코·입) 검정** — 이미지 62~66 으로 코드에서 만들고, 두 눈 사이 거리로 크기를 맞춘 뒤 얼굴 형상대로 눌러 붙여 머리 뼈에 붙임(로그 `mask`·`mask_fit`). 수감자 느낌: 머리 꿰맨 흉터·팔 베인 자국·화상·손목 멍, 피부·죄수복 얼룩을 텍스처에 칠함(로그 `opponent_scars`). 코드 `web/opponent.js`·`web/rig.js`.
+- **내 손 (v1.2.0)** — 사용자 손 모델(`assets/models/player_hands.glb`)을 플레이어 쪽 테이블 가장자리에 펴서 올림 + **왼손목에 낡은 팔찌**(땋은 가죽끈 세 가닥·찌그러진 황동판·구슬 둘, 코드로 만듦 — 로그 `bracelet`). 테이블 전체 보기에서는 숨김. 코드 `web/hands.js`.
+- **모델 출처 (CC BY 4.0 — 상업적 이용 가능, 표기 필수)** — "Prisoner 3" by pierson3972 https://sketchfab.com/3d-models/prisoner-3-143c832d9736475cbaceb5c52646b794 · "Hands model rigged" by SomeOne34321 https://sketchfab.com/3d-models/hands-model-rigged-cbefd9fe847541dd8192e3281adf1bce — 둘 다 자세·가면·흉터·팔찌를 더해 고침. ⚠️ 리그·재질 이름(CC_Base, MI_Cahal…)으로 보아 원본이 다른 곳에서 온 것일 수 있어 스팀 출시 전 출처 확인 또는 교체 필요. 텍스처는 JPEG 로 다시 줄임(죄수 10.0 → 5.7 MB, 손 10.9 → 1.6 MB).
 - 감시카메라 2대 = `web/cctv.js` (GLB 상자 `cctv` 는 숨김, 테이블을 향함).
 - 합선기(`short_circuiter`, 양쪽 `*_left_r2c3`) = GLB에 아직 없어 `web/items.js` 가 코드로 만듦 (`tools/build_models.py` 반영은 Blender 환경에서 할 일).
 - 표면 전수 조사 = `web/audit.js` (로그 `AUDIT`, 콘솔 `__gm.audit.flagged`). 이미지가 필요한 면은 `assets/textures/textures_chatgpt_v2.md`(20~48번, 29장 — 공포·섬뜩한 분위기 + 옅은 핏자국, 분위기 안 맞는 기존 이미지는 `_v2` 로 다시)로 ChatGPT에 요청 — 전광판·판돈 표시창·CRT 화면도 이미지 바탕 위에 코드로 숫자를 그림 — 올라오면 뷰어가 저절로 씀.

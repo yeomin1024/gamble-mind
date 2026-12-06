@@ -1,4 +1,5 @@
-// VERSION: v1.1.0 — 2026-12-06 — the opponent: user's person model standing at the far side with the stitched mask (web/opponent.js, images 62–66)
+// VERSION: v1.2.0 — 2026-12-06 — rigged prisoner seated (white mask, scars) + my hands with a bracelet (web/opponent.js, web/hands.js, web/rig.js)
+// v1.1.0 — 2026-12-06 — the opponent: user's person model standing at the far side with the stitched mask (web/opponent.js, images 62–66)
 // v1.0.0 — 2026-12-06 — 블라인드 다이스 game mode (게임 바꾸기 button; cups on the result spots, dice on the left display during the result)
 // v0.9.0 — 2026-12-06 — blind-dice set (dice cup + 5 dice, web/dice.js) on the player's right corner plate, images 57–61
 // v0.8.0 — playable: web game v0.26.1 rules (rules.js) staged in the room (play.js) — tooltips, board
@@ -19,7 +20,8 @@ import * as THREE from 'three';
 import { log, timed, onLog, lines } from './log.js';
 import { loadImages, buildLibrary, triplanar, makeTex } from './materials.js';
 import { makeDiceKit } from './dice.js';
-import { OPPONENT, buildMask, placeOpponent } from './opponent.js';
+import { OPPONENT, poseOpponent, buildMask, fitMask, scarAndGrime, makeIdle } from './opponent.js';
+import { HANDS, placeHands, addBracelet } from './hands.js';
 import { loadGLB, dressWorld } from './scene.js';
 import { makeHorrorFilter } from './post.js';
 import { auditSurfaces } from './audit.js';
@@ -27,7 +29,7 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.1.0';
+export const VERSION = 'v1.2.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -193,22 +195,27 @@ async function main() {
   }));
   scene.add(W.root);
   // v0.9.1 블라인드 다이스 kit (web/dice.js, images 57–61): play.js puts one cup + 2 dice on each result spot
-  // v1.1.0 the opponent (web/opponent.js): user's person model standing at the far side, the stitched mask on its face.
-  // A missing model or mask image only skips that part (logged) — the game still runs.
-  {
-    let person = null;
-    try { person = await loadGLB(`assets/models/${OPPONENT.file}.glb`); } catch (e) {
-      log('MODEL', { file: `${OPPONENT.file}.glb`, result: 'not served', error: e.message, fallback: `${OPPONENT.file}.gltf.json` });
-      try { person = await loadGLB(`assets/models/${OPPONENT.file}.gltf.json`); } catch (e2) { log('MODEL', { file: OPPONENT.file, result: 'missing', error: e2.message, next: 'opponent not shown' }, 'WARNING'); }
-    }
-    const mask = buildMask({ front: imgs.maskFront, height: imgs.maskHeight, inside: imgs.maskInside, twine: imgs.maskTwine, surface: imgs.maskSurface }, (im, o) => makeTex(im, { aniso, ...o }), log);
-    const opp = placeOpponent(person, mask, log);
-    if (opp) {
-      scene.add(opp);
-      let moved = 0; room.traverse(o => { if (/^opponent_chair/.test(o.name) && !/^opponent_chair/.test(o.parent?.name || '')) { o.position.z += OPPONENT.chairShift; moved++; } });
-      log('BUILD', { step: 'opponent_chair', shifted_z: OPPONENT.chairShift, parts: moved });
-    }
+  // v1.2.0 people (web/opponent.js, web/hands.js): the rigged prisoner seated in the opponent chair with the white mask on its
+  // head bone, scars + grime painted in; the player's own hands on the table edge with an old bracelet. A missing model or
+  // image only skips that part (logged) — the game still runs.
+  const loadModel = async (file) => { try { return await loadGLB(`assets/models/${file}.glb`); } catch (e) {
+    log('MODEL', { file: `${file}.glb`, result: 'not served', error: e.message, fallback: `${file}.gltf.json` });
+    try { return await loadGLB(`assets/models/${file}.gltf.json`); } catch (e2) { log('MODEL', { file, result: 'missing', error: e2.message, next: 'not shown' }, 'WARNING'); return null; } } };
+  const texOf = (im, o) => makeTex(im, { aniso, ...o });
+  const [person, handsModel] = await Promise.all([loadModel(OPPONENT.file), loadModel(HANDS.file)]);
+  let oppIdle = () => {}, playerHands = null;
+  const opp = timed('BUILD', 'opponent', () => poseOpponent(person, log));
+  if (opp) {
+    scene.add(opp.group);
+    let moved = 0; room.traverse(o => { if (/^opponent_chair/.test(o.name) && !/^opponent_chair/.test(o.parent?.name || '')) { o.position.z += OPPONENT.chairShift; moved++; } });
+    log('BUILD', { step: 'opponent_chair', shifted_z: OPPONENT.chairShift, parts: moved });
+    timed('BUILD', 'opponent_scars', () => scarAndGrime(person, opp.bones, log));
+    if (opp.ok) timed('BUILD', 'mask', () => fitMask(person, opp.bones, (w, h) => buildMask({ front: imgs.maskFront, height: imgs.maskHeight, inside: imgs.maskInside, twine: imgs.maskTwine, surface: imgs.maskSurface }, texOf, log, w, h), log));
+    oppIdle = makeIdle(opp.bones);
   }
+  const hands = timed('BUILD', 'player_hands', () => placeHands(handsModel, log));
+  if (hands) { scene.add(hands.group); playerHands = hands.group; try { addBracelet(hands, { leather: imgs.cupLeather, brass: imgs.cupRim }, texOf, log); } catch (e) { log('BUILD', { step: 'bracelet', result: 'failed', error: e.message, at: (e.stack || '').split('\n').slice(1, 4).join(' | '), next: 'hands shown without it' }, 'WARNING'); } }
+  log('BUILD', { step: 'credits', opponent: person ? OPPONENT.credit : '-', hands: handsModel ? HANDS.credit : '-' });
   const diceKit = makeDiceKit({ faces: imgs.diceFaces, bone: imgs.diceBone, leather: imgs.cupLeather, inside: imgs.cupInside, rim: imgs.cupRim }, (im, o) => makeTex(im, { aniso, ...o }), log);
   const c = W.check;
   log('BUILD', { meshes: c.meshes, retextured: c.retextured, face_images: c.face_images, cards: c.cards, item_slots: `${c.item_slots_filled}/${c.item_slots_expected}`, empty_slots: c.empty_slots, white_outlines: c.outlines, room_props_missing: c.missingProps.join(',') || 'none' });
@@ -250,6 +257,7 @@ async function main() {
   const overEye = new THREE.Vector3(...OVER.eye);
   // the player's own chair is under the camera in the full-table view; hide it there so it does not block the frame
   const myChair = []; W.root.traverse(o => { if (o.isMesh && o.name.startsWith('player_chair')) myChair.push(o); });
+  if (playerHands) myChair.push(playerHands);   // v1.2.0 my arms go with my chair (their cut shoulders show from above)
   const tpts = tablePoints(layout);
   let over = null;   // recomputed on resize
 
@@ -434,6 +442,8 @@ async function main() {
     if (myChair[0] && myChair[0].visible === hideChair) for (const o of myChair) o.visible = !hideChair;
     const view = b > 0.995 ? 'whole_table' : b < 0.005 ? 'seat' : null;
     if (view && view !== lastView) { log('CAMERA', { view, fov: cam.fov, eye: cam.position.toArray().map(v => +v.toFixed(2)).join(',') }); lastView = view; }
+
+    oppIdle(t * (reduce ? 0 : 1));
 
     // pendant sway + flicker (tungsten dips, never full blackouts)
     W.pendant.rotation.z = Math.sin(t * 0.6) * 0.018 * (reduce ? 0 : 1);
