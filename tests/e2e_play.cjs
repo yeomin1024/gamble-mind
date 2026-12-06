@@ -17,7 +17,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' }); r.fulfill({ status: 200, contentType: types[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) }); });
   await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   // faster software rendering for the test run: low quality, filter off (both are the page's own options)
-  await p.addInitScript(() => { try { localStorage.setItem('gm_quality', 'low'); localStorage.setItem('gm_filter', '0'); } catch (_) {} });
+  await p.addInitScript(() => { try { localStorage.setItem('gm_quality', 'low'); localStorage.setItem('gm_filter', '0'); localStorage.setItem('gm_mode', 'rps'); } catch (_) {} });
   await p.goto('http://gm.test/index.html'); await p.waitForFunction(() => window.__gm?.ready, null, { timeout: 120000 });
   // a match where I go first
   await p.evaluate(() => { for (let s = 1; s < 200; s++) { __gm.game.newMatch(s); if (__gm.game.match.first === 0) { window.__seed = s; break; } } __gm.game.match.brains[1].allow.cheat = true; });

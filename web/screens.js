@@ -1,4 +1,6 @@
-// VERSION: v0.8.0 — 2026-12-05 — live game values: card counts + lives come from the match (setState); lost lives are
+// VERSION: v1.0.0 — 2026-12-06 — 블라인드 다이스: the left display is blank and shows both players' dice + sums only while
+//   the result is being checked (user 2026-12-06 "왼쪽 전광판에는 결과 확인 동안에만 주사위 결과를 표시하면 돼")
+// v0.8.0 — 2026-12-05 — live game values: card counts + lives come from the match (setState); lost lives are
 //   dark outlines; stake display shows a lightning bolt instead of the heart (user: "전기충격 조절기 하트를 번개 표시로 수정")
 // v0.5.1 — 2026-12-05 — screens draw a panel image underneath (screen_led_panel / crt_screen_glass) once it exists
 // v0.3.0 — live canvas content: two flush side displays + shared stake display
@@ -31,6 +33,7 @@ export function makeScreens(icons, contract) {
   let lifeN = contract?.confirmed?.life_per_side ?? 5;
   // live values (play.js → setState): [opponent, player]
   let stockV = [[stockN, stockN, stockN], [stockN, stockN, stockN]], lifeV = [lifeN, lifeN], hit = [0, 0];
+  let mode = 'rps', diceV = null;   // 블라인드 다이스: [[opp a,b],[player a,b]] while the result is shown, else null
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
   const stock = mk(), life = mk();
   const ts = new THREE.CanvasTexture(stock), tl = new THREE.CanvasTexture(life);
@@ -62,9 +65,33 @@ export function makeScreens(icons, contract) {
     x.beginPath(); x.moveTo(18, H / 2); x.lineTo(W - 18, H / 2); x.stroke();
   }
 
+  // one die face: rounded square outline + pips, in the side colour
+  const PIPS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+    5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
+  function dieFace(x, cx, cy, n, col, sz) {
+    const h = sz / 2;
+    x.strokeStyle = col; x.lineWidth = 6;
+    x.beginPath(); x.roundRect(cx - h, cy - h, sz, sz, 14); x.stroke();
+    x.fillStyle = col; for (const [px, py] of PIPS[n] || []) { x.beginPath(); x.arc(cx + px * sz * 0.27, cy + py * sz * 0.27, n === 1 ? sz * 0.13 : sz * 0.09, 0, Math.PI * 2); x.fill(); }
+  }
+  // tall screen (256 × 1334): per half = two dice side by side, the sum under them, whose dice under that
+  function drawDice(x, glow) {
+    if (!diceV) return;   // blank between results
+    const half = H / 2;
+    [[RED, 0], [GREEN, half]].forEach(([col, y0], who) => {
+      const [a, b] = diceV[who];
+      x.shadowColor = col; x.shadowBlur = 14 * glow;
+      dieFace(x, 70, y0 + half * 0.27, a, col, 96); dieFace(x, 186, y0 + half * 0.27, b, col, 96);
+      x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = 'italic 900 150px "Arial Black", Impact, sans-serif'; x.fillText(String(a + b), W / 2, y0 + half * 0.58);
+      x.font = '700 40px sans-serif'; x.fillText(who === 0 ? '상대' : '나', W / 2, y0 + half * 0.84);
+    });
+    x.shadowBlur = 0;
+  }
   function drawStock(t, glow) {
     const x = stock.getContext('2d');
     frame(x, glow);
+    if (mode === 'dice') { drawDice(x, glow); divider(x); scan(x, t); ts.needsUpdate = true; return; }
     const half = H / 2;
     [['opp', RED, 0], ['ply', GREEN, half]].forEach(([s, col, y0], who) => {
       ['rock', 'paper', 'scissors'].forEach((k, i) => {
@@ -136,7 +163,9 @@ export function makeScreens(icons, contract) {
     },
     counts: { stock: stockN, life: lifeN },
     // stock = [[opp rock,paper,scissors],[player …]], life = [opp, player], max lives; lostAt = [opp, player] time a life was lost
-    setState({ stock, life, max, lostAt }) {
+    setState({ stock, life, max, lostAt, mode: md, dice }) {
+      if (md) mode = md;
+      if (dice !== undefined) diceV = dice ? dice.map(a => a.slice()) : null;
       if (stock) stockV = stock.map(a => a.slice());
       if (life) lifeV = life.slice();
       if (max) lifeN = max;

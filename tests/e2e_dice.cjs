@@ -1,0 +1,69 @@
+// VERSION: v1.0.0 — 2026-12-06 — browser play test for 블라인드 다이스 in the 3D room (Playwright)
+// Run: node tests/e2e_dice.cjs <out dir>
+// Checks: dice mode on, racks stay down, my cup click rolls (dice hidden under the cup), left display blank before the result and
+//   showing the dice during it, cheat peek shows dice, 합선기 fake choice + lights-out staging, match ends, no page errors.
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..'), OUT = process.argv[2] || '/tmp/e2e_dice';
+fs.mkdirSync(OUT, { recursive: true });
+let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log((c ? 'ok   ' : 'FAIL ') + n); };
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  const errs = [], logs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { logs.push(m.text()); if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errs.push(m.text()); });
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml' };
+  await p.route('http://gm.test/**', r => { const rel = decodeURIComponent(new URL(r.request().url()).pathname).replace(/^\/+/, '') || 'index.html'; const f = path.join(ROOT, rel);
+    if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' }); r.fulfill({ status: 200, contentType: types[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) }); });
+  await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await p.addInitScript(() => { try { localStorage.setItem('gm_quality', 'low'); localStorage.setItem('gm_filter', '0'); localStorage.removeItem('gm_mode'); } catch (_) {} });
+  await p.goto('http://gm.test/index.html'); await p.waitForFunction(() => window.__gm?.ready, null, { timeout: 120000 });
+  ok(await p.evaluate(() => __gm.game.mode === 'dice' && __gm.game.match.mode === 'dice'), 'dice mode is the default');
+  ok((await p.textContent('#b-mode')).includes('블라인드 다이스'), 'mode button shows 블라인드 다이스');
+  // a match where I go first, AI allowed to cheat
+  await p.evaluate(() => { for (let s = 1; s < 200; s++) { __gm.game.newMatch(s); if (__gm.game.match.first === 0) break; } __gm.game.match.brains[1].allow.cheat = true; });
+  const idle = async (pred, ms = 60000) => { try { await p.waitForFunction(pred, null, { timeout: ms, polling: 100 }); } catch (e) {
+    const st = await p.evaluate(() => { const g = __gm.game, m = g.match; return { dbg: g.debug, phase: m.phase, actor: m.actor(), ask: m.ask, first: m.first, round: m.round_index }; });
+    fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n')); console.log('STALL', JSON.stringify(st)); throw e; } };
+  const at = (expr) => p.evaluate((expr) => { const g = __gm.game, o = eval(expr); const v = new o.position.constructor(); o.getWorldPosition(v); v.project(__gm.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, expr);
+  const click = async (expr) => { const c = await at(expr); await p.mouse.move(c.x, c.y); await p.waitForTimeout(80); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(120); return c; };
+  const myCup = `g.cups[0].cup.children[0]`, item = (prop) => `g.items.find(i => i.seat === 0 && i.prop === '${prop}').meshes[0]`, cell = (seat, spot) => `g.cells.find(c => c.seat === ${seat} && c.spot === ${spot}).hit`;
+  const myTurn = () => idle(() => { const g = __gm.game, m = g.match; return !g.busy && (m.is_over() || (m.actor() === 0 && m.picked[0] === -1) || (m.ask && m.first === 0)); });
+  await myTurn();
+  ok(await p.evaluate(() => __gm.game.racks.every(r => !r.g.visible) && __gm.game.cups.every(c => c.holder.visible)), 'cards stay down, cups on the result spots');
+  // tooltip on my cup
+  const c0 = await at(myCup); await p.mouse.move(c0.x, c0.y); await p.waitForTimeout(400);
+  ok((await p.textContent('#tip b')) === '내 주사위 통', 'tooltip on my cup');
+  // 합선기: fake strong, then roll
+  await click(item('short_circuiter')); await p.waitForTimeout(200);
+  ok(await p.isVisible('#b-fake-strong'), 'fake choice buttons shown'); await p.click('#b-fake-strong');
+  ok(await p.evaluate(() => __gm.game.match.swap_to === 'strong'), 'fake = 6·6 set');
+  await click(myCup);
+  ok(await p.evaluate(() => __gm.game.match.picked[0] && __gm.game.match.picked[0].dice), 'my cup click rolled');
+  ok(await p.evaluate(() => __gm.game.debug.disp === 'blank'), 'left display blank before the result');
+  await idle(() => { const g = __gm.game; return !g.busy && (g.match.round_index >= 1 || g.match.is_over() || (g.match.ask && g.match.first === 0)); });
+  ok(logs.some(l => /step=swap_staging mode=dice/.test(l)), 'swap staged (lights out, real dice back)');
+  ok(logs.some(l => /step=dice_reveal .*display=on/.test(l)), 'left display showed the dice at the result');
+  await p.screenshot({ path: `${OUT}/01_reveal.png` });
+  // play on: as second → cheat (peek dice) ; as first lost → pass
+  let cheated = false, rounds = 0;
+  for (let guard = 0; guard < 60; guard++) {
+    await myTurn();
+    const st = await p.evaluate(() => { const m = __gm.game.match; return { over: m.is_over(), ask: m.ask && m.first === 0, second: m.second === 0, point: m.point[0], blocked: m.blocked, found: m.point_found[0] }; });
+    if (st.over) break;
+    if (st.ask) { await p.click('#b-pass'); await p.waitForTimeout(300); continue; }
+    if (st.second && !cheated && !st.blocked && !st.found) {
+      await click(cell(0, st.point)); await idle(() => !__gm.game.busy, 20000);
+      ok(await p.evaluate(() => __gm.game.match.cheated && !document.getElementById('peek').hidden && /주사위/.test(document.getElementById('peek').textContent)), 'cheat → peek shows the opponent dice');
+      await p.screenshot({ path: `${OUT}/02_peek.png` }); cheated = true;
+    }
+    await click(myCup); rounds++;
+    if (rounds === 2) { await idle(() => { const g = __gm.game; return g.debug.disp === 'dice'; }, 60000).catch(() => {}); await p.screenshot({ path: `${OUT}/03_result.png` }); }
+  }
+  await idle(() => __gm.game.match.is_over() && !__gm.game.busy, 120000);
+  ok(!(await p.isHidden('#match-over')), 'match ended with result overlay');
+  ok(cheated, 'cheated at least once');
+  ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
+  fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n'));
+  console.log(`[TEST] e2e_dice pass=${pass} fail=${fail} rounds=${rounds}`);
+  await b.close(); process.exit(fail ? 1 : 0);
+})();

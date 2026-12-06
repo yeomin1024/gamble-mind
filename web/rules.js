@@ -1,4 +1,10 @@
-// VERSION: v0.8.0 — 2026-12-05 — rule engine for the 3D gambling room (rock-paper-scissors cheat game)
+// VERSION: v0.9.0 — 2026-12-06 — 블라인드 다이스 mode (web game v0.26.1 BlindDice) next to rock-paper-scissors
+// v0.9.0 (user 2026-12-06 "블라인드 다이스 게임 규칙도 적용해줘"): mode 'dice' = the web game's BlindDice — each player rolls
+//   2 dice hidden under a cup (even the roller does not see them), both cups lift together, the bigger sum wins, equal = draw
+//   (no doubles rule). The cheat frame is the same: the cheat (속임수/시선 끌기) shows the FIRST player's dice to the second;
+//   바꿔치기 (합선기) = the first player picks a fake result the peeker will see — weak 1·2 or strong 6·6 — and the real
+//   dice come back in the dark just before the result. No cards are spent in this mode.
+// v0.8.0 — 2026-12-05 — rule engine for the 3D gambling room (rock-paper-scissors cheat game)
 // Source: the final web game `yeomin1024-ytb/game/gamble-web/core.js` v0.26.1-web.1 (GambleMatch / AiBrain / why_not),
 // ported as an ES module, RPS mode only. Rules are the web game's; the 3D-room differences are only these
 // (user 2026-12-05: "최종 웹 게임 참고해서 게임 로직을 도박방에 적용"):
@@ -32,8 +38,17 @@ export const RPS = {
   },
 };
 
+// 블라인드 다이스 (web game core.js v0.26.1 BlindDice)
+export const MODE_NAMES = { rps: '가위바위보', dice: '블라인드 다이스' };
+export const DICE = {
+  FAKE: { weak: [1, 2], strong: [6, 6] },
+  FAKE_NAMES: { weak: '약하게 (1·2)', strong: '강하게 (6·6)' },
+  make(d, fake = false) { return { dice: d.slice(), sum: d[0] + d[1], fake }; },
+  label(v) { return v && v.dice ? `${v.dice.join('·')} (합 ${v.sum})` : '-'; },
+};
+
 export const RULES = {
-  CONFIG: { per_type: 6, hp: 5, ai_level: 'mid' },
+  CONFIG: { per_type: 6, hp: 5, ai_level: 'mid', mode: 'rps' },
   MAX_MARKS: 3, BLUFF_LIMIT_TURNS: 3, BLUFF_LIMIT_ALLOWED: 2, DIAL: [1, 5], CAP: 80,
   LEVELS: { low: '하', mid: '중', high: '상' },
   // once-per-match skills: side = first (defence, before my pick) · second (attack, before my pick) · judge (after a lost round as first)
@@ -123,18 +138,21 @@ export class GambleMatch {
     if (!brain1) throw new Error('seat 1 must be an AI');
     this.rng = makeRng(seed); this.seed_value = seed; this.brains = [brain0, brain1];
     this.cfg = { ...RULES.CONFIG, ...(cfg || {}) };
+    this.mode = this.cfg.mode === 'dice' ? 'dice' : 'rps';
     this.spot_names = this.cfg.spot_names.slice();
     this.hands = [0, 1].map(() => [this.cfg.per_type, this.cfg.per_type, this.cfg.per_type]);
     for (let s = 0; s < 2; s++) this.point[s] = Math.floor(this.rng.randf() * this.spot_names.length);
     this.hp = [this.cfg.hp, this.cfg.hp];
     this.start_first = this.rng.randf() < 0.5 ? 0 : 1;
-    L('MATCH', { event: 'setup', seed, seat0: this._name(0), seat1: this._name(1), per_type: this.cfg.per_type, hp: this.cfg.hp, spots: this.spot_names.join('/'), start_first: this.start_first, max_marks: RULES.MAX_MARKS });
+    L('MATCH', { event: 'setup', mode: this.mode, seed, seat0: this._name(0), seat1: this._name(1), per_type: this.cfg.per_type, hp: this.cfg.hp, spots: this.spot_names.join('/'), start_first: this.start_first, max_marks: RULES.MAX_MARKS });
     L('MATCH', { event: 'points', seat0: this.spot_names[this.point[0]], seat1: this.spot_names[this.point[1]] }, 'DEBUG');
   }
   start() { this._begin_round(); }
   get spots() { return this.spot_names.length; }
   is_over() { return this.phase === Phase.MATCH_OVER; }
   pop_events() { const out = this.events.slice(this._cursor); this._cursor = this.events.length; return out; }
+  get dice() { return this.mode === 'dice'; }
+  label(v) { return this.dice ? DICE.label(v) : v >= 0 ? CARD_NAMES[v] : '-'; }
   cards_left(s) { return this.hands[s][0] + this.hands[s][1] + this.hands[s][2]; }
   actor() { return this.phase === Phase.FIRST_PICK ? this.first : this.phase === Phase.SECOND_PICK ? this.second : -1; }
   bluffs_allowed(s) { const b = this.bluff_limit[s]; return b ? Math.max(0, RULES.BLUFF_LIMIT_ALLOWED - b.used) : RULES.MAX_MARKS; }
@@ -154,6 +172,7 @@ export class GambleMatch {
     switch (action) {
       case 'pick':
         if (!myPick) return 'not_your_turn';
+        if (this.dice) return arg === 'roll' ? '' : 'bad_arg';
         if (!(this.hands[seat][arg] > 0)) return 'empty';
         if (seat === this.first && arg === this.swap_to) return 'same_as_swap';
         return '';
@@ -201,6 +220,7 @@ export class GambleMatch {
         if (seat !== this.first || this.phase !== Phase.FIRST_PICK || this.picked[seat] !== -1) return 'first_pick_only';
         if (this.left.swap[seat] <= 0) return 'no_uses';
         if (this.swap_to !== -1) return 'done';
+        if (this.dice) return arg === undefined || arg in DICE.FAKE ? '' : 'bad_arg';
         if (arg === undefined) return this._avail_list(seat).length >= 2 ? '' : 'one_type';
         if (!(arg >= 0 && arg < 3) || !(this.hands[seat][arg] > 0)) return 'empty';
         if (this._avail_list(seat).length < 2) return 'one_type';
@@ -224,9 +244,21 @@ export class GambleMatch {
   pick_by(seat, card) {
     const w = this.why_not(seat, 'pick', card);
     if (w) return this._refuse('pick', seat, w);
+    if (this.dice) return this._roll(seat);
     this.picked[seat] = card;
     L('PICK', { seat, role: seat === this.first ? 'first' : 'second', card: CARD_NAMES[card], cheated: this.cheated, marks: this.marks.map((m) => this.spot_names[m]).join('/') || '-', dial: this.dial, blocked: this.blocked, swap_to: this.swap_to >= 0 ? CARD_NAMES[this.swap_to] : '-' });
     this._emit({ type: 'pick', seat, card });
+    if (this.phase === Phase.FIRST_PICK) this._start_phase(Phase.SECOND_PICK); else this._reveal();
+    return { ok: true };
+  }
+  // 블라인드 다이스: 2 dice under the cup; `shown` = what is under the cup until the result (the fake when 합선기 is set)
+  _roll(seat) {
+    const d = [0, 0].map(() => 1 + Math.floor(this.rng.randf() * 6));
+    this.picked[seat] = DICE.make(d);
+    const shown = seat === this.first && this.swap_to !== -1 ? DICE.make(DICE.FAKE[this.swap_to], true) : this.picked[seat];
+    L('PICK', { seat, role: seat === this.first ? 'first' : 'second', roll: 'hidden', cheated: this.cheated, marks: this.marks.map((m) => this.spot_names[m]).join('/') || '-', dial: this.dial, blocked: this.blocked, swap_to: this.swap_to !== -1 ? this.swap_to : '-' });
+    L('PICK', { seat, dice: d.join('·'), sum: d[0] + d[1], under_cup: DICE.label(shown) }, 'DEBUG');
+    this._emit({ type: 'pick', seat, card: 'roll', dice: d.slice(), shown: shown.dice.slice() });
     if (this.phase === Phase.FIRST_PICK) this._start_phase(Phase.SECOND_PICK); else this._reveal();
     return { ok: true };
   }
@@ -264,10 +296,11 @@ export class GambleMatch {
       case 'bluff': this._mark(seat, arg, 'bluff'); this.bluffs_done += 1;
         if (this.bluff_limit[seat]) this.bluff_limit[seat].used += 1; return { ok: true, spot: arg };
     }
-    this.cheated = true; this.cheat_way = kind; this.info = this.picked[this.first];
+    this.cheated = true; this.cheat_way = kind;
+    this.info = this.dice && this.swap_to !== -1 ? DICE.make(DICE.FAKE[this.swap_to], true) : this.picked[this.first];
     if (kind === 'attention') this.left.attention[seat] -= 1;
     else this._mark(seat, this.point[seat], 'cheat');
-    L('CHEAT', { seat, way: kind, saw: CARD_NAMES[this.info], marks: this.marks.map((m) => this.spot_names[m]).join('/') || '-' });
+    L('CHEAT', { seat, way: kind, saw: this.label(this.info), marks: this.marks.map((m) => this.spot_names[m]).join('/') || '-' });
     this._emit({ type: 'cheat', seat, way: kind, card: this.info });
     return { ok: true, card: this.info };
   }
@@ -287,9 +320,10 @@ export class GambleMatch {
   swap_by(seat, card) {
     const w = this.why_not(seat, 'swap', card);
     if (w) return this._refuse('swap', seat, w);
+    if (this.dice && card === undefined) card = 'weak';
     this.swap_to = card; this.left.swap[seat] -= 1;
     L('SWAP', { seat, event: 'set', item: 'short_circuiter' });
-    L('SWAP', { seat, real: CARD_NAMES[card] }, 'DEBUG');
+    L('SWAP', { seat, [this.dice ? 'fake' : 'real']: this.dice ? DICE.label(DICE.make(DICE.FAKE[card])) : CARD_NAMES[card] }, 'DEBUG');
     this._emit({ type: 'swap_set', seat, to: card });
     return { ok: true };
   }
@@ -324,7 +358,7 @@ export class GambleMatch {
     this._reset_round();
     const bl = this.bluff_limit[this.second];   // taser: counts the target's 'second' turns
     if (bl) { bl.turns += 1; if (bl.turns > RULES.BLUFF_LIMIT_TURNS) { this.bluff_limit[this.second] = null; L('TOOL', { event: 'bluff_limit_end', seat: this.second }); this._emit({ type: 'bluff_limit_end', seat: this.second }); } }
-    L('ROUND', { event: 'start', round: this.round_index + 1, first: this.first, replay, hp: this.hp.join('/'), hands: this._hand_str() });
+    L('ROUND', { event: 'start', mode: this.mode, round: this.round_index + 1, first: this.first, replay, hp: this.hp.join('/'), hands: this._hand_str() });
     this._emit({ type: 'round_start', first: this.first, replay });
     this._start_phase(Phase.FIRST_PICK);
   }
@@ -346,7 +380,7 @@ export class GambleMatch {
       return { at: this.rng.randf_range(1.5, 3.5),
         block: this.left.block[s] > 0 && b.tool(this.rng, 'block', low ? 1.5 : 0.4), bluff_limit: this.left.bluff_limit[s] > 0 && b.tool(this.rng, 'bluff_limit', 0.5),
         swap: this.left.swap[s] > 0 && b.tool(this.rng, 'swap', low ? 1.5 : 0.4), magnify: this.left.magnify[s] > 0 && b.tool(this.rng, 'magnify', low ? 1.5 : 0.5),
-        dial: this.rng.randf() < b.dial * (low ? 0.5 : 0.15) ? 2 : 0 };
+        dial: this.rng.randf() < b.dial * (low ? 0.5 : 0.15) ? 2 : 0, dial_r: this.rng.randf() };
     }
     const free = []; for (let i = 0; i < this.spots; i++) if (i !== this.point[s]) free.push(i);
     const will_reset = this.left.reset[s] > 0 && b.tool(this.rng, 'reset', this.point_found[s] ? 2.5 : 0.1);
@@ -367,6 +401,10 @@ export class GambleMatch {
       if (this.t >= p.at) {
         for (const k of ['block', 'bluff_limit', 'magnify']) if (p[k] && this.why_not(s, k) === '') this.act_by(s, k);
         if (p.dial && this.why_not(s, 'dial', p.dial) === '') this.act_by(s, 'dial', p.dial);
+        if (this.dice) {   // web game ai_swap_arg: weak or strong at random
+          if (p.swap && this.why_not(s, 'swap') === '') this.swap_by(s, p.dial_r < 0.5 ? 'weak' : 'strong');
+          this.pick_by(s, 'roll'); return;
+        }
         const av = this._avail_list(s);
         if (p.swap && this.why_not(s, 'swap') === '') { const real = b.choose(this.rng, av, undefined, this.hands[1 - s]); this.swap_by(s, real); this.pick_by(s, pick(this.rng, av.filter((c) => c !== real))); }
         else this.pick_by(s, b.choose(this.rng, av, undefined, this.hands[1 - s]));
@@ -376,14 +414,18 @@ export class GambleMatch {
     while (p.steps && p.i < p.steps.length && this.t >= p.steps[p.i].time) {
       const [k, arg] = p.steps[p.i++].st;
       if (k === 'dial_known') {   // knows the first card: a sure win → turn the dial up (level decides how far)
-        if (this.cheated && p.dial_r < b.dial) { const v = Math.min(RULES.DIAL[1], Math.max(this.dial, 2 + Math.floor(p.dial_r * 4 * b.dial))); if (this.why_not(s, 'dial', v) === '') this.act_by(s, 'dial', v); }
+        // dice: the second's own roll is luck → only a weak first result (sum ≤ 6, web game ai_play) makes it worth raising
+        const sure = this.dice ? this.info && this.info.sum <= 6 && p.dial_r < b.smart + 0.2 : p.dial_r < b.dial;
+        if (this.cheated && sure) { const v = Math.min(RULES.DIAL[1], Math.max(this.dial, 2 + Math.floor(p.dial_r * 4 * b.dial))); if (this.why_not(s, 'dial', v) === '') this.act_by(s, 'dial', v); }
         continue;
       }
       if (this.why_not(s, k, arg) === '') this.act_by(s, k, arg);
     }
+    if (this.t >= p.at && this.dice) { this.pick_by(s, 'roll'); return; }
     if (this.t >= p.at) this.pick_by(s, b.choose(this.rng, this._avail_list(s), this.cheated ? this.info : undefined, this.hands[1 - s]));
   }
   _reveal() {
+    if (this.dice) return this._reveal_dice();
     if (this.swap_to >= 0) {   // 바꿔치기: shown card → the real card (screen: lights out just before the result)
       const f = this.first, from = this.picked[f]; this.shown = from; this.picked[f] = this.swap_to; this.swapped = true;
       L('SWAP', { seat: f, event: 'reveal', shown: CARD_NAMES[from], real: CARD_NAMES[this.swap_to], opp_saw: this.info >= 0 ? CARD_NAMES[this.info] : '-' });
@@ -393,11 +435,26 @@ export class GambleMatch {
     this.phase = Phase.REVEALED; this.result = res;
     L('REVEAL', { round: this.round_index + 1, card0: CARD_NAMES[this.picked[0]], card1: CARD_NAMES[this.picked[1]], result: res, cheated: this.cheated, swapped: this.swapped, dial: this.dial });
     this._emit({ type: 'reveal', cards: this.picked.slice(), result: res, swapped: this.swapped, shown: this.shown });
+    this._after_reveal(res);
+  }
+  _after_reveal(res) {
     const forFirst = this.first === 0 ? res : -res;
     if (forFirst >= 0) { L('JUDGE', { event: 'skip', first: this.first, result_for_first: forFirst }); this._settle(forFirst > 0 ? 'first_won' : 'draw'); return; }
     this.ask = true;
     this._emit({ type: 'judge_ask', first: this.first });
     if (this.brains[this.first]) this._ai_judge(this.first);
+  }
+  _reveal_dice() {
+    if (this.swap_to !== -1) {   // the fake under the first player's cup → the real dice, in the dark
+      const f = this.first; this.shown = DICE.make(DICE.FAKE[this.swap_to], true); this.swapped = true;
+      L('SWAP', { seat: f, event: 'reveal', shown: DICE.label(this.shown), real: DICE.label(this.picked[f]), opp_saw: this.info && this.info.dice ? DICE.label(this.info) : '-' });
+      this._emit({ type: 'swap', seat: f, from: this.shown.dice.slice(), to: this.picked[f].dice.slice() });
+    }
+    const a = this.picked[0].sum, b = this.picked[1].sum, res = a === b ? 0 : a > b ? 1 : -1;
+    this.phase = Phase.REVEALED; this.result = res;
+    L('REVEAL', { round: this.round_index + 1, mode: 'dice', dice0: DICE.label(this.picked[0]), dice1: DICE.label(this.picked[1]), result: res, cheated: this.cheated, swapped: this.swapped, dial: this.dial });
+    this._emit({ type: 'reveal', dice: [this.picked[0].dice.slice(), this.picked[1].dice.slice()], sums: [a, b], result: res, swapped: this.swapped });
+    this._after_reveal(res);
   }
   _ai_judge(f) {
     const mg = this.magnify;
@@ -413,12 +470,12 @@ export class GambleMatch {
   // an empty hand refills 1 of each
   _settle(why) {
     const res = this.result, spent = [false, false];
-    for (let s = 0; s < 2; s++) if (res !== 0 || this.hands[s].some((n) => n === 0)) { this.hands[s][this.picked[s]] -= 1; spent[s] = true; }
+    if (!this.dice) for (let s = 0; s < 2; s++) if (res !== 0 || this.hands[s].some((n) => n === 0)) { this.hands[s][this.picked[s]] -= 1; spent[s] = true; }
     let dmg = 0, loser = -1;
     if (res !== 0) { loser = res > 0 ? 1 : 0; dmg = this.dial; this.hp[loser] = Math.max(0, this.hp[loser] - dmg); }
     L('SETTLE', { why, round: this.round_index + 1, result: res, loser, dmg, hp: this.hp.join('/'), spent: spent.join('/'), hands: this._hand_str() });
     this._emit({ type: 'round_end', result: res, loser, dmg, hp: this.hp.slice(), spent });
-    for (let s = 0; s < 2; s++) if (!this.cards_left(s)) { this.hands[s] = [1, 1, 1]; L('REFILL', { seat: s }); this._emit({ type: 'refill', seat: s }); }
+    if (!this.dice) for (let s = 0; s < 2; s++) if (!this.cards_left(s)) { this.hands[s] = [1, 1, 1]; L('REFILL', { seat: s }); this._emit({ type: 'refill', seat: s }); }
     if (this.hp[0] <= 0 || this.hp[1] <= 0) this._end_match(this.hp[0] <= 0 ? 1 : 0, 'HP');
   }
   _finish_by_hp() { const w = this.hp[0] > this.hp[1] ? 0 : this.hp[1] > this.hp[0] ? 1 : 2; this._end_match(w, 'CAP'); }
@@ -428,7 +485,7 @@ export class GambleMatch {
     this._emit({ type: 'match_end', winner: w, reason, hp: this.hp.slice() });
   }
   run_auto() { this.start(); let g = 0; while (this.phase !== Phase.MATCH_OVER && g++ < 500000) { if (this.phase === Phase.REVEALED) this.next(); else this.tick(0.05); } }
-  _hand_str() { return this.hands.map((h) => RPS.CARDS.map((c) => CARD_NAMES[c] + h[c]).join(' ')).join(' | '); }
+  _hand_str() { if (this.dice) return 'dice'; return this.hands.map((h) => RPS.CARDS.map((c) => CARD_NAMES[c] + h[c]).join(' ')).join(' | '); }
   _emit(ev) { ev.round = this.round_index; this.events.push(ev); }
   _refuse(action, seat, why) { L('REFUSE', { action, seat, why }, 'WARNING'); return { ok: false, why }; }
   _name(seat) { return this.brains[seat] ? this.brains[seat].display_name : 'human'; }
@@ -437,10 +494,11 @@ export class GambleMatch {
 // player-facing reason text for why_not codes (tooltips + notices)
 export const WHY_TEXT = {
   not_your_turn: '내 차례가 아닙니다', empty: '그 카드가 없습니다', same_as_swap: '바꿔치기로 정한 카드와 다른 종류를 내야 합니다',
-  my_pick_only: '내가 카드를 고르는 차례에만', bad_value: '1~5 사이', dial_floor: '이번 판에 이미 올라간 숫자보다 낮출 수 없습니다',
-  first_pick_only: '내가 먼저 내는 차례, 카드 고르기 전에만', no_uses: '이미 썼습니다', done: '이번 판에 이미 했습니다',
-  not_second: '내가 나중에 내는 차례에만', second_pick_only: '내가 나중에 내는 차례, 카드 고르기 전에만', blocked: '상대가 전파차단기로 속임수를 막았습니다',
+  my_pick_only: '내가 카드를 고르는(주사위를 굴리는) 차례에만', bad_value: '1~5 사이', dial_floor: '이번 판에 이미 올라간 숫자보다 낮출 수 없습니다',
+  first_pick_only: '내가 먼저 내는 차례, 카드 고르기(주사위 굴리기) 전에만', no_uses: '이미 썼습니다', done: '이번 판에 이미 했습니다',
+  not_second: '내가 나중에 내는 차례에만', second_pick_only: '내가 나중에 내는 차례, 카드 고르기(주사위 굴리기) 전에만', blocked: '상대가 전파차단기로 속임수를 막았습니다',
   point_found: '속임수 포인트가 들켜서 속임수를 쓸 수 없습니다 (리모컨으로 리셋하면 다시 가능)', marks_full: '이번 차례 표시가 다 찼습니다 (최대 3곳)',
   bluff_limited: '딴짓 횟수를 다 썼습니다', point_here: '내 속임수 포인트입니다', bad_spot: '그곳은 고를 수 없습니다', after_cheat: '속임수를 쓰기 전에만',
+  bad_arg: '그렇게는 할 수 없습니다',
   after_result: '내가 먼저 내고 진 판의 결과 뒤에만', not_marked: '표시(!)가 뜬 곳만 밝혀낼 수 있습니다', sticker: '탐지 차단 스티커가 붙은 곳입니다', one_type: '손에 두 종류 이상 있어야 합니다',
 };

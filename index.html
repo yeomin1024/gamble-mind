@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gamble Mind 도박방</title>
-<!-- VERSION: v0.8.0 — 2026-12-05 — playable room: game HUD (banner, prompt, notices, tooltip, peeked card, result), 넘어가기/취소/새 경기 buttons. Code: web/ -->
+<!-- VERSION: v1.0.0 — 2026-12-06 — 게임 바꾸기 button (블라인드 다이스 / 가위바위보), peek panel shows dice too · v0.8.0 — 2026-12-05 — playable room: game HUD (banner, prompt, notices, tooltip, peeked card, result), 넘어가기/취소/새 경기 buttons. Code: web/ -->
 <!-- v0.3.0 — 2026-12-05 — player-seat web viewer of the latest room + table GLBs (cards, 20 items, stake dial) + look-down full-table view -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
@@ -57,6 +57,7 @@ summary::-webkit-details-marker{display:none}
 #tip b{display:block;font-size:14.5px;margin-bottom:3px}#tip p{margin:0;color:#cfc8b6}#tip small{display:block;margin-top:6px;color:#c9a46a}
 #peek{position:fixed;right:14px;top:72px;padding:8px 12px;border-radius:10px;background:var(--glass);border:1px solid #c9a46a;display:flex;align-items:center;gap:8px;pointer-events:none}
 #peek img{width:30px;height:30px;filter:invert(.9) sepia(.5)}
+#peek em{font-style:normal}#peek img[hidden]{display:none}
 #flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(220,235,255,.85),rgba(120,160,255,.5));opacity:0;mix-blend-mode:screen}
 #match-over{position:fixed;inset:0;display:grid;place-content:center;gap:10px;text-align:center;background:rgba(0,0,0,.55)}
 #match-over h2{margin:0;font-size:40px;letter-spacing:.06em}#match-over p{margin:0;color:var(--dim)}
@@ -81,14 +82,17 @@ summary::-webkit-details-marker{display:none}
 <div id="game" aria-live="polite"><div id="game-banner"></div><div id="game-prompt"></div></div>
 <div id="game-notes" aria-live="polite"></div>
 <div id="tip" hidden><b></b><p></p><small></small></div>
-<div id="peek" hidden>엿본 상대 카드 <img alt=""><span></span></div>
+<div id="peek" hidden><em>엿본 상대 카드</em> <img alt=""><span></span></div>
 <div id="flash"></div>
 <div id="match-over" hidden><h2></h2><p></p><div><button id="b-again" type="button" class="act">다시 하기</button></div></div>
 <div id="hint">드래그로 둘러보기 · 물건에 커서를 올리면 설명 · 클릭으로 카드·아이템 사용 · Esc 취소</div>
 <nav class="bar" aria-label="게임·보기 조작">
   <button id="b-pass" type="button" class="act" hidden>넘어가기</button>
+  <button id="b-fake-weak" type="button" class="act" hidden>가짜: 약하게 1·2</button>
+  <button id="b-fake-strong" type="button" class="act" hidden>가짜: 강하게 6·6</button>
   <button id="b-cancel" type="button" hidden>취소</button>
   <button id="b-new" type="button">새 경기</button>
+  <button id="b-mode" type="button">게임</button>
   <button id="b-reset" type="button">정면 보기</button>
   <button id="b-table" type="button">테이블 전체 보기</button>
   <button id="b-work" type="button" aria-pressed="false">작업 조명</button>

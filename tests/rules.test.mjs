@@ -1,4 +1,5 @@
-// VERSION: v0.8.0 — 2026-12-05 — rule tests for web/rules.js (3D room rules on top of the web game v0.26.1 engine)
+// VERSION: v0.9.0 — 2026-12-06 — + 블라인드 다이스 mode tests and dice sims
+// v0.8.0 — 2026-12-05 — rule tests for web/rules.js (3D room rules on top of the web game v0.26.1 engine)
 // Run: node tests/rules.test.mjs [sims]
 import { setLogLevel } from '../web/log.js';
 import { GambleMatch, AiBrain, Phase, RULES } from '../web/rules.js';
@@ -7,8 +8,8 @@ let pass = 0, fail = 0;
 const ok = (c, name) => { if (c) pass++; else { fail++; console.log('FAIL', name); } };
 const SPOTS = ['술잔', '술병', '담뱃갑', '라이터', '수첩'];
 const inert = () => { const b = new AiBrain('mid'); b.tools = 0; b.cheat = 0; b.bluff = 0; b.attention = 0; b.detector = 0; b.expose = 0; b.dial = 0; return b; };
-function mk(seed, { humanFirst = true, p0 = 0, p1 = 1 } = {}) {
-  const m = new GambleMatch(); m.setup(seed, null, inert(), { spot_names: SPOTS });
+function mk(seed, { humanFirst = true, p0 = 0, p1 = 1, mode = 'rps' } = {}) {
+  const m = new GambleMatch(); m.setup(seed, null, inert(), { spot_names: SPOTS, mode });
   m.start_first = humanFirst ? 0 : 1; m.point = [p0, p1]; m.round_index = -1; m.round_count = 0; m.events = []; m._cursor = 0; m._begin_round(); return m;
 }
 const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tick(0.05); };
@@ -55,9 +56,27 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
   ok(m.why_not(0, 'cheat') === 'point_found', 'found → no cheat'); m.act_by(0, 'reset'); ok(!m.point_found[0] && m.point[0] !== 1, 'remote resets point'); ok(m.why_not(0, 'cheat') === '', 'cheat again after reset'); }
 { const m = mk(11, { humanFirst: true, p1: 3 }); const ev = []; m.act_by(0, 'magnify', 3); m.pick_by(0, 0); m.act_by(1, 'cheat'); ev.push(...m.pop_events());
   ok(ev.some(e => e.type === 'magnify_hit' && e.real && e.spot === 3), 'magnifier: one place, real cheat seen'); }
+// 9. 블라인드 다이스
+{ const m = mk(21, { humanFirst: true, mode: 'dice' });
+  ok(m.why_not(0, 'pick', 0) === 'bad_arg', 'dice: only roll'); ok(m.pick_by(0, 'roll').ok, 'dice: first rolls');
+  ok(m.picked[0].dice.length === 2 && m.picked[0].dice.every(v => v >= 1 && v <= 6) && m.picked[0].sum === m.picked[0].dice[0] + m.picked[0].dice[1], 'dice: 2 dice 1-6, sum');
+  const r = m.act_by(1, 'cheat'); ok(r.ok && r.card === m.picked[0], 'dice: cheat sees the first dice');
+  m.pick_by(1, 'roll'); ok(m.phase === Phase.REVEALED || m.is_over(), 'dice: both rolled → reveal');
+  const a = m.picked[0].sum, b = m.picked[1].sum; ok(m.result === (a === b ? 0 : a > b ? 1 : -1), 'dice: bigger sum wins, equal draws');
+  ok(m.hands[0].join() === '6,6,6', 'dice: no cards spent'); }
+{ const m = mk(22, { humanFirst: true, mode: 'dice' });
+  ok(m.why_not(0, 'swap', 'nope') === 'bad_arg', 'dice swap: weak/strong only'); ok(m.swap_by(0, 'strong').ok, 'dice swap set strong'); m.pick_by(0, 'roll');
+  const ev = m.pop_events().find(e => e.type === 'pick'); ok(ev && ev.shown.join() === '6,6', 'dice swap: 6·6 under the cup until the result');
+  const r = m.act_by(1, 'cheat'); ok(r.card.fake && r.card.sum === 12, 'dice swap: the peeker sees the fake');
+  m.pick_by(1, 'roll'); const sw = m.pop_events().find(e => e.type === 'swap'); ok(sw && sw.to.join() === m.picked[0].dice.join(), 'dice swap: the real dice decide');
+  ok(m.result === (m.picked[0].sum === m.picked[1].sum ? 0 : m.picked[0].sum > m.picked[1].sum ? 1 : -1), 'dice swap: result from the real dice'); }
 // 8. AI vs AI sims
 const n = Number(process.argv[2] || 400); const wins = [0, 0, 0]; let rounds = 0, bad = 0;
 for (let i = 0; i < n; i++) { const m = new GambleMatch(); m.setup(1000 + i, new AiBrain('mid'), new AiBrain('mid'), { spot_names: SPOTS }); m.run_auto(); if (!m.is_over()) bad++; wins[m.winner]++; rounds += m.round_index + 1; }
 ok(bad === 0, 'sims finish'); ok(Math.abs(wins[0] - wins[1]) < n * 0.15, 'mid vs mid balanced');
+const dw = [0, 0, 0]; let drounds = 0, dbad = 0;
+for (let i = 0; i < n; i++) { const m = new GambleMatch(); m.setup(5000 + i, new AiBrain('mid'), new AiBrain('mid'), { spot_names: SPOTS, mode: 'dice' }); m.run_auto(); if (!m.is_over()) dbad++; dw[m.winner]++; drounds += m.round_index + 1; }
+ok(dbad === 0, 'dice sims finish'); ok(Math.abs(dw[0] - dw[1]) < n * 0.15, 'dice: mid vs mid balanced');
+console.log(`[TEST] dice sims=${n} wins=${dw.join('/')} avg_rounds=${(drounds / n).toFixed(1)}`);
 console.log(`[TEST] rules pass=${pass} fail=${fail} sims=${n} wins=${wins.join('/')} avg_rounds=${(rounds / n).toFixed(1)}`);
 process.exit(fail ? 1 : 0);
