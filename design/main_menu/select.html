@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<!-- VERSION: v0.2.0 — 2026-12-06 — 게임·난이도 선택 화면 목업 (포커 = 개발 중 잠금) · 설계 확인용, 게임 코드 아님 -->
+<html lang="ko"><head><meta charset="utf-8"><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1920px;height:1080px;overflow:hidden;background:#000;font-family:"Gowun Dodum";color:#d9c7a3;position:relative}
+.spot{position:absolute;inset:0;background:radial-gradient(ellipse 42% 55% at 50% 38%,rgba(255,170,80,.09),transparent 70%)}
+.grain{position:absolute;inset:0;opacity:.07;background-image:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 3px)}
+.top{position:absolute;left:130px;right:130px;top:64px;display:flex;align-items:flex-end}
+.top h1{font-family:"Black Han Sans";font-weight:400;font-size:64px;letter-spacing:6px;color:#e8d6b2}
+.top .step{margin-left:28px;margin-bottom:12px;font-family:"NanumGothicCoding";font-size:20px;color:#8a7558;letter-spacing:3px}
+.top .logo{margin-left:auto;font-family:"Black Han Sans";font-size:30px;letter-spacing:4px;color:#6b5a46}
+.top .logo b{font-weight:400;color:#ff3b30;text-shadow:0 0 10px rgba(255,40,30,.6)}
+.line{position:absolute;left:130px;right:130px;top:156px;height:2px;background:linear-gradient(90deg,#4b3826,#2a1e14 70%,transparent)}
+.sec{position:absolute;left:130px;font-family:"NanumGothicCoding";font-size:20px;letter-spacing:4px;color:#8a7558}
+/* 게임 카드 */
+.cards{position:absolute;left:130px;top:230px;display:flex;gap:56px}
+.card{position:relative;width:516px;height:520px;border-radius:12px;padding:30px 34px;
+ background:linear-gradient(170deg,#c9b48c,#a8926b);border:4px solid #483e2c;
+ box-shadow:inset 0 0 0 2px #98291f33,inset 0 0 60px rgba(70,40,10,.45),0 16px 30px rgba(0,0,0,.9);color:#2b2016}
+.card .no{font-family:"NanumGothicCoding";font-size:20px;letter-spacing:3px;color:#6b5236}
+.card .ic{height:190px;display:flex;align-items:center;justify-content:center;margin:6px 0 10px}
+.card h2{font-family:"Black Han Sans";font-weight:400;font-size:46px;letter-spacing:2px;color:#2b1a10}
+.card .en{font-family:"NanumGothicCoding";font-size:17px;letter-spacing:3px;color:#7a5f40;margin:4px 0 14px}
+.card p{font-size:22px;line-height:1.5;color:#3a2a1c}
+.chips{position:absolute;left:34px;bottom:26px;display:flex;gap:10px}
+.chips span{font-family:"NanumGothicCoding";font-size:16px;padding:4px 10px;border:2px solid #6b5236;border-radius:4px;color:#4b3826}
+.card.on{transform:translateY(-16px);border-color:#c98a3a;
+ box-shadow:inset 0 0 60px rgba(70,40,10,.35),0 0 0 3px #ff3b30,0 0 40px rgba(255,60,40,.35),0 26px 40px rgba(0,0,0,.95)}
+.card.on::after{content:"";position:absolute;right:26px;top:26px;width:20px;height:20px;border-radius:50%;background:#ff3326;box-shadow:0 0 10px #ff2a1f,0 0 24px rgba(255,40,30,.8)}
+.card.lock{filter:grayscale(.9) brightness(.5)}
+.lockcover{position:absolute;left:1274px;top:262px;width:516px;height:220px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.stamp{transform:rotate(-12deg);border:6px solid #c22a20;color:#e0392d;font-family:"Black Han Sans";font-size:56px;letter-spacing:8px;padding:4px 24px;border-radius:8px;
+ background:rgba(20,5,3,.55);text-shadow:0 0 10px rgba(255,40,30,.4);box-shadow:0 0 0 3px rgba(194,42,32,.35)}
+.lockcover small{margin-top:34px;font-family:"NanumGothicCoding";font-size:20px;color:#b9a585;letter-spacing:2px;background:rgba(0,0,0,.6);padding:6px 14px;border-radius:4px}
+/* 난이도 */
+.lv{position:absolute;left:130px;top:842px;display:flex;gap:22px}
+.btn{position:relative;width:200px;height:96px;display:flex;align-items:center;justify-content:center;
+ background:linear-gradient(180deg,#3a2c20,#21170f);border:2px solid #4b3826;border-radius:4px;
+ box-shadow:inset 0 2px 0 rgba(255,220,170,.06),0 6px 14px rgba(0,0,0,.8)}
+.btn b{font-family:"Black Han Sans";font-weight:400;font-size:48px;color:#8d785c}
+.btn i{position:absolute;left:20px;top:50%;margin-top:-8px;width:16px;height:16px;border-radius:50%;background:#2b0d0b}
+.btn.on{background:linear-gradient(180deg,#5a4229,#2e2014);border-color:#a2774a;box-shadow:0 0 26px rgba(255,170,80,.22),0 8px 18px rgba(0,0,0,.8)}
+.btn.on b{color:#f3dfb8;text-shadow:0 0 14px rgba(255,190,110,.45)}
+.btn.on i{background:#ff3326;box-shadow:0 0 10px #ff2a1f,0 0 22px rgba(255,40,30,.8)}
+.crt{position:absolute;left:830px;top:826px;width:560px;height:128px;border-radius:14px;padding:10px;background:#1b130c;border:3px solid #4a3828}
+.crt div{position:relative;height:100%;border-radius:18px/14px;overflow:hidden;padding:12px 20px;background:radial-gradient(ellipse,#0b2410,#030a04 85%);
+ font-size:20px;line-height:1.45;color:#9dffad;text-shadow:0 0 6px rgba(60,255,90,.6)}
+.crt div::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 2px,transparent 2px 4px)}
+.crt em{font-style:normal;font-family:"NanumGothicCoding";color:#46ff6a}
+.go{position:absolute;right:130px;top:842px;width:330px;height:96px;display:flex;align-items:center;justify-content:center;gap:16px;
+ background:linear-gradient(180deg,#7a1d15,#430d09);border:2px solid #c2422f;border-radius:4px;
+ font-family:"Black Han Sans";font-size:36px;color:#ffe0d0;box-shadow:0 0 30px rgba(255,50,30,.3),0 8px 18px rgba(0,0,0,.8)}
+.foot{position:absolute;left:0;right:0;bottom:0;height:60px;display:flex;align-items:center;padding:0 130px;gap:40px;font-family:"NanumGothicCoding";font-size:19px;color:#8a7558;letter-spacing:2px}
+.foot kbd{display:inline-block;padding:2px 10px;margin-right:8px;border:1px solid #6a5238;border-radius:3px;color:#d7b98e;background:#1c140d;font-family:inherit}
+.foot .r{margin-left:auto;color:#5d4c38}
+</style></head><body>
+<div class="spot"></div><div class="grain"></div>
+<div class="top"><h1>게임 선택</h1><span class="step">STEP 1 / 2 — 테이블 고르기</span><span class="logo">GAMBLE <b>MIND</b></span></div>
+<div class="line"></div>
+<div class="sec" style="top:186px">GAME ─ 무엇으로 겨룰까</div>
+
+<div class="cards">
+ <!-- 1 블라인드 다이스 -->
+ <div class="card">
+  <div class="no">01</div>
+  <div class="ic"><svg width="260" height="170" viewBox="0 0 260 170">
+   <g transform="rotate(-10 70 95)"><rect x="18" y="45" width="110" height="110" rx="16" fill="#efe4cc" stroke="#2b1a10" stroke-width="5"/>
+    <circle cx="48" cy="75" r="9" fill="#2b1a10"/><circle cx="73" cy="100" r="9" fill="#2b1a10"/><circle cx="98" cy="125" r="9" fill="#2b1a10"/></g>
+   <g transform="rotate(12 190 85)"><rect x="135" y="30" width="110" height="110" rx="16" fill="#efe4cc" stroke="#2b1a10" stroke-width="5"/>
+    <circle cx="163" cy="58" r="9" fill="#a3241b"/><circle cx="217" cy="58" r="9" fill="#a3241b"/><circle cx="163" cy="112" r="9" fill="#a3241b"/><circle cx="217" cy="112" r="9" fill="#a3241b"/></g>
+   <path d="M10 160 Q130 120 250 160" fill="none" stroke="#2b1a10" stroke-width="4" stroke-dasharray="8 8" opacity=".5"/></svg></div>
+  <h2>블라인드 다이스</h2><div class="en">BLIND DICE</div>
+  <p>주사위 2개를 가려서 굴리고 동시에 공개.<br>두 눈의 합이 큰 쪽이 이긴다.</p>
+  <div class="chips"><span>주사위 2개</span><span>합 비교</span></div>
+ </div>
+ <!-- 2 개수 한정 가위바위보 (선택됨) -->
+ <div class="card on">
+  <div class="no">02</div>
+  <div class="ic"><svg width="330" height="180" viewBox="0 0 330 180">
+   <g transform="translate(0 40) scale(1.25)"><path d="M28 85 L19 63 Q14 52 22 48 L30 52 L30 30 Q30 20 39 23 L42 41 L43 20 Q46 12 54 20 L56 42 L60 21 Q66 15 71 23 L72 45 L78 30 Q85 26 89 34 L87 64 L75 85 Z" fill="none" stroke="#a3241b" stroke-width="6" stroke-linejoin="round"/></g>
+   <g transform="translate(108 18) scale(1.25)"><path d="M30 92 L22 62 L12 42 Q10 34 18 34 L30 50 L28 14 Q30 6 37 9 L42 44 L44 6 Q48 0 54 6 L55 44 L60 10 Q66 4 70 12 L68 48 L76 26 Q83 22 86 30 L80 66 L70 92 Z" fill="none" stroke="#2f5f9a" stroke-width="6" stroke-linejoin="round"/></g>
+   <g transform="translate(215 40) scale(1.25)"><path d="M32 88 L24 60 Q20 50 28 46 L34 48 L24 8 Q24 0 32 2 L46 40 L52 4 Q58 -2 63 6 L60 46 L70 50 Q76 56 72 66 L62 88 Z" fill="none" stroke="#3f7a2c" stroke-width="6" stroke-linejoin="round"/></g></svg></div>
+  <h2>개수 한정 가위바위보</h2><div class="en">LIMITED RPS</div>
+  <p>가위·바위·보 장수가 정해져 있다.<br>남은 카드를 세며 상대를 읽어라.</p>
+  <div class="chips"><span>종류별 6장</span><span>손 장수 공개</span></div>
+ </div>
+ <!-- 3 파이브핸드 포커 (잠금) -->
+ <div class="card lock">
+  <div class="no">03</div>
+  <div class="ic"><svg width="300" height="180" viewBox="0 0 300 180">
+   <g fill="#efe4cc" stroke="#2b1a10" stroke-width="4">
+    <rect x="40" y="40" width="80" height="120" rx="8" transform="rotate(-24 150 200)"/><rect x="70" y="30" width="80" height="120" rx="8" transform="rotate(-12 150 200)"/>
+    <rect x="110" y="25" width="80" height="120" rx="8"/><rect x="150" y="30" width="80" height="120" rx="8" transform="rotate(12 150 200)"/>
+    <rect x="180" y="40" width="80" height="120" rx="8" transform="rotate(24 150 200)"/></g>
+   <text x="150" y="105" text-anchor="middle" font-size="46" fill="#a3241b">♥</text></svg></div>
+  <h2>파이브핸드 포커</h2><div class="en">FIVE-HAND POKER</div>
+  <p>5장을 받고 한 번 바꾼다.<br>족보가 높은 쪽이 이긴다.</p>
+  <div class="chips"><span style="border-color:#7a1d15;color:#5a1712;font-weight:bold">🔒 개발 중 — 아직 고를 수 없음</span></div>
+ </div>
+</div>
+<div class="lockcover">
+ <svg width="56" height="64" viewBox="0 0 70 80" style="margin-bottom:10px"><path d="M17 36 V24 a18 18 0 0 1 36 0 V36" fill="none" stroke="#9a8a70" stroke-width="7"/><rect x="8" y="34" width="54" height="42" rx="6" fill="#6f6250" stroke="#2a221a" stroke-width="3"/><circle cx="35" cy="53" r="6" fill="#1a140e"/></svg>
+ <div class="stamp">개발 중</div>
+</div>
+
+<div class="sec" style="top:804px">LEVEL ─ 상대 난이도</div>
+<div class="lv">
+ <div class="btn"><i></i><b>하</b></div>
+ <div class="btn on"><i></i><b>중</b></div>
+ <div class="btn"><i></i><b>상</b></div>
+</div>
+<div class="crt"><div><em>AI-중 ▶</em> 속임수·딴짓을 반쯤 섞고,<br>질 때 밝혀내기를 자주 시도한다.</div></div>
+<div class="go">테이블에 앉기 <span style="font-size:30px">▶</span></div>
+
+<div class="foot"><span><kbd>←→</kbd>게임</span><span><kbd>↑↓</kbd>난이도</span><span><kbd>Enter</kbd>앉기</span><span><kbd>Esc</kbd>메인 화면</span><span class="r">연구·교육용 데모 — 실제 돈과 관계없음</span></div>
+</body></html>
