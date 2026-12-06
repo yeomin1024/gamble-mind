@@ -1,4 +1,5 @@
-// VERSION: v1.6.0 — 2026-12-06 — taser rebuilt (extruded pistol profile, UV-mapped casing image, cartridge face image, details)
+// VERSION: v1.8.0 — 2026-12-06 — polygraph signal lamp (lamp / lamp_base / lamp_cage)
+// v1.6.0 — 2026-12-06 — taser rebuilt (extruded pistol profile, UV-mapped casing image, cartridge face image, details)
 // v0.7.0 — 2026-12-05 — taser, remote, detection-block sticker, hand-rest polygraph (code-built); base height arg
 // v0.5.0 — 합선기 (short_circuiter) table item, built in code for the web viewer
 // User (2026-12-05): "합선기 아이템 추가하고". data/layout.json puts it in each side's spare left-group slot
@@ -160,5 +161,14 @@ export function buildHandPolygraph(slot, dims, mats, baseY = 0.853) {
   add('gauge_rim', new THREE.CylinderGeometry(0.028, 0.03, 0.012, 28), mats.rim, [gx, h + 0.006, 0]);
   add('gauge_face', new THREE.CircleGeometry(0.0245, 32), mats.gauge, [gx, h + 0.0122, 0], [-Math.PI / 2, 0, 0]).castShadow = false;
   add('cable', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.1, 0.02, -d / 2], [-0.12, 0.01, -d / 2 - 0.04], [-0.06, 0.004, -d / 2 - 0.07]].map(p => new THREE.Vector3(...p))), 16, 0.004, 6), mats.dark, [0, 0, 0]);
+  // v1.8.0 (user "거짓말 탐지기에 불들어 오는 부분 추가해서 초록색이면 속임수 사용안함, 빨간색이면 사용함"): a caged signal lamp on the
+  //   far-left corner of the case, off (dark glass) until play.js lights it green / red with the result
+  const lx = -w / 2 + 0.035, lz = -d / 2 + 0.035;
+  add('lamp_base', new THREE.CylinderGeometry(0.019, 0.021, 0.01, 20), mats.rim, [lx, h + 0.005, lz]);
+  const lamp = add('lamp', new THREE.SphereGeometry(0.016, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.6),
+    new THREE.MeshStandardMaterial({ color: '#4a4a40', roughness: 0.25, metalness: 0.1, emissive: '#000000', emissiveIntensity: 0, transparent: true, opacity: 0.92 }), [lx, h + 0.008, lz]);
+  lamp.castShadow = false;
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4;   // wire cage
+    add('lamp_cage', new THREE.TorusGeometry(0.0175, 0.0012, 4, 16, Math.PI), mats.rim, [lx, h + 0.008, lz], [0, a, 0]); }
   return g;
 }

@@ -1,4 +1,5 @@
-// VERSION: v1.7.0 — 2026-12-06 — groove lines take strip image 72 (line_groove) when present, UVs along each bar (lines.js)
+// VERSION: v1.8.0 — 2026-12-06 — card pits → one rectangular slot per seat cut in from the table edge (sketch), rail split by clipping
+// v1.7.0 — 2026-12-06 — groove lines take strip image 72 (line_groove) when present, UVs along each bar (lines.js)
 // v1.6.1 — 2026-12-06 — groove line colour #3e2f21 (was #604c36, still bright under the lamp)
 // v1.6.0 — 2026-12-06 — shorter table + card pits (user 2026-12-06 "테이블 세로 크기를 좀 줄여 아이템 물건, 상대 테이블 경계선 간
 //   여백을 최소한으로 줄여" · "카드를 세우지말고 그 자리를 파서(모서리도 같이 파서 손 바로 넣을 수 있도록) 카드를 눕혀놓자").
@@ -50,6 +51,22 @@ function holedSlab(name, rect, holes, yBottom, depth, mat) {
   return m;
 }
 
+/** a slab whose outline has a rectangular notch per slot, open at the rect's z edge on that slot's side (shape y = −world z) */
+function notchedSlab(name, rect, slots, holes, yBottom, depth, mat) {
+  const [x0, z0, x1, z1] = rect, P = [];
+  P.push([x0, z0]);
+  const opp = slots.find(s => s.side < 0); if (opp) P.push([opp.xa, z0], [opp.xa, -opp.zIn], [opp.xb, -opp.zIn], [opp.xb, z0]);
+  P.push([x1, z0], [x1, z1]);
+  const me = slots.find(s => s.side > 0); if (me) P.push([me.xb, z1], [me.xb, me.zIn], [me.xa, me.zIn], [me.xa, z1]);
+  P.push([x0, z1]);
+  const s = new THREE.Shape(P.map(([x, z]) => new THREE.Vector2(x, -z)));
+  s.holes.push(...holes);
+  const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 14 });
+  g.rotateX(-Math.PI / 2); g.translate(0, yBottom, 0);
+  const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = false; m.receiveShadow = true;
+  return m;
+}
+
 export function compactTable({ table, layout, arr, log, lineKit = null }) {
   const C = arr.compact || {}, S = C.table_scale_z ?? 1;
   const top = layout.table.top_y;
@@ -73,21 +90,47 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   // card pits: one per card type and side, at x of layout.cards, z = ±compact.cards_z
   const cs = layout.table.card_size, pw = cs[0] + 0.02, pd = cs[1] + 0.02, notch = C.notch_r ?? 0.045;
   const pits = layout.cards.map(c => ({ id: c.id, owner: c.owner, choice: c.choice, x: c.position[0] * (C.cards_x_scale ?? 1), z: Math.sign(c.position[2]) * (C.cards_z ?? Math.abs(c.position[2])) }));
-  const holes = pits.map(p => pitPath(p.x, p.z, pw, pd, notch, p.owner === 'player' ? +1 : -1));
+  // v1.8.0 (user 2026-12-06 "카드 모양대로 파지 말고 테이블을 내가 첨부한 그림처럼 파라고" — sketch: one rectangle cut into the table
+  //   from the owner's edge): per seat ONE rectangular slot, open to that seat's table edge (felt, wood layer and the raised end rail
+  //   are all cut), floor at floorY; the 3 card stacks lie side by side in it. The rail is split with clipping planes + end caps.
+  const m = C.slot_margin ?? 0.035;
+  const xa = Math.min(...pits.map(p => p.x)) - pw / 2 - m, xb = Math.max(...pits.map(p => p.x)) + pw / 2 + m;
+  const zIn = (C.cards_z ?? 0.77) - pd / 2 - m;   // inner edge (towards the table centre), mirrored for the opponent
+  const slots = [{ owner: 'player', side: 1 }, { owner: 'opponent', side: -1 }].map(o => ({ ...o, xa, xb, zIn }));
+  const holes = [];
   // the shock-dial housing is flush with the felt (both tops at 0.85 → z-fighting patches): the felt gets a hole for it too
   const sc = layout.stake_control; if (sc) holes.push(pitPath(sc.position[0], sc.position[2], sc.size[0] + 0.004, sc.size[2] + 0.004, 0, 0));
-  let feltNew = null, wood = null;
+  let feltNew = null, wood = null, railCut = [];
   if (felt && slab) {
     felt.geometry.computeBoundingBox(); slab.geometry.computeBoundingBox();
     const fb = felt.geometry.boundingBox, sb = slab.geometry.boundingBox;
-    feltNew = holedSlab('felt_pitted', [fb.min.x, fb.min.z, fb.max.x, fb.max.z], holes, fb.min.y, fb.max.y - fb.min.y, felt.material);
-    wood = holedSlab('table_top_pitted', [sb.min.x, sb.min.z, sb.max.x, sb.max.z], holes, floorY, fb.min.y + 0.006 - floorY, slab.material);
+    feltNew = notchedSlab('felt_pitted', [fb.min.x, fb.min.z, fb.max.x, fb.max.z], slots, holes, fb.min.y, fb.max.y - fb.min.y, felt.material);
+    wood = notchedSlab('table_top_pitted', [sb.min.x, sb.min.z, sb.max.x, sb.max.z], slots, holes, floorY, fb.min.y + 0.006 - floorY, slab.material);
     felt.visible = false; felt.name = 'felt_glb_hidden';
     table.add(feltNew, wood);
-    // pit floor: darker wood under the cards, so the pit reads as carved
-    for (const p of pits) {
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), new THREE.MeshStandardMaterial({ color: '#1a120c', roughness: 0.95 }));
-      f.rotation.x = -Math.PI / 2; f.position.set(p.x, floorY + 0.0006, p.z); f.name = `pit_floor_${p.owner}_${p.choice}`; f.receiveShadow = true; table.add(f);
+    // slot floor: darker worn wood under the cards, so the cut reads as carved
+    for (const sl of slots) {
+      const zOut = sb.max.z, d = zOut - sl.zIn;
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(sl.xb - sl.xa, d), new THREE.MeshStandardMaterial({ color: '#1a120c', roughness: 0.95 }));
+      f.rotation.x = -Math.PI / 2; f.position.set((sl.xa + sl.xb) / 2, floorY + 0.0006, sl.side * (sl.zIn + d / 2)); f.name = `card_slot_floor_${sl.owner}`; f.receiveShadow = true; table.add(f);
+    }
+    // everything else standing above the slot floor inside the slot (the end rails + their trim): split in two by clipping
+    const inSlot = [];
+    table.traverse(o => { if (!o.isMesh || !o.visible || o === feltNew || o === wood || KEEP.test(o.name) || /felt|table_slab|card_slot/.test(o.name)) return;
+      o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+      for (const sl of slots) if (b.max.y > floorY + 0.004 && b.min.x < sl.xb && b.max.x > sl.xa && (sl.side > 0 ? b.max.z > sl.zIn + 0.02 && b.min.z > sl.zIn : b.min.z < -sl.zIn - 0.02 && b.max.z < -sl.zIn)) { inSlot.push([o, b]); break; } });
+    for (const [o, b] of inSlot) {
+      const keepL = new THREE.Plane(new THREE.Vector3(-1, 0, 0), xa), keepR = new THREE.Plane(new THREE.Vector3(1, 0, 0), -xb);
+      const mats = (Array.isArray(o.material) ? o.material : [o.material]);
+      const clip = (pl) => { const ms = mats.map(mt => { const c = mt.clone(); c.clippingPlanes = [pl]; c.clipShadows = true; return c; }); return Array.isArray(o.material) ? ms : ms[0]; };
+      const r = o.clone(); r.material = clip(keepR); r.name = o.name + '_slotR'; o.parent.add(r);
+      o.material = clip(keepL); o.name += '_slotL';
+      // end caps on the two cut faces, same material (unclipped)
+      for (const x of [xa, xb]) {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.003, b.max.y - b.min.y, b.max.z - b.min.z), mats[0]);
+        cap.position.set(x, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2); cap.name = `card_slot_cap_${o.name}`; cap.castShadow = cap.receiveShadow = true; table.add(cap);
+      }
+      railCut.push(o.name);
     }
   } else log('BUILD', { step: 'card_pits', result: 'felt or slab not found', felt: !!felt, slab: !!slab, next: 'cards lie on the felt' }, 'WARNING');
   // v1.6.0 (user "흰색 선 … 선 표시가 방 분위기랑 전혀 맞지 않으니까 어울리도록 수정해"): the bright chalk-white cell / result lines
@@ -99,6 +142,6 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   table.traverse(o => { if (o.isMesh && o.material?.name === 'chalk_white') { o.material = groove; o.geometry = o.geometry.clone(); stripUV(o.geometry); lines++; } });
   log('TEXTURE', { step: 'line_restyle', meshes: lines, look: lineKit?.has('lineGroove') ? 'image line_groove' : `flat #${groove.color.getHexString()}`, was: 'chalk white (emissive)' });
   log('BUILD', { step: 'table_compact', scale_z: S, squashed_meshes: list.length, table_depth_m: layout.table.size[2], felt_depth_m: layout.table.felt_size[2],
-    pits: pits.length, pit_size_m: `${pw.toFixed(3)}x${pd.toFixed(3)}`, pit_depth_m: +(top - floorY).toFixed(3), notch_r: notch, cards_z: C.cards_z, felt: feltNew ? 'code (holes)' : 'glb' });
+    card_slot_m: `x ${xa.toFixed(3)}..${xb.toFixed(3)} z ${zIn.toFixed(3)}..edge`, slot_depth_m: +(top - floorY).toFixed(3), rail_split: railCut.join('/') || 'none', cards_z: C.cards_z, felt: feltNew ? 'code (notched)' : 'glb' });
   return { pits, floorY: felt && slab ? floorY : top, S, dz: +(1.35 * (1 - S)).toFixed(4) };
 }

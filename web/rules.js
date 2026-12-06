@@ -1,4 +1,6 @@
-// VERSION: v1.6.0 — 2026-12-06 — default per_type 6 → 3 (user "가위바위보 3종류 카드는 각각 3개씩")
+// VERSION: v1.8.0 — 2026-12-06 — 밝혀내기 unlimited + any place (not only marked) · a found point cannot be found again · the sticker
+//   place is not refused (reads nothing, hidden) and the AI no longer skips it knowingly · 리모컨 refused while the opponent's magnifier watches
+// v1.6.0 — 2026-12-06 — default per_type 6 → 3 (user "가위바위보 3종류 카드는 각각 3개씩")
 // v0.10.0 — 2026-12-06 — 1회용 속임수 (oneshot) ported from the web game: the second player, once per match, marks ONE
 //   chosen board object (not the point, not already marked) as a temporary point for this turn and peeks
 // v0.10.0 (user 2026-12-06 "속임수 아닌 물건 클릭하면 물건 옆에 [딴짓하기] [1회용 속임수] 버튼 2개 메뉴 나오도록 해 1회용 속임수는 웹게임
@@ -57,6 +59,9 @@ export const DICE = {
 
 export const RULES = {
   CONFIG: { per_type: 3, hp: 5, ai_level: 'mid', mode: 'rps' },   // v1.6.0 3 of each card (user "각각 3개씩"; was 6)
+  // v1.8.0 (user 2026-12-06 "탐지기는 계속 사용할 수 있으니까 없어지면 안돼 그리고 모든 물건 다 검사할 수 있도록 해"): 밝혀내기 has no use
+  //   limit (as in the web game) and may target ANY place of the second player's board, marked or not
+  UNLIMITED: ['expose'],
   MAX_MARKS: 3, BLUFF_LIMIT_TURNS: 3, BLUFF_LIMIT_ALLOWED: 2, DIAL: [1, 5], CAP: 80,
   LEVELS: { low: '하', mid: '중', high: '상' },
   // once-per-match skills: side = first (defence, before my pick) · second (attack, before my pick) · judge (after a lost round as first)
@@ -130,7 +135,7 @@ export class GambleMatch {
     this.hands = [[0, 0, 0], [0, 0, 0]]; this.point = [0, 0]; this.spot_names = []; this.hp = [0, 0];
     this.round_index = -1; this.round_count = 0; this.first = 0; this.second = 1; this.start_first = 0;
     this.phase = Phase.IDLE; this.winner = -1; this.end_reason = ''; this.t = 0;
-    this.left = {}; for (const k of Object.keys(RULES.ONCE)) this.left[k] = [1, 1];
+    this.left = {}; for (const k of Object.keys(RULES.ONCE)) this.left[k] = RULES.UNLIMITED.includes(k) ? [Infinity, Infinity] : [1, 1];
     this.point_found = [false, false]; this.bluff_limit = [null, null];
     this.plan = [{}, {}]; this.events = []; this._cursor = 0; this.dial = 1;
     this._reset_round();
@@ -226,6 +231,8 @@ export class GambleMatch {
         if (this.phase !== Phase.SECOND_PICK || this.picked[seat] !== -1) return 'second_pick_only';
         if (this.left[action][seat] <= 0) return 'no_uses';
         if (action === 'reset' && this.cheated) return 'after_cheat';
+        // v1.8.0 (user "리모컨은 상대가 돋보기를 쓰면 사용못하도록 해"): no point reset while the opponent's magnifier watches my board
+        if (action === 'reset' && this.magnify && this.magnify.by !== seat) return 'magnified';
         if (action === 'sticker') { if (this.sticker) return 'done'; if (arg !== undefined && !(Number.isInteger(arg) && arg >= 0 && arg < this.spots)) return 'bad_spot'; }
         return '';
       case 'magnify':
@@ -250,8 +257,11 @@ export class GambleMatch {
         if (typeof arg === 'string' && arg.startsWith('spot:')) {
           const sp = Number(arg.slice(5));
           if (this.left.expose[seat] <= 0) return 'no_uses';
-          if (!this.marks.includes(sp)) return 'not_marked';
-          if (this.sticker && this.sticker.spot === sp) return 'sticker';
+          if (!(Number.isInteger(sp) && sp >= 0 && sp < this.spots)) return 'bad_spot';
+          // v1.8.0 any place may be checked (was: only a marked one); a point already found and removed cannot be 'found' again
+          if (this.point_found[this.second] && sp === this.point[this.second] && sp !== this.oneshot_spot) return 'already_found';
+          // v1.8.0 (user "어디에 붙였는지 티내지 않도록"): the sticker place is NOT refused here (a refusal would show where it is) —
+          //   the check runs and reads nothing there (judge_by: blocked → miss)
           return '';
         }
         return 'unknown=' + arg;
@@ -365,10 +375,11 @@ export class GambleMatch {
     }
     this.ask = false;
     if (choice === 'pass') { this._emit({ type: 'judge_pass', by: seat }); this._settle('pass'); return { ok: true }; }
-    const sp = Number(choice.slice(5)), temp = sp === this.oneshot_spot, hit = temp || sp === this.point[s];   // 1회용 임시 포인트도 적중
+    const sp = Number(choice.slice(5)), stuck = !!(this.sticker && this.sticker.spot === sp);
+    const temp = !stuck && sp === this.oneshot_spot, hit = !stuck && (temp || sp === this.point[s]);   // 1회용 임시 포인트도 적중 · v1.8.0 스티커 자리 = 아무것도 안 읽힘
     this.left.expose[seat] -= 1;
     if (this.brains[seat] && hit && !temp) this.brains[seat].hits[sp] = true;
-    L('EXPOSE', { by: seat, how, item: 'device_detector', spot: this.spot_names[sp], hit, temp });
+    L('EXPOSE', { by: seat, how, item: 'device_detector', spot: this.spot_names[sp], hit, temp, marked: this.marks.includes(sp), sticker_blocked: stuck });
     this._emit({ type: 'expose', by: seat, spot: sp, hit, temp });
     if (hit) { this.void_next = true; if (!temp) this.point_found[s] = true; this._emit({ type: 'round_void', spot: sp, temp }); }
     else this._settle('miss');
@@ -408,7 +419,7 @@ export class GambleMatch {
         dial: this.rng.randf() < b.dial * (low ? 0.5 : 0.15) ? 2 : 0, dial_r: this.rng.randf() };
     }
     const free = []; for (let i = 0; i < this.spots; i++) if (i !== this.point[s]) free.push(i);
-    const will_reset = this.left.reset[s] > 0 && b.tool(this.rng, 'reset', this.point_found[s] ? 2.5 : 0.1);
+    const will_reset = this.why_not(s, 'reset') === '' && b.tool(this.rng, 'reset', this.point_found[s] ? 2.5 : 0.1);
     const wc = this.why_not(s, 'cheat');
     const p = b.second_plan(this.rng, { can_cheat: wc === '' || (will_reset && wc === 'point_found'), can_attention: this.why_not(s, 'attention') === '', can_oneshot: this.why_not(s, 'oneshot') === '',
       can_bluff: this.bluffs_room(s) > 0, bluffs_allowed: this.bluffs_room(s), important: low, free_spots: free });
@@ -485,7 +496,7 @@ export class GambleMatch {
     const mg = this.magnify;
     if (mg && mg.by === f && mg.saw && mg.saw !== 'bluff' && this.brains[f].allowed('expose') && this.why_not(f, 'judge', 'spot:' + mg.spot) === '') { this.judge_by(f, 'spot:' + mg.spot, 'ai_magnify'); return; }
     for (let g = 0; g < 3 && this.ask; g++) {
-      const c = this.brains[f].decide_judge(this.rng, { marks: this.marks.filter((sp) => !(mg && mg.by === f && mg.saw === 'bluff' && mg.spot === sp) && !(this.sticker && this.sticker.spot === sp)),
+      const c = this.brains[f].decide_judge(this.rng, { marks: this.marks.filter((sp) => !(mg && mg.by === f && mg.saw === 'bluff' && mg.spot === sp) && this.why_not(f, 'judge', 'spot:' + sp) === ''),   // v1.8.0 the AI does not know where a sticker is
         can_detector: this.left.detector[f] > 0 && this.detector_said === null, can_expose: this.left.expose[f] > 0,
         known: this.detector_said === null ? undefined : this.detector_said, result_for_me: f === 0 ? this.result : -this.result });
       this.judge_by(f, this.why_not(f, 'judge', c) === '' ? c : 'pass', 'ai');
@@ -525,5 +536,5 @@ export const WHY_TEXT = {
   point_found: '속임수 포인트가 들켜서 속임수를 쓸 수 없습니다 (리모컨으로 리셋하면 다시 가능)', marks_full: '이번 차례 표시가 다 찼습니다 (최대 3곳)',
   bluff_limited: '딴짓 횟수를 다 썼습니다', point_here: '내 속임수 포인트입니다', bad_spot: '그곳은 고를 수 없습니다', after_cheat: '속임수를 쓰기 전에만',
   bad_arg: '그렇게는 할 수 없습니다', oneshot_spot: '1회용 속임수는 속임수 포인트가 아닌 물건에만',
-  after_result: '내가 먼저 내고 진 판의 결과 뒤에만', not_marked: '표시(!)가 뜬 곳만 밝혀낼 수 있습니다', sticker: '탐지 차단 스티커가 붙은 곳입니다', one_type: '손에 두 종류 이상 있어야 합니다',
+  after_result: '내가 먼저 내고 진 판의 결과 뒤에만', not_marked: '표시(!)가 뜬 곳만 밝혀낼 수 있습니다', sticker: '탐지 차단 스티커가 붙은 곳입니다', magnified: '상대 돋보기가 내 나무판을 지켜보는 중입니다', already_found: '이미 밝혀낸 포인트입니다', one_type: '손에 두 종류 이상 있어야 합니다',
 };

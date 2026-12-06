@@ -1,4 +1,6 @@
-// VERSION: v1.7.0 — 2026-12-06 — a 404 is not a page error when it is an image the page logs as pending ChatGPT (line images 72–78); any other 404 fails
+// VERSION: v1.8.0 — 2026-12-06 — taser probes, magnifier stand + view (wait for the camera before the cell click), 합선기 card
+//   borders, polygraph lamp + view, screenshots of each
+// v1.7.0 — 2026-12-06 — a 404 is not a page error when it is an image the page logs as pending ChatGPT (line images 72–78); any other 404 fails
 // v1.6.0 — 2026-12-06 — cards lie in pits (stack count checks instead of the rising rack)
 // v1.4.0 — 2026-12-06 — item scenes (wait until idle between uses), used items stay out with running dashes then sink at
 //   the turn end, 딴짓 / 1회용 속임수 through the board-object menu, automatic view off for stable click positions (gm_autocam 0)
@@ -30,7 +32,9 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     const st = await p.evaluate(() => { const g = __gm.game, m = g.match; return { dbg: g.debug, t: m.t, busy: g.busy, phase: m.phase, actor: m.actor(), ask: m.ask, first: m.first, picked: m.picked, round: m.round_index, ev: m.events.length }; });
     fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n')); console.log('STALL', JSON.stringify(st), 'ERRS', errs.slice(0, 3).join(' | ')); console.log(logs.filter(l => !/RENDER|HUD/.test(l)).slice(-15).join('\n')); throw e; } };
   const at = (expr) => p.evaluate((expr) => { const g = __gm.game, o = eval(expr); const v = new o.position.constructor(); o.getWorldPosition(v); v.project(__gm.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, expr);
-  const click = async (expr) => { const c = await at(expr); await p.mouse.move(c.x, c.y); await p.waitForTimeout(80); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(120); return c; };
+  // v1.8.0 the seat view turns a little toward the mouse: move, let the view settle, aim again (up to 4×), then click
+  const click = async (expr) => { let c = await at(expr); for (let i = 0; i < 4; i++) { await p.mouse.move(c.x, c.y); await p.waitForTimeout(i ? 250 : 80); const c2 = await at(expr); const moved = Math.hypot(c2.x - c.x, c2.y - c.y); c = c2; if (moved < 3) break; }
+    await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(120); return c; };
   const free = () => idle(() => !__gm.game.busy, 30000);
   const item = (prop) => `g.items.find(i => i.seat === 0 && i.prop === '${prop}').meshes[0]`;
   const cell = (seat, spot) => `g.cells.find(c => c.seat === ${seat} && c.spot === ${spot}).hit`;
@@ -46,12 +50,23 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok(tip === '거짓말탐지기', 'tooltip shows item name: ' + tip);
   await p.screenshot({ path: `${OUT}/01_tooltip.png` });
   // 3. taser + magnifier (one opponent cell) + 합선기
-  await click(item('taser')); await free();
+  await click(item('taser')); await p.waitForTimeout(2600); await p.screenshot({ path: `${OUT}/02a_taser.png` }); await free();
+  ok(logs.some(l => /step=taser_probes/.test(l)) && logs.some(l => /step=taser_hit target=opponent/.test(l)), 'taser: probes fly and hit (no lightning)');
   ok(await p.evaluate(() => __gm.game.match.bluff_limit[1] !== null), 'taser → opponent 딴짓 limited');
   ok(logs.some(l => /step=item_scene seat=me item=taser/.test(l)) && logs.some(l => /step=taser_jolt/.test(l)), 'taser scene: hand + shot + opponent jolt');
-  await click(item('magnifier')); await click(cell(1, 1)); await free();
+  await click(item('magnifier')); await p.waitForTimeout(1300);   // v1.8.0 the view moves to the opponent's board first
+  ok(await p.evaluate(() => !!__gm.game.focus && __gm.game.cells.some(c => c.seat === 1 && c.frame.white && c.frame.on)), 'magnifier: stand + view + white frames');
+  await p.screenshot({ path: `${OUT}/02b_magnify_choose.png` });
+  await click(cell(1, 1)); await free();
+  await p.mouse.move(640, 360); await p.waitForTimeout(1200);   // the seat view follows the mouse: back to the middle before the next item
+  ok(await p.evaluate(() => !__gm.game.focus && !!__gm.game.items.find(i => i.seat === 0 && i.prop === 'magnifier').stand), 'magnifier stays standing, view back');
   ok(await p.evaluate(() => __gm.game.match.magnify?.spot === 1), 'magnifier watches opponent 술병');
-  await click(item('short_circuiter')); await click(card(0)); await free();  // real = rock
+  await click(item('short_circuiter')); await p.waitForTimeout(700);
+  ok(await p.evaluate(() => __gm.game.items.find(i => i.seat === 0 && i.prop === 'short_circuiter').dash.on), '합선기: ACTIVE at once');
+  await p.screenshot({ path: `${OUT}/02c_swap_blue.png` });
+  await click(card(0)); await free(); await p.waitForTimeout(500);  // real = rock
+  ok(logs.some(l => /step=swap_card_frame card=\S+ colour=red/.test(l)), '합선기: chosen card border red');
+  await p.screenshot({ path: `${OUT}/02d_swap_red.png` });
   ok(await p.evaluate(() => __gm.game.match.swap_to === 0), 'swap real card set');
   await click(card(0)); ok(await p.evaluate(() => __gm.game.match.picked[0] === -1), 'same type refused as the shown card');
   await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/02_items_used.png` });
@@ -74,7 +89,8 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     const st = await p.evaluate(() => { const m = __gm.game.match; return { over: m.is_over(), ask: m.ask && m.first === 0, second: m.second === 0, point: m.point[0], blocked: m.blocked, found: m.point_found[0], avail: [0, 1, 2].filter(c => m.hands[0][c] > 0), info: m.info }; });
     if (st.over) break;
     if (st.ask) {
-      if (!polyUsed && await p.evaluate(() => __gm.game.match.left.detector[0] > 0)) { await click(item('polygraph')); polyUsed = true; await free(); await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/04_polygraph.png` }); }
+      if (!polyUsed && await p.evaluate(() => __gm.game.match.left.detector[0] > 0)) { await click(item('polygraph')); polyUsed = true; await idle(() => !!__gm.game.focus, 20000); await p.waitForTimeout(1300); await p.screenshot({ path: `${OUT}/04_polygraph.png` }); await free();
+        ok(logs.some(l => /step=polygraph_lamp seat=me lamp=(red|green)/.test(l)), 'polygraph lamp lit'); }
       await p.click('#b-pass'); await p.waitForTimeout(300); continue;
     }
     if (st.second && cheated && !oneshot && !st.blocked) {   // v1.4.0 1회용 속임수 through the menu on a non-point object

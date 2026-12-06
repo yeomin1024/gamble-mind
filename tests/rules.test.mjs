@@ -36,12 +36,21 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
 // 4. items once: expose once per match; sticker blocks one place
 { const m = mk(5, { humanFirst: true, p1: 2 }); m.pick_by(0, 2); // scissors; AI sees nothing (inert) → force AI to cheat on its point and win
   m.act_by(1, 'cheat'); m.act_by(1, 'sticker', 2); m.pick_by(1, 0); // rock beats scissors → human (first) lost → asked
-  ok(m.ask, 'asked after losing as first'); ok(m.why_not(0, 'judge', 'spot:2') === 'sticker', 'sticker blocks expose on that place');
+  ok(m.ask, 'asked after losing as first'); ok(m.why_not(0, 'judge', 'spot:2') === '', 'v1.8.0 sticker place is not refused (hidden)');
   ok(m.why_not(0, 'judge', 'detector') === '', 'polygraph available'); m.judge_by(0, 'detector'); ok(m.detector_said === true, 'polygraph says cheated');
   ok(m.why_not(0, 'judge', 'detector') === 'no_uses', 'polygraph once'); m.judge_by(0, 'pass'); ok(m.hp[0] === 4, 'pass → lose 1'); }
 { const m = mk(6, { humanFirst: true, p1: 2 }); m.pick_by(0, 2); m.act_by(1, 'cheat'); m.pick_by(1, 0);
   const r = m.judge_by(0, 'spot:2'); ok(r.ok && r.hit && m.void_next && m.point_found[1], 'expose hit → void + point found');
-  m.next(); ok(m.round_index === 0 && m.first === 0, 'void: same round again'); ok(m.left.expose[0] === 0, 'expose used up'); }
+  m.next(); ok(m.round_index === 0 && m.first === 0, 'void: same round again'); ok(m.left.expose[0] === Infinity, 'v1.8.0 expose unlimited'); }
+// v1.8.0 detector on any place · sticker reads nothing · a found point cannot be found again · remote vs magnifier
+{ const m = mk(5, { humanFirst: true, p1: 2 }); m.pick_by(0, 2); m.act_by(1, 'cheat'); m.act_by(1, 'sticker', 2); m.pick_by(1, 0);
+  const r = m.judge_by(0, 'spot:2'); ok(r.ok && !r.hit && !m.void_next, 'expose on the sticker place = nothing (miss)'); }
+{ const m = mk(6, { humanFirst: true, p1: 2 }); m.pick_by(0, 2); m.act_by(1, 'cheat'); m.pick_by(1, 0);
+  ok(m.why_not(0, 'judge', 'spot:4') === '', 'expose an unmarked place allowed'); const r = m.judge_by(0, 'spot:4'); ok(r.ok && !r.hit, 'unmarked place → miss'); }
+{ const m = mk(6, { humanFirst: true, p1: 2 }); m.pick_by(0, 2); m.act_by(1, 'cheat'); m.pick_by(1, 0); m.judge_by(0, 'spot:2'); m.next();
+  m.pick_by(0, 2); m.act_by(1, 'bluff', 0); m.pick_by(1, 0); if (m.ask) ok(m.why_not(0, 'judge', 'spot:2') === 'already_found', 'found point cannot be exposed again'); else ok(true, 'found point (no ask this seed)'); }
+{ const m = mk(12, { humanFirst: true, p1: 3 }); m.act_by(0, 'magnify', 1); m.pick_by(0, 0); ok(m.why_not(1, 'reset') === 'magnified', 'remote refused under the opponent magnifier'); }
+
 // 5. dial: damage = dial, raise only within the round
 { const m = mk(7, { humanFirst: true }); ok(m.act_by(0, 'dial', 4).ok, 'dial 4'); ok(m.act_by(0, 'dial', 3).ok, 'own turn: can lower to floor'); m.pick_by(0, 1);
   ok(m.why_not(1, 'dial', 2) === 'dial_floor', 'second cannot lower'); m.act_by(1, 'dial', 5); m.pick_by(1, 0); // paper beats rock: human wins

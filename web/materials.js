@@ -1,4 +1,5 @@
-// VERSION: v1.7.0 — 2026-12-06 — line/mark strip images 72–78 (pending ChatGPT)
+// VERSION: v1.8.0 — 2026-12-06 — version bump only (line images 72–78 now in assets/textures)
+// v1.7.0 — 2026-12-06 — line/mark strip images 72–78 (pending ChatGPT)
 // v1.6.0 — 2026-12-06 — opponent face image + alpha (opp_face*), shock helmet images 67–71 (helmet*)
 // v1.1.0 — 2026-12-06 — mask images 62-66 (opponent mask; pending until delivered) · v0.9.0 — 2026-12-06 — dice images 57-61 (diceFaces/diceBone/cupLeather/cupInside/cupRim; pending until delivered) · v0.7.0 — new item images 51-56 (taser, remote, block sticker, hand-rest polygraph; pending) · v0.6.3 — tumbler grime mask + bottle label images (49/50, pending) · v0.6.1 — detector v2 crops widened to the delivered border · v0.6.0 — mood v2 swaps (MOOD_V2), cctv housing image (pending) · v0.5.1 — 2nd audit images 27-36 · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
 // v0.4.0 — only the face/band images the GLBs do not carry are loaded here; all other

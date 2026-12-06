@@ -1,4 +1,5 @@
-// VERSION: v1.7.0 — 2026-12-06 — line kit (lines.js) passed to tablefit + play (textured line marks, images 72–78)
+// VERSION: v1.8.0 — 2026-12-06 — clipping on (table slot), game camera focus blend (play.js focus), helmet sized from the bigger face
+// v1.7.0 — 2026-12-06 — line kit (lines.js) passed to tablefit + play (textured line marks, images 72–78)
 // v1.6.1 — 2026-12-06 — version bump (play.js usable-frame colour)
 // v1.6.0 — 2026-12-06 — floating opponent face only + my arms hidden (face.js), shorter table + card pits (tablefit.js), shock
 //   helmets (helmet.js), wall TV with the camera-B feed (tv.js); seats move in with the table
@@ -31,7 +32,7 @@ import { loadImages, buildLibrary, triplanar, makeTex } from './materials.js';
 import { makeDiceKit } from './dice.js';
 import { OPPONENT, poseOpponent, makeOppActor } from './opponent.js';
 import { HANDS, placeHands, makeHandsActor } from './hands.js';
-import { buildFloatingFace } from './face.js';
+import { buildFloatingFace, FACE } from './face.js';
 import { compactTable } from './tablefit.js';
 import { makeLineKit } from './lines.js';
 import { makeHelmet } from './helmet.js';
@@ -43,7 +44,7 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.7.0';
+export const VERSION = 'v1.8.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -178,6 +179,7 @@ async function main() {
 
   const lowQ = (() => { try { return localStorage.getItem('gm_quality') === 'low'; } catch (_) { return false; } })();
   const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: !lowQ, powerPreference: 'high-performance' });
+  renderer.localClippingEnabled = true;   // v1.8.0 the end rails are split round the card slot with clipping planes (tablefit.js)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowQ ? 1 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -263,7 +265,7 @@ async function main() {
     const ceil = layout.room.interior_size[1];
     helmets[0] = makeHelmet('player', himg, texOf, { rest: [SEAT.eye[0], SEAT.eye[1] + 0.035, SEAT.eye[2] - 0.06], lift: 0.8, ceiling: ceil, r: 0.2, spark: 0.25 }, log);   // sparks right at my eye: small
     const fp = oppFace?.ok ? oppFace.group.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, 1.55, -1.1);
-    helmets[1] = makeHelmet('opponent', himg, texOf, { rest: [fp.x, fp.y + 0.1, fp.z - 0.03], lift: 0.8, ceiling: ceil, r: 0.21 }, log);
+    helmets[1] = makeHelmet('opponent', himg, texOf, { rest: [fp.x, fp.y + FACE.height * 0.22, fp.z - 0.03], lift: 0.8, ceiling: ceil, r: FACE.width * 0.61 }, log);   // v1.8.0 sized from the (bigger) face
     for (const h of helmets) scene.add(h.root);
   } catch (e) { log('BUILD', { step: 'shock_helmet', result: 'failed', error: e.message, next: 'zaps play without helmets' }, 'WARNING'); }
   // v1.6.0 big TV on the left wall showing camera B's feed (tv.js)
@@ -486,6 +488,7 @@ async function main() {
   const smooth = (b) => b * b * (3 - 2 * b);
   let frames = 0, fpsT = 0, nextFlick = 2, flickT = 0, lastView = null, gameT = 0;
   const spotBase = W.lights.spot.intensity;
+  let focusK = 0, focusLast = null, focusFull = false; const FOCUS_RATE = 1.6, fcam = new THREE.PerspectiveCamera();   // a camera: lookAt turns its −z to the target
   function frame() {
     const rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05), t = clock.elapsedTime;
     if (keys.has('arrowleft')) look.tYaw += dt * 1.2;
@@ -507,6 +510,12 @@ async function main() {
     if (handsActor?.lean) cam.position.addScaledVector(handsActor.lean, 0.85 * (1 - b));   // v1.5.0 I lean over the table to reach my far board
     cam.quaternion.slerpQuaternions(qSeat, over.quat, b);
     cam.fov = THREE.MathUtils.lerp(seatVfov(cam.aspect) * look.zoom, over.vfov, b);
+    // v1.8.0 game focus (돋보기 / 거짓말탐지기 scenes — user "시점도 같이 이동", "시점 거짓말 탐지기로 이동해서 결과 확인 후 제자리로"):
+    //   play.js sets game.focus = { pos, target, fov } and clears it; the camera blends there and back (FOCUS_RATE per s)
+    { const fc = game.focus; if (fc) focusLast = fc; focusK = THREE.MathUtils.clamp(focusK + (fc ? 1 : -1) * dt * FOCUS_RATE, 0, 1);
+      if (focusK > 0 && focusLast) { const k = smooth(focusK); fcam.position.set(...focusLast.pos); fcam.lookAt(new THREE.Vector3(...focusLast.target));
+        cam.position.lerp(fcam.position, k); cam.quaternion.slerp(fcam.quaternion, k); cam.fov = THREE.MathUtils.lerp(cam.fov, focusLast.fov || 45, k);
+        if ((focusK === 1) !== focusFull) { focusFull = focusK === 1; log('CAMERA', { step: 'game_focus', on: focusFull, why: focusLast.why || '-', eye: focusLast.pos.map(v => +v.toFixed(2)).join(',') }); } } }
     if (window.__gm?.freeCam) {   // debug/screenshot hook: { pos:[x,y,z], target:[x,y,z], fov }
       const f = window.__gm.freeCam; cam.position.set(...f.pos); cam.lookAt(new THREE.Vector3(...f.target)); cam.fov = f.fov || 60;
     }
