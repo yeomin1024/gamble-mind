@@ -1,4 +1,5 @@
-// VERSION: v1.0.0 — 2026-12-06 — 블라인드 다이스 game mode (게임 바꾸기 button; cups on the result spots, dice on the left display during the result)
+// VERSION: v1.1.0 — 2026-12-06 — the opponent: user's person model standing at the far side with the stitched mask (web/opponent.js, images 62–66)
+// v1.0.0 — 2026-12-06 — 블라인드 다이스 game mode (게임 바꾸기 button; cups on the result spots, dice on the left display during the result)
 // v0.9.0 — 2026-12-06 — blind-dice set (dice cup + 5 dice, web/dice.js) on the player's right corner plate, images 57–61
 // v0.8.0 — playable: web game v0.26.1 rules (rules.js) staged in the room (play.js) — tooltips, board
 //   marks, rising card racks, item use (items vanish), lights-out swap, shock dial; tags/badges gone; mirrored opponent side
@@ -18,6 +19,7 @@ import * as THREE from 'three';
 import { log, timed, onLog, lines } from './log.js';
 import { loadImages, buildLibrary, triplanar, makeTex } from './materials.js';
 import { makeDiceKit } from './dice.js';
+import { OPPONENT, buildMask, placeOpponent } from './opponent.js';
 import { loadGLB, dressWorld } from './scene.js';
 import { makeHorrorFilter } from './post.js';
 import { auditSurfaces } from './audit.js';
@@ -25,7 +27,7 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.0.0';
+export const VERSION = 'v1.1.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -191,6 +193,22 @@ async function main() {
   }));
   scene.add(W.root);
   // v0.9.1 블라인드 다이스 kit (web/dice.js, images 57–61): play.js puts one cup + 2 dice on each result spot
+  // v1.1.0 the opponent (web/opponent.js): user's person model standing at the far side, the stitched mask on its face.
+  // A missing model or mask image only skips that part (logged) — the game still runs.
+  {
+    let person = null;
+    try { person = await loadGLB(`assets/models/${OPPONENT.file}.glb`); } catch (e) {
+      log('MODEL', { file: `${OPPONENT.file}.glb`, result: 'not served', error: e.message, fallback: `${OPPONENT.file}.gltf.json` });
+      try { person = await loadGLB(`assets/models/${OPPONENT.file}.gltf.json`); } catch (e2) { log('MODEL', { file: OPPONENT.file, result: 'missing', error: e2.message, next: 'opponent not shown' }, 'WARNING'); }
+    }
+    const mask = buildMask({ front: imgs.maskFront, height: imgs.maskHeight, inside: imgs.maskInside, twine: imgs.maskTwine, surface: imgs.maskSurface }, (im, o) => makeTex(im, { aniso, ...o }), log);
+    const opp = placeOpponent(person, mask, log);
+    if (opp) {
+      scene.add(opp);
+      let moved = 0; room.traverse(o => { if (/^opponent_chair/.test(o.name) && !/^opponent_chair/.test(o.parent?.name || '')) { o.position.z += OPPONENT.chairShift; moved++; } });
+      log('BUILD', { step: 'opponent_chair', shifted_z: OPPONENT.chairShift, parts: moved });
+    }
+  }
   const diceKit = makeDiceKit({ faces: imgs.diceFaces, bone: imgs.diceBone, leather: imgs.cupLeather, inside: imgs.cupInside, rim: imgs.cupRim }, (im, o) => makeTex(im, { aniso, ...o }), log);
   const c = W.check;
   log('BUILD', { meshes: c.meshes, retextured: c.retextured, face_images: c.face_images, cards: c.cards, item_slots: `${c.item_slots_filled}/${c.item_slots_expected}`, empty_slots: c.empty_slots, white_outlines: c.outlines, room_props_missing: c.missingProps.join(',') || 'none' });
