@@ -64,7 +64,7 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
   const r = m.act_by(1, 'cheat'); ok(r.ok && r.card === m.picked[0], 'dice: cheat sees the first dice');
   m.pick_by(1, 'roll'); ok(m.phase === Phase.REVEALED || m.is_over(), 'dice: both rolled → reveal');
   const a = m.picked[0].sum, b = m.picked[1].sum; ok(m.result === (a === b ? 0 : a > b ? 1 : -1), 'dice: bigger sum wins, equal draws');
-  ok(m.hands[0].join() === '6,6,6', 'dice: no cards spent'); }
+  ok(m.hands[0].join() === '3,3,3', 'dice: no cards spent'); }
 { const m = mk(22, { humanFirst: true, mode: 'dice' });
   ok(m.why_not(0, 'swap', 'nope') === 'bad_arg', 'dice swap: weak/strong only'); ok(m.swap_by(0, 'strong').ok, 'dice swap set strong'); m.pick_by(0, 'roll');
   const ev = m.pop_events().find(e => e.type === 'pick'); ok(ev && ev.shown.join() === '6,6', 'dice swap: 6·6 under the cup until the result');

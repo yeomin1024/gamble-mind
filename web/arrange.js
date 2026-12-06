@@ -1,4 +1,6 @@
-// VERSION: v1.4.0 — 2026-12-06 — my board moves to the row near the table centre and my 3 right-hand items to the row near me
+// VERSION: v1.6.0 — 2026-12-06 — compact rows (arr.compact: item rows pulled toward the centre for the shorter table), cells per
+//   owner (board.cells_by_owner — my glass/bottle/lighter on the row near me), my board back on the row near me
+// v1.4.0 — 2026-12-06 — my board moves to the row near the table centre and my 3 right-hand items to the row near me
 //   (board.player_board_near_centre — user "내 물건도 큰 물건을 뒤쪽에": from my seat the low items are in front, the tall board
 //   objects behind them; the opponent side is unchanged: its board on its far row, its items near the centre)
 // v1.3.0 — 2026-12-06 — board rows seen from the player (tall objects at the back on both boards, rows_seen_from_player)
@@ -38,6 +40,9 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
   });
   const slots = [], moved = [], removed = [];
   const board = arr.board, bh = board.size[1];
+  // v1.6.0 compact table (data/table_arrangement.json compact): slot rows at |z| row_z instead of legacy_row_z (linear between them)
+  const C = arr.compact, zmap = (z) => { if (!C) return z; const [a0, a1] = C.legacy_row_z, [b0, b1] = C.row_z, az = Math.abs(z); return Math.sign(z) * (b0 + (az - a0) * (b1 - b0) / (a1 - a0)); };
+  const P = (p) => [p[0], p[1], +zmap(p[2]).toFixed(4)];
   for (const owner of ['opponent', 'player']) {
     // plain slots keep their legacy position and markers
     const mir = owner === 'opponent' && arr.mirror_opponent !== false;
@@ -46,12 +51,13 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
     const legacyKey = (k) => mir || (near && k.startsWith('right_')) ? flipRow(k) : k;
     for (const [key, prop] of Object.entries(arr.slots)) {
       const s = byId[`${owner}_${legacyKey(key)}`];
-      slots.push({ ...s, id: `${owner}_${key}`, prop, base_y: top, legacy_id: s.id });
+      slots.push({ ...s, id: `${owner}_${key}`, position: P(s.position), prop, base_y: top, legacy_id: s.id, legacy_position: s.position });
     }
     // board cells: x of the replaced slots, two rows around the replaced row's centre
     const rep = board.replaces.map(k => byId[`${owner}_${legacyKey(k)}`]);
-    const cz = rep[0].position[2], cx = rep.reduce((a, s) => a + s.position[0], 0) / rep.length;
-    for (const [key, prop] of Object.entries(board.cells)) {
+    const cz = zmap(rep[0].position[2]), cx = rep.reduce((a, s) => a + s.position[0], 0) / rep.length;
+    const cellsOf = board.cells_by_owner?.[owner] || board.cells;   // v1.6.0 the two boards can hold different cells
+    for (const [key, prop] of Object.entries(cellsOf)) {
       const [, r, c] = key.match(/r(\d)c(\d)/).map(Number);
       slots.push({ id: `${owner}_board_${key}`, owner, group: `${owner}_board`, row: r, column: c,
         // v1.3.0 rows_seen_from_player: row 1 = farther from the player's eye on BOTH boards (tall objects there never hide the low ones)
@@ -75,7 +81,10 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
   // v0.8.0: paper tags + badge plates go everywhere; the white outlines of plain slots stay and take the new id
   const TAGLIKE = /_(tag|badge|badge_plate)(\.\d+)?$/;
   for (const p of Object.values(parts)) for (const m of p.markers) if (TAGLIKE.test(m.name) && m.parent) { m.parent.remove(m); removed.push(m.name); }
-  for (const s of slots.filter(x => !x.cell && x.legacy_id !== x.id)) for (const m of parts[s.legacy_id]?.markers || []) if (m.parent) m.name = s.id + m.name.slice(s.legacy_id.length);
+  for (const s of slots.filter(x => !x.cell)) for (const m of parts[s.legacy_id]?.markers || []) if (m.parent) {
+    if (s.legacy_id !== s.id) m.name = s.id + m.name.slice(s.legacy_id.length);
+    m.position.z += s.position[2] - s.legacy_position[2];   // v1.6.0 the outline moves with its (pulled-in) slot
+  }
   // move GLB items to their new slot (polygraph: GLB form dropped, the hand-rest one is code-built)
   for (const s of slots) {
     if (!s.prop) continue;
@@ -94,7 +103,7 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
   }
   log('ARRANGE', { version: arr.version, slots: slots.length, item_slots: slots.filter(s => s.prop).length, empty: slots.filter(s => !s.prop).map(s => s.id).join(','),
     board_cells: slots.filter(s => s.cell).length, moved: moved.length, removed_meshes: removed.length, opponent: arr.mirror_opponent !== false ? 'mirrored' : 'same rows', tags_badges: 'removed', board_rows: board.rows_seen_from_player ? 'seen_from_player (tall at back)' : 'mirrored', my_board: board.player_board_near_centre ? 'near the centre (items in front of it)' : 'near me',
-    back_row: Object.entries(board.cells).filter(([k, p]) => k.startsWith('r1') && p).map(([, p]) => p).join('/') });
+    compact: C ? `rows |z| ${C.row_z.join('/')} (was ${C.legacy_row_z.join('/')})` : 'off', my_back_row: Object.entries(board.cells).filter(([k, p]) => k.startsWith('r1') && p).map(([, p]) => p).join('/') });
   log('ARRANGE', { moved: [...new Set(moved)].join(' ') }, 'DEBUG');
   return { slots };
 }

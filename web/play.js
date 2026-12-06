@@ -1,4 +1,6 @@
-// VERSION: v1.5.0 — 2026-12-06 — hands really hold things: grab = open hand turns to the prop's grip orientation, comes down on its
+// VERSION: v1.6.0 — 2026-12-06 — cards lie in pits as stacks (3 per type, PER_TYPE), yellow ACTIVE frame for items in use, simpler dried-blood
+//   engraving, warm-bone usable frames, spots by prop (arrangement.spots), the loser's shock helmet drops in zap(), seat offsets (DZ)
+// v1.5.0 — 2026-12-06 — hands really hold things: grab = open hand turns to the prop's grip orientation, comes down on its
 //   grab point, the fingers close (data/hand_grips.json) and the prop becomes a child of the hand bone (it turns with the wrist);
 //   put back = same spot + orientation, fingers open. Uses: wrist turns (taser aim, glass tip, bottle shake, notebook turn-over),
 //   thumb presses (remote, lighter), index presses the alarm button, open palm pushes the polygraph. The opponent grabs its own
@@ -71,7 +73,7 @@ const ITEM_INFO = {
 };
 const MEMO = ['none', 'suspect', 'clear', 'point'];
 const MEMO_KO = { none: '표시 없음', suspect: '의심 (?)', clear: '아님 (✗)', point: '포인트 (붉은 원)' };
-const RISE = 0.44;   // card rack travel below the felt (m)
+const PER_TYPE = 3;   // v1.6.0 cards per type at the start (user "가위바위보 3종류 카드는 각각 3개씩"; was 6)
 
 export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, setDark, diceKit, mode: gameMode = 'dice', highlight = () => {}, actors = {}, log: _log = log }) {
   const table = W.table, top = layout.table.top_y;
@@ -81,7 +83,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   const frames = [];
   const makeFrame = (s, y, w, d) => {
     const g = new THREE.Group(); g.name = s.id + '_flash_frame'; g.visible = false;
-    const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+    const mat = new THREE.MeshBasicMaterial({ color: '#e2c88e', transparent: true, opacity: 0, depthWrite: false, toneMapped: false });   // v1.6.0 warm bone (was pure white)
     const lw = 0.011;
     for (const [px, pz, sx, sz] of [[-w / 2, 0, lw, d + lw], [w / 2, 0, lw, d + lw], [0, -d / 2, w, lw], [0, d / 2, w, lw]]) {
       const b = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.002, sz), mat); b.position.set(px, 0, pz); b.renderOrder = 3; g.add(b); }
@@ -92,8 +94,10 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   const dashes = [];
   const makeDash = (s, y, w, d, n = 22) => {
     const g = new THREE.Group(); g.name = s.id + '_in_use_frame'; g.visible = false;
-    const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false });
+    // v1.6.0 (user "아이템 사용 중은 노란색 영역선, 영역 안에 active 문구를 적절히 넣자"): yellow running dashes + an ACTIVE plate inside
+    const mat = new THREE.MeshBasicMaterial({ color: '#ffc61a', transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false });
     const geo = new THREE.BoxGeometry(1, 0.002, 1), bars = [];
+    const lab = activeLabel(Math.min(w * 0.62, 0.2)); lab.position.set(0, 0.0005, (s.owner === 'opponent' ? -1 : 1) * (d / 2 - 0.034)); g.add(lab);
     for (let i = 0; i < n; i++) { const b = new THREE.Mesh(geo, mat); b.renderOrder = 3; g.add(b); bars.push(b); }
     g.position.set(s.position[0], y + 0.004, s.position[2]); table.add(g);
     const P = 2 * (w + d), seg = P / n * 0.55, lw = 0.012;
@@ -103,8 +107,9 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     dashes.push(D); return D;
   };
   let itemOutlinesHidden = 0, notebookTinted = 0;
-  const cellKeys = Object.entries(arrangement.board.cells).filter(([, p]) => p).map(([k]) => k);
-  const spotNames = cellKeys.map(k => SPOT_KO[arrangement.board.cells[k]] || arrangement.board.cells[k]);
+  // v1.6.0 spots by prop (arrangement.spots): the two boards hold different cells now, the cheat place index is the object's
+  const spotProps = arrangement.spots || Object.values(arrangement.board.cells).filter(Boolean);
+  const spotNames = spotProps.map(p => SPOT_KO[p] || p);
   const seatOf = (owner) => owner === 'player' ? 0 : 1;
   const items = [];      // { slot, seat, prop, skill, meshes, gone }
   const cells = [];      // { slot, seat, spot (-1 = empty cell), meshes, hit, mark, bang, memo, know }
@@ -114,12 +119,14 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     const ms = meshesOf(s.id + '_').filter(m => !/_paint_\d/.test(m.name));
     if (s.cell) {
       const key = s.id.replace(/^(opponent|player)_board_/, '');
-      const c = { slot: s, seat, spot: cellKeys.indexOf(key), key, meshes: ms, memo: 'none', know: 'none' };
+      const c = { slot: s, seat, spot: s.prop ? spotProps.indexOf(s.prop) : -1, key, meshes: ms, memo: 'none', know: 'none' };
       // invisible click area over the whole white-line cell
       const [w, , d] = s.size;
       // v1.3.0: as tall as its own object + 2 cm (was 22 cm for all — a low front cell's box hid the tall object behind it)
       const ob = new THREE.Box3(); for (const m of ms) ob.expandByObject(m);
-      const hh = ms.length ? Math.max(0.04, ob.max.y - s.base_y + 0.02) : 0.04;
+      // v1.6.0 a low pad only (3 cm): with the tall glass/bottle/lighter now on the row nearer to me, their tall boxes hid the low back
+      //   cells from my seat; the objects' own meshes stay clickable
+      const hh = 0.03;
       c.hit = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), new THREE.MeshBasicMaterial({ visible: false }));
       c.hit.position.set(s.position[0], s.base_y + hh / 2, s.position[2]); c.hit.name = s.id + '_hit'; table.add(c.hit);
       // flat chalk mark layer (canvas) on the cell
@@ -150,24 +157,43 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   }
   const cellAt = (seat, spot) => cells.find(c => c.seat === seat && c.spot === spot);
   const itemOf = (seat, skill) => items.find(i => i.seat === seat && i.skill === skill);
-  // ---------- card racks: rise from a hatch in the table ----------
+  // ---------- cards (v1.6.0): lying in carved pits (tablefit.js), a stack of up to 3 per type ----------
+  // user 2026-12-06 "가위바위보 3종류 카드는 각각 3개씩으로 하고 … 카드를 세우지말고 그 자리를 파서 … 카드를 눕혀놓자 이러면 상대한테 안보이잖아":
+  // the GLB rack is hidden; each type's card meshes are laid flat (my cards face up, the opponent's face down) in their pit, with
+  // 2 copies under them — the stack shows how many of that type are left (top card = the click target).
+  const PIT = W.compact || { pits: [], floorY: top };
+  const CARD_T = layout.table.card_size[2], LAY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   const racks = [0, 1].map(seat => {
     const owner = seat === 0 ? 'player' : 'opponent';
-    const g = new THREE.Group(); g.name = `${owner}_card_riser`; table.add(g);
-    const rack = meshesOf(`${owner}_card_rack`);
+    const g = new THREE.Group(); g.name = `${owner}_card_pits`; table.add(g);
+    const rack = meshesOf(`${owner}_card_rack`); for (const m of rack) m.visible = false;
     const cards = CARD_KEYS.map(k => meshesOf(`${owner}_${k}_`));
-    for (const m of [...rack, ...cards.flat()]) g.attach(m);
-    const bb = new THREE.Box3(); for (const m of rack) bb.expandByObject(m);
-    // dark hatch slot in the felt where the rack goes down
-    const hatch = new THREE.Mesh(new THREE.PlaneGeometry(bb.max.x - bb.min.x + 0.03, bb.max.z - bb.min.z + 0.03),
-      new THREE.MeshStandardMaterial({ color: '#060504', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-    hatch.rotation.x = -Math.PI / 2; hatch.position.set((bb.min.x + bb.max.x) / 2, top + 0.0012, (bb.min.z + bb.max.z) / 2); hatch.name = `${owner}_card_hatch`; table.add(hatch);
-    const lip = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(bb.max.x - bb.min.x + 0.03, 0.001, bb.max.z - bb.min.z + 0.03)), new THREE.LineBasicMaterial({ color: '#6b5a40' }));
-    lip.position.copy(hatch.position); table.add(lip);
+    const stacks = cards.map((ms, i) => {
+      const bb = new THREE.Box3(); for (const o of ms) bb.expandByObject(o);
+      const pit = PIT.pits.find(p => p.owner === owner && p.choice === CARD_KEYS[i]);
+      const top0 = new THREE.Group(); top0.name = `${owner}_${CARD_KEYS[i]}_stack_top`; g.add(top0); top0.position.copy(table.worldToLocal(bb.getCenter(new THREE.Vector3()))); top0.updateMatrixWorld(true);
+      for (const o of ms) top0.attach(o);
+      top0.quaternion.premultiply(LAY);   // standing → lying (world X turn: the player's face goes up, the opponent's back goes up)
+      const at = pit ? new THREE.Vector3(pit.x, PIT.floorY, pit.z) : top0.position.clone();
+      const layers = [top0];
+      for (let k = 1; k < 3; k++) { const c = top0.clone(true); c.name = `${owner}_${CARD_KEYS[i]}_stack_${k}`; c.rotation.y += (k % 2 ? 1 : -1) * 0.03 * k; g.add(c); layers.push(c); }
+      return { at, layers };
+    });
     for (const [i, ms] of cards.entries()) for (const m of ms) { hitList.push(m); hitInfo.set(m, { kind: 'card', seat, card: i }); }
-    g.position.y = -RISE; g.visible = false;
-    return { seat, g, rack, cards, up: 0, centre: bb.getCenter(new THREE.Vector3()) };
+    return { seat, g, rack, cards, stacks, up: 1, centre: new THREE.Vector3() };
   });
+  let pendingCard = [-1, -1];   // a played card leaves its stack until the round settles (a draw puts it back)
+  function syncCards() {
+    for (const r of racks) {
+      r.g.visible = gameMode !== 'dice';
+      for (const [i, st] of r.stacks.entries()) {
+        const n = m ? Math.max(0, Math.min(3, m.hands[r.seat][i] - (pendingCard[r.seat] === i ? 1 : 0))) : 3;
+        // bottom layer first: the top card (click target) is always the highest one shown
+        st.layers.forEach((L, k) => { const lvl = n - 1 - k; L.visible = lvl >= 0; L.position.set(st.at.x, st.at.y + CARD_T * (0.5 + Math.max(0, lvl)) + 0.0008, st.at.z); });
+      }
+    }
+  }
+  log('GAME', { step: 'card_pits', per_type_shown: 3, pits: PIT.pits.length, floor_y: PIT.floorY, cards: racks.map(r => r.stacks.length).join('/') });
   // ---------- 블라인드 다이스: one cup (upside down) + 2 dice per player on the result spot ----------
   const cups = [0, 1].map(seat => {
     const rs = layout.result_slots.find(x => x.id === (seat === 0 ? 'player_result' : 'opponent_result'));
@@ -240,9 +266,10 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   // own board near the centre at full stretch) slide over the felt to under my hand first.
   const HA = actors.hands || null, OP = actors.opp || null, SC = actors.scene || W.root;
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-  const SHOW = { R: V3(0.2, 1.17, 1.28), L: V3(-0.2, 1.17, 1.28) };   // held up in front of me (inside the seat view)
-  const MOUTH = V3(0.12, 1.36, 1.3);                  // a sip: raised in front of me, tipped toward me (nearer the camera the arm fills the view)
-  const OPP_CHEST = V3(0, 1.55, -1.55), MY_CHEST = V3(0, 1.75, 1.75);
+  const DZ = W.compact?.dz || 0;   // v1.6.0 the table is shorter: my seat moved DZ toward the centre, the opponent's too
+  const SHOW = { R: V3(0.2, 1.17, 1.28 - DZ), L: V3(-0.2, 1.17, 1.28 - DZ) };   // held up in front of me (inside the seat view)
+  const MOUTH = V3(0.12, 1.36, 1.3 - DZ);                  // a sip: raised in front of me, tipped toward me (nearer the camera the arm fills the view)
+  const OPP_CHEST = V3(0, 1.55, -1.55 + DZ), MY_CHEST = V3(0, 1.75, 1.75 - DZ);
   const UP = V3(0, 1, 0);
   const cars = new Set();
   const sideOf = (seat, x) => seat === 0 ? (x < 0 ? 'L' : 'R') : (x < 0 ? 'R' : 'L');   // the opponent faces me: its right = −x
@@ -569,10 +596,11 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   const lostAt = [0, 0];
   function newMatch(seed = (Date.now() & 0x7fffffff)) {
     gen++; busy = 0; queue = Promise.resolve(); tweens.length = 0; timers.length = 0;   // old steps are dropped, never resumed
-    for (const r of racks) { r.up = 0; r.g.position.y = -RISE; r.g.visible = false; }
+    pendingCard = [-1, -1];
+    for (const h of actors.helmets || []) if (h) { h.set(0); h.crackle(false); }
     setDark(1); hud.peek(-1);
     m = new GambleMatch();
-    m.setup(seed, null, new AiBrain('mid'), { spot_names: spotNames, per_type: 6, hp: 5, mode: gameMode });
+    m.setup(seed, null, new AiBrain('mid'), { spot_names: spotNames, per_type: PER_TYPE, hp: 5, mode: gameMode });   // v1.6.0 3 of each card (was 6)
     setMode(gameMode);
     resetActors(); closeMenu();
     for (const it of items) { it.gone = false; it.used = false; it.stuck = false; it.dash.on = false; for (const o of it.meshes) { o.visible = true; o.position.y = o.userData.y0 ?? (o.userData.y0 = o.position.y); } }
@@ -586,6 +614,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   const syncScreens = () => {
     screens.setState({ stock: [m.hands[1], m.hands[0]], life: [m.hp[1], m.hp[0]], max: m.cfg.hp, lostAt: [lostAt[1], lostAt[0]] });
     stake.set(m.dial); W.setDial(m.dial);
+    syncCards();
   };
 
   // ---------- cell marks ----------
@@ -609,16 +638,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   const bangsOff = () => { for (const c of cells) c.bang.visible = false; };
 
   // ---------- card animation ----------
-  const rackTo = (seat, upTarget) => {
-    if (gameMode === 'dice') return Promise.resolve();   // dice: the cards stay under the table
-    const r = racks[seat];
-    if (upTarget > 0) {   // only cards still in the hand come up
-      for (const [i, ms] of r.cards.entries()) for (const o of ms) o.visible = m.hands[seat][i] > 0;
-      r.g.visible = true;
-    }
-    const from = r.up;
-    return tween(0.55, k => { r.up = from + (upTarget - from) * k; r.g.position.y = -RISE * (1 - r.up); }).then(() => { if (upTarget === 0) r.g.visible = false; });
-  };
+  const rackTo = () => { syncCards(); return Promise.resolve(); };   // v1.6.0 no rack: the cards lie in their pits
   // a played card: copies of the rack card meshes, flying to the result spot, face down
   function playCard(seat, card) {
     const r = racks[seat];
@@ -628,17 +648,19 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     const c0 = ctr.getCenter(new THREE.Vector3());
     table.add(g); g.position.copy(table.worldToLocal(c0.clone()));
     const stand = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, seat === 1 ? Math.PI : 0, 0));
-    g.quaternion.copy(stand); g.updateMatrixWorld(true);
+    // v1.6.0 the card lies in its pit: angle a0 (mine face up −90°, the opponent's face down +90°); 90° = face down on the spot
+    const a0 = seat === 0 ? -Math.PI / 2 : Math.PI / 2;
+    g.quaternion.copy(stand).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a0)); g.updateMatrixWorld(true);
     // clone in stand pose: attach keeps world transform
     for (const o of src) { const cl = o.clone(); cl.visible = true; o.parent.add(cl); cl.updateMatrixWorld(true); g.attach(cl); o.parent.remove(cl); }
-    for (const o of src) o.visible = false;   // leaves the rack
+    pendingCard[seat] = card; syncCards();   // leaves its stack
     const rs = layout.result_slots.find(x => x.id === (seat === 0 ? 'player_result' : 'opponent_result'));
     const to = new THREE.Vector3(rs.position[0], rs.position[1] + 0.006, rs.position[2]);
     const p0 = g.position.clone();
-    const p = { seat, card, g, stand, angle: 0 };
+    const p = { seat, card, g, stand, angle: a0, a0 };
     p.setAngle = (a) => { p.angle = a; g.quaternion.copy(stand).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a)); };
     played[seat] = p;
-    return tween(0.5, k => { g.position.lerpVectors(p0, to, k); g.position.y += Math.sin(k * Math.PI) * 0.12; p.setAngle(k * Math.PI / 2); }).then(() => p);
+    return tween(0.5, k => { g.position.lerpVectors(p0, to, k); g.position.y += Math.sin(k * Math.PI) * 0.12; p.setAngle(a0 + (Math.PI / 2 - a0) * k); }).then(() => p);
   }
   // rebuild the played card as another card (swap in the dark): the clones are re-made from the rack meshes in stand pose
   function rebuildPlayed(p, card) {
@@ -646,11 +668,11 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     for (const ch of [...p.g.children]) p.g.remove(ch);
     // clones keep their rack transform; put the group at that card's centre in stand pose, attach, then restore the pose
     const ctr = new THREE.Box3(); for (const o of r.cards[card]) { const v = o.visible; o.visible = true; ctr.expandByObject(o); o.visible = v; }
-    p.g.position.copy(table.worldToLocal(ctr.getCenter(new THREE.Vector3()))); p.g.quaternion.copy(p.stand); p.g.updateMatrixWorld(true);
+    p.g.position.copy(table.worldToLocal(ctr.getCenter(new THREE.Vector3()))); p.g.quaternion.copy(p.stand).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), p.a0)); p.g.updateMatrixWorld(true);
     for (const o of r.cards[card]) { const v = o.visible; o.visible = true; const cl = o.clone(); o.parent.add(cl); cl.updateMatrixWorld(true); p.g.attach(cl); o.parent.remove(cl); o.visible = v; }
     p.g.position.copy(keepPos); p.g.quaternion.copy(keepQ); p.card = card;
   }
-  const clearPlayed = () => Promise.all(played.map((p, s) => p && tween(0.35, k => { p.g.position.y = top + 0.006 - k * 0.05; }).then(() => { table.remove(p.g); played[s] = null; })));
+  const clearPlayed = () => { pendingCard = [-1, -1]; syncCards(); return Promise.all(played.map((p, s) => p && tween(0.35, k => { p.g.position.y = top + 0.006 - k * 0.05; }).then(() => { table.remove(p.g); played[s] = null; }))); };
 
   // v1.3.0 a found cheat object drops through the board and is gone; restored on reset / new match
   const vanishCell = (c) => { if (!c || c.gone || !c.meshes.length) return Promise.resolve(); c.gone = true;
@@ -802,10 +824,15 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     await tween(0.12, k => setDark(0.03 + k * 0.5)); await tween(0.08, k => setDark(0.53 - k * 0.4)); await tween(0.4, k => setDark(0.13 + k * 0.87));
     N(seat === 0 ? '합선 — 불이 꺼진 사이 카드를 바꿔치기했습니다' : '합선! 불이 꺼진 사이 상대 카드가 바뀌었습니다', seat === 0 ? 'good' : 'bad');
   }
+  // v1.6.0 the loser's shock helmet drops from the ceiling onto the head, crackles for the hits, winds back up (helmet.js)
   async function zap(loser, dmg) {
+    const H = (actors.helmets || [])[loser];
+    if (H) { log('GAME', { step: 'helmet', seat: loser, action: 'lower', hits: 2 + dmg }); await tween(0.5, k => H.set(k)); H.crackle(true); }
+    if (loser === 1) OP?.jolt?.(0.6 + dmg * 0.25);
     if (loser === 0) { flash = 1; shake = 0.35 + dmg * 0.08; }
     for (let i = 0; i < 2 + dmg; i++) { await tween(0.05, k => setDark(1 - k * (loser === 0 ? 0.2 : 0.6))); await tween(0.07, k => setDark(0.4 + k * 0.6)); }
     setDark(1);
+    if (H) { H.crackle(false); await sleep(0.25); await tween(0.7, k => H.set(1 - k)); log('GAME', { step: 'helmet', seat: loser, action: 'raised' }); }
   }
 
   // ---------- input ----------
@@ -1097,25 +1124,29 @@ function bigX(x, w, h, red) {
 }
 // v1.4.0 red engraved sigil under MY cheat object — thick carved grooves (dark cut, red fill, lit lower lip) + a faint red glow so it
 // reads at a glance from the seat (v1.3.0 lines were 1.4–2.2 px: "굵고 명확하게")
+// v1.6.0 "ACTIVE" plate for an item in use: stencil-style yellow letters on a dark strip, lying flat, readable from my seat
+let activeTex = null;
+function activeLabel(width) {
+  if (!activeTex) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 112; const x = c.getContext('2d');
+    x.fillStyle = 'rgba(12,9,4,0.82)'; x.fillRect(0, 0, 512, 112);
+    x.strokeStyle = '#ffc61a'; x.lineWidth = 6; x.strokeRect(5, 5, 502, 102);
+    x.fillStyle = '#ffc61a'; x.font = 'bold 74px "Arial Black", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('ACTIVE', 256, 60);
+    activeTex = new THREE.CanvasTexture(c); activeTex.colorSpace = THREE.SRGBColorSpace; activeTex.anisotropy = 8;
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 112 / 512), new THREE.MeshBasicMaterial({ map: activeTex, transparent: true, depthWrite: false, toneMapped: false }));
+  m.rotation.x = -Math.PI / 2; m.renderOrder = 3; m.name = 'active_label'; return m;
+}
 function engrave(x, w, h, seed) {
-  const cx = w / 2, cy = h / 2, R = h * 0.4;
+  // v1.6.0 (user "빨간색 문양(복잡하게 하지마) … 방 분위기랑 어울리도록"): one scratched ring + a slash, dried-blood red, no glow
+  const cx = w / 2, cy = h / 2, R = h * 0.36;
   const groove = (draw, width) => {
-    x.save(); x.lineCap = 'round'; x.lineJoin = 'round';
-    x.shadowColor = 'rgba(255,40,20,0.55)'; x.shadowBlur = 6;
-    x.strokeStyle = 'rgba(30,2,1,0.95)'; x.lineWidth = width + 3; x.beginPath(); draw(0, 0); x.stroke();
-    x.shadowBlur = 0;
-    x.strokeStyle = 'rgba(176,20,10,1)'; x.lineWidth = width; x.beginPath(); draw(0, 0); x.stroke();
-    x.strokeStyle = 'rgba(255,92,60,0.75)'; x.lineWidth = Math.max(1.2, width * 0.3); x.beginPath(); draw(1.2, 1.2); x.stroke();
+    x.save(); x.lineCap = 'round';
+    x.strokeStyle = 'rgba(20,4,2,0.9)'; x.lineWidth = width + 2.5; x.beginPath(); draw(0, 0); x.stroke();
+    x.strokeStyle = 'rgba(122,24,16,0.95)'; x.lineWidth = width; x.beginPath(); draw(0, 0); x.stroke();
+    x.strokeStyle = 'rgba(170,60,40,0.45)'; x.lineWidth = Math.max(1, width * 0.3); x.beginPath(); draw(0.8, 0.8); x.stroke();
     x.restore(); };
-  groove((o, p) => x.ellipse(cx + o, cy + p, R * 1.55, R, 0, 0, Math.PI * 2), 6);
-  groove((o, p) => x.ellipse(cx + o, cy + p, R * 1.3, R * 0.8, 0, 0, Math.PI * 2), 3.5);
-  // runes between the rings: short strokes with a cross bar, angle by seed
-  groove((o, p) => { for (let i = 0; i < 12; i++) { const t = (i / 12) * Math.PI * 2 + seed * 0.37, r1 = 0.84, r2 = 0.98;
-    const ax = cx + Math.cos(t) * R * 1.55 * r1 + o, ay = cy + Math.sin(t) * R * r1 + p, bx = cx + Math.cos(t) * R * 1.55 * r2 + o, by = cy + Math.sin(t) * R * r2 + p;
-    x.moveTo(ax, ay); x.lineTo(bx, by); if ((i + seed) % 3 === 0) { const mx = (ax + bx) / 2, my = (ay + by) / 2; x.moveTo(mx - 4, my + 3); x.lineTo(mx + 4, my - 3); } } }, 3.5);
-  // inverted triangle through the ring
-  groove((o, p) => { for (let i = 0; i <= 3; i++) { const t = Math.PI / 2 + (i % 3) * Math.PI * 2 / 3; const px = cx + Math.cos(t) * R * 1.3 + o, py = cy + Math.sin(t) * R * 0.8 + p; i ? x.lineTo(px, py) : x.moveTo(px, py); } }, 4);
-  // corner thorns
-  groove((o, p) => { for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const qx = cx + sx * (w / 2 - 12) + o, qy = cy + sy * (h / 2 - 12) + p;
-    x.moveTo(qx, qy - sy * 24); x.quadraticCurveTo(qx, qy, qx - sx * 24, qy); x.moveTo(qx - sx * 6, qy - sy * 6); x.lineTo(qx - sx * 14, qy - sy * 14); } }, 4.5);
+  groove((o, p) => x.ellipse(cx + o, cy + p, R * 1.45, R, 0.05 * ((seed % 3) - 1), 0.15, Math.PI * 2 - 0.25), 4.5);   // ring, left open a little (cut by hand)
+  groove((o, p) => { x.moveTo(cx - R * 0.9 + o, cy + R * 0.55 + p); x.lineTo(cx + R * 0.9 + o, cy - R * 0.55 + p); }, 4);
 }

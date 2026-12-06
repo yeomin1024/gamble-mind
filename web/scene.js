@@ -1,4 +1,5 @@
-// VERSION: v0.8.0 — 2026-12-05 — no tag/badge cloning (removed), stake face z-fight fix (flicker), returns slots + table for play.js
+// VERSION: v1.6.0 — 2026-12-06 — shock dial knob scaled 0.76 about the dial centre (it covered its bezel and ticks)
+// v0.8.0 — 2026-12-05 — no tag/badge cloning (removed), stake face z-fight fix (flicker), returns slots + table for play.js
 // v0.7.0 — 2026-12-05 — table re-arrangement + board (arrange.js), new code-built items, wall fan rebuilt
 // v0.6.3 — bottle glass reads as brown glass (opacity), bottle label, tumbler grime mask
 // v0.6.0 — surveillance cameras (cctv.js), mood v2 image swaps
@@ -494,6 +495,13 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   pivot.position.set(sc.dial_center[0], 0, sc.dial_center[2]); table.add(pivot);
   const dialParts = [...byName('stake_dial_pointer'), ...byName('stake_dial_knob'), ...byName('stake_dial_grip')];
   for (const o of dialParts) pivot.attach(o);
+  // v1.6.0 (user "전기충격 조절기 뭔가 크기가 안맞는거 같은데 확인하고"): the GLB knob (r 0.113) was bigger than its bezel (r 0.098) and sat
+  // over the 5 value ticks (r ≈ 0.10) → knob, grips and pointer scaled about the dial centre so the bezel ring and ticks show round it
+  const KNOB = 0.76;
+  for (const o of dialParts) { o.position.x *= KNOB; o.position.z *= KNOB; o.scale.x *= KNOB; o.scale.z *= KNOB; }
+  pivot.updateMatrixWorld(true);
+  { const kb = new THREE.Box3(); for (const o of byName('stake_dial_knob')) kb.expandByObject(o); const bb = new THREE.Box3(); for (const o of byName('stake_dial_bezel')) bb.expandByObject(o);
+    log('BUILD', { step: 'stake_dial_fit', knob_scale: KNOB, knob_r: +((kb.max.x - kb.min.x) / 2).toFixed(3), bezel_r: +((bb.max.x - bb.min.x) / 2).toFixed(3), tick_r: 0.1, was_knob_r: 0.113 }); }
   const dialHit = [...dialParts, ...byName('stake_dial_bezel')];
   // value v → angle of tick v (ticks at −120°…+120° around +Z, build_models.py)
   const angleFor = (v) => THREE.MathUtils.degToRad(-120 + (v - 1) * 60);

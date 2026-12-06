@@ -1,4 +1,5 @@
-// VERSION: v1.1.0 — 2026-12-06 — mask images 62-66 (opponent mask; pending until delivered) · v0.9.0 — 2026-12-06 — dice images 57-61 (diceFaces/diceBone/cupLeather/cupInside/cupRim; pending until delivered) · v0.7.0 — new item images 51-56 (taser, remote, block sticker, hand-rest polygraph; pending) · v0.6.3 — tumbler grime mask + bottle label images (49/50, pending) · v0.6.1 — detector v2 crops widened to the delivered border · v0.6.0 — mood v2 swaps (MOOD_V2), cctv housing image (pending) · v0.5.1 — 2nd audit images 27-36 · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
+// VERSION: v1.6.0 — 2026-12-06 — opponent face image + alpha (opp_face*), shock helmet images 67–71 (helmet*)
+// v1.1.0 — 2026-12-06 — mask images 62-66 (opponent mask; pending until delivered) · v0.9.0 — 2026-12-06 — dice images 57-61 (diceFaces/diceBone/cupLeather/cupInside/cupRim; pending until delivered) · v0.7.0 — new item images 51-56 (taser, remote, block sticker, hand-rest polygraph; pending) · v0.6.3 — tumbler grime mask + bottle label images (49/50, pending) · v0.6.1 — detector v2 crops widened to the delivered border · v0.6.0 — mood v2 swaps (MOOD_V2), cctv housing image (pending) · v0.5.1 — 2nd audit images 27-36 · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
 // v0.4.0 — only the face/band images the GLBs do not carry are loaded here; all other
 //   surfaces keep the GLB's embedded images (docs/all-surface-texture-audit.md)
 // v0.3.0 — material set for the GLB-based scene
@@ -40,6 +41,10 @@ export const IMAGE_FILES = {
   diceFaces: 'prop_dice_faces', diceBone: 'prop_dice_bone', cupLeather: 'prop_dice_cup_leather', cupInside: 'prop_dice_cup_inside', cupRim: 'prop_dice_cup_rim',
   // v1.1.0 (user 2026-12-06 "가면 만들어서 내가 올린 사람 모델링 얼굴에 가면 씌워서") — opponent mask (web/opponent.js)
   maskFront: 'mask_front', maskHeight: 'mask_height', maskInside: 'mask_inside', maskTwine: 'mask_twine', maskSurface: 'mask_surface',
+  // v1.6.0 (user 2026-12-06 "내가 첨부한 이미지로 상대 얼굴 모델링") — the floating opponent face (web/face.js), made from the user's image
+  oppFace: 'opp_face', oppFaceAlpha: 'opp_face_alpha',
+  // v1.6.0 shock helmets (web/helmet.js) — images 67–71
+  helmetShell: 'helmet_shell_metal', helmetPlate: 'helmet_top_plate', helmetSponge: 'helmet_sponge_lining', helmetStrap: 'helmet_strap_leather', helmetCable: 'helmet_cable_rubber',
 };
 // v0.6.0 mood pass (user 2026-12-05 "공포스럽고 섬뜩한 분위기랑 어울리지 않는 텍스처 모두 찾아서"): images that are too clean /
 // bright for the room. When `<name>_v2.jpg` exists the viewer swaps it in for the GLB's embedded image of that name

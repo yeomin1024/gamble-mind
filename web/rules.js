@@ -1,4 +1,5 @@
-// VERSION: v0.10.0 — 2026-12-06 — 1회용 속임수 (oneshot) ported from the web game: the second player, once per match, marks ONE
+// VERSION: v1.6.0 — 2026-12-06 — default per_type 6 → 3 (user "가위바위보 3종류 카드는 각각 3개씩")
+// v0.10.0 — 2026-12-06 — 1회용 속임수 (oneshot) ported from the web game: the second player, once per match, marks ONE
 //   chosen board object (not the point, not already marked) as a temporary point for this turn and peeks
 // v0.10.0 (user 2026-12-06 "속임수 아닌 물건 클릭하면 물건 옆에 [딴짓하기] [1회용 속임수] 버튼 2개 메뉴 나오도록 해 1회용 속임수는 웹게임
 //   로직이랑 똑같이"): web game core.js v0.26.1 rules kept — blocked by 전파차단기 ('blocked'), NOT by a found point, once per match,
@@ -55,7 +56,7 @@ export const DICE = {
 };
 
 export const RULES = {
-  CONFIG: { per_type: 6, hp: 5, ai_level: 'mid', mode: 'rps' },
+  CONFIG: { per_type: 3, hp: 5, ai_level: 'mid', mode: 'rps' },   // v1.6.0 3 of each card (user "각각 3개씩"; was 6)
   MAX_MARKS: 3, BLUFF_LIMIT_TURNS: 3, BLUFF_LIMIT_ALLOWED: 2, DIAL: [1, 5], CAP: 80,
   LEVELS: { low: '하', mid: '중', high: '상' },
   // once-per-match skills: side = first (defence, before my pick) · second (attack, before my pick) · judge (after a lost round as first)

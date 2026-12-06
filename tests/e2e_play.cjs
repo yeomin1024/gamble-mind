@@ -1,4 +1,5 @@
-// VERSION: v1.4.0 — 2026-12-06 — item scenes (wait until idle between uses), used items stay out with running dashes then sink at
+// VERSION: v1.6.0 — 2026-12-06 — cards lie in pits (stack count checks instead of the rising rack)
+// v1.4.0 — 2026-12-06 — item scenes (wait until idle between uses), used items stay out with running dashes then sink at
 //   the turn end, 딴짓 / 1회용 속임수 through the board-object menu, automatic view off for stable click positions (gm_autocam 0)
 // v0.8.0 — 2026-12-05 — browser play test for the 3D room game (Playwright, clicks on projected 3D objects)
 // Run: node tests/e2e_play.cjs <out dir>   (serves the repo through Playwright routing; no server process)
@@ -34,9 +35,9 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   const card = (c) => `g.racks[0].cards[${c}].find(o => /_front/.test(o.name))`;
   const myTurn = () => idle(() => { const g = __gm.game, m = g.match; return !g.busy && (m.is_over() || (m.actor() === 0 && m.picked[0] === -1) || (m.ask && m.first === 0)); }, 90000);
 
-  // 1. rack up on my turn, opponent rack down
+  // 1. v1.6.0 the cards lie in their pits: 3 per type on both sides (mine face up, the opponent's face down)
   await myTurn();
-  ok(await p.evaluate(() => __gm.game.racks[0].up > 0.99 && !__gm.game.racks[1].g.visible), 'my cards up, opponent rack down');
+  ok(await p.evaluate(() => __gm.game.racks.every(r => r.g.visible && r.stacks.every((st, i) => st.layers.filter(l => l.visible).length === Math.min(3, __gm.game.match.hands[r.seat][i]))) && __gm.game.match.cfg.per_type === 3), 'cards lie in the pits, stack = cards left (3 per type)');
   // 2. tooltip on hover
   const tc = await at(item('polygraph')); await p.mouse.move(tc.x, tc.y); await p.waitForTimeout(200);
   const tip = await p.evaluate(() => !document.getElementById('tip').hidden && document.querySelector('#tip b').textContent);
@@ -56,7 +57,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await click(card(2));   // shown = scissors
   ok(await p.evaluate(() => __gm.game.match.picked[0] === 2 || __gm.game.match.phase !== 1), 'shown card played');
   await p.waitForTimeout(400);
-  ok(await p.evaluate(() => !__gm.game.racks[0].cards[2].some(o => o.visible) || __gm.game.racks[0].up < 1), 'chosen card left the rack');
+  ok(await p.evaluate(() => __gm.game.racks[0].stacks[2].layers.filter(l => l.visible).length < 3 || __gm.game.match.phase !== 1), 'chosen card left its pit stack');
   await idle(() => !__gm.game.busy && (__gm.game.match.round_index >= 1 || __gm.game.match.void_next || __gm.game.match.is_over() || (__gm.game.match.ask && __gm.game.match.first === 0)), 60000);
   ok(logs.some(l => /step=swap_staging/.test(l)), 'swap staged (lights out)');
   await idle(() => __gm.game.items.filter(i => i.seat === 0 && ['taser', 'magnifier', 'short_circuiter'].includes(i.prop)).every(i => i.gone) || __gm.game.match.ask, 30000);

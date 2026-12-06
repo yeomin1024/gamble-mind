@@ -1,4 +1,6 @@
-// VERSION: v1.5.0 — 2026-12-06 — loads data/hand_grips.json (finger poses + grips) for both actors; the opponent's hands run on the
+// VERSION: v1.6.0 — 2026-12-06 — floating opponent face only + my arms hidden (face.js), shorter table + card pits (tablefit.js), shock
+//   helmets (helmet.js), wall TV with the camera-B feed (tv.js); seats move in with the table
+// v1.5.0 — 2026-12-06 — loads data/hand_grips.json (finger poses + grips) for both actors; the opponent's hands run on the
 //   game clock; the seat camera leans with my body when I reach my far board
 // v1.4.0 — 2026-12-06 — automatic table view while I choose an item/object, closer overview, live hands/opponent (actors for
 //   item scenes), board-object menu (딴짓하기 / 1회용 속임수), description box bottom-left (play.js, hands.js, opponent.js, rules.js)
@@ -25,8 +27,12 @@ import * as THREE from 'three';
 import { log, timed, onLog, lines } from './log.js';
 import { loadImages, buildLibrary, triplanar, makeTex } from './materials.js';
 import { makeDiceKit } from './dice.js';
-import { OPPONENT, poseOpponent, buildMask, fitMask, scarAndGrime, makeOppActor } from './opponent.js';
-import { HANDS, placeHands, addBracelet, makeHandsActor } from './hands.js';
+import { OPPONENT, poseOpponent, makeOppActor } from './opponent.js';
+import { HANDS, placeHands, makeHandsActor } from './hands.js';
+import { buildFloatingFace } from './face.js';
+import { compactTable } from './tablefit.js';
+import { makeHelmet } from './helmet.js';
+import { buildWallTV, TV } from './tv.js';
 import { loadGLB, dressWorld } from './scene.js';
 import { makeHorrorFilter } from './post.js';
 import { auditSurfaces } from './audit.js';
@@ -34,7 +40,7 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.5.0';
+export const VERSION = 'v1.6.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -202,6 +208,16 @@ async function main() {
     triplanar, screens, staticScreen: stat, stake, cuffs, itemDims: items, scrImg, arrangement, shadowSize: lowQ ? 1024 : 2048,
   }));
   scene.add(W.root);
+  // v1.6.0 shorter table + card pits (tablefit.js); both seats move in by the same amount (dz) so the eye/table distance stays
+  const fit = timed('BUILD', 'table_compact', () => compactTable({ table: W.table, layout, arr: arrangement, log }));
+  W.compact = fit;
+  if (fit.dz) {
+    SEAT.eye[2] -= fit.dz; OVER.eye[2] -= fit.dz; OVER.eyeNarrow[2] -= fit.dz;
+    OPPONENT.chairShift += fit.dz; OPPONENT.pelvisZ += fit.dz; OPPONENT.hands.L[2] += fit.dz; OPPONENT.hands.R[2] += fit.dz;
+    HANDS.shoulders[2] -= fit.dz; HANDS.wrists.L[2] -= fit.dz; HANDS.wrists.R[2] -= fit.dz;
+    let n = 0; room.traverse(o => { if (/^player_chair/.test(o.name) && !/^player_chair/.test(o.parent?.name || '')) { o.position.z -= fit.dz; n++; } });
+    log('BUILD', { step: 'seats_in', dz: fit.dz, seat_eye_z: SEAT.eye[2], opponent_pelvis_z: OPPONENT.pelvisZ, my_chair_parts: n });
+  }
   // v0.9.1 블라인드 다이스 kit (web/dice.js, images 57–61): play.js puts one cup + 2 dice on each result spot
   // v1.2.0 people (web/opponent.js, web/hands.js): the rigged prisoner seated in the opponent chair with the white mask on its
   // head bone, scars + grime painted in; the player's own hands on the table edge with an old bracelet. A missing model or
@@ -211,18 +227,42 @@ async function main() {
     try { return await loadGLB(`assets/models/${file}.gltf.json`); } catch (e2) { log('MODEL', { file, result: 'missing', error: e2.message, next: 'not shown' }, 'WARNING'); return null; } } };
   const texOf = (im, o) => makeTex(im, { aniso, ...o });
   const [person, handsModel] = await Promise.all([loadModel(OPPONENT.file), loadModel(HANDS.file)]);
-  let oppActor = null, handsActor = null;
+  let oppActor = null, handsActor = null, oppFace = null;
+  const wposOf = (o) => o.getWorldPosition(new THREE.Vector3());
   const opp = timed('BUILD', 'opponent', () => poseOpponent(person, log));
   if (opp) {
     scene.add(opp.group);
     let moved = 0; room.traverse(o => { if (/^opponent_chair/.test(o.name) && !/^opponent_chair/.test(o.parent?.name || '')) { o.position.z += OPPONENT.chairShift; moved++; } });
     log('BUILD', { step: 'opponent_chair', shifted_z: OPPONENT.chairShift, parts: moved });
-    timed('BUILD', 'opponent_scars', () => scarAndGrime(person, opp.bones, log));
-    if (opp.ok) timed('BUILD', 'mask', () => fitMask(person, opp.bones, (w, h) => buildMask({ front: imgs.maskFront, height: imgs.maskHeight, inside: imgs.maskInside, twine: imgs.maskTwine, surface: imgs.maskSurface }, texOf, log, w, h), log));
+    // v1.6.0 (user "내 팔, 상대 모습 제거하고 … 얼굴 모델링 만들어서 그것만 상대 자리에"): the prisoner's body + mask are hidden — its
+    // bones still run the actor (head sway, pain, the invisible hands that carry items); only the floating face (web/face.js) is shown
+    let hidden = 0; person.traverse(o => { if (o.isMesh) { o.visible = false; hidden++; } });
+    oppFace = buildFloatingFace({ face: imgs.oppFace, alpha: imgs.oppFaceAlpha }, texOf, log);
+    if (oppFace.ok && opp.bones.head) {
+      const b = opp.bones, eyes = b.eyeL && b.eyeR ? wposOf(b.eyeL).add(wposOf(b.eyeR)).multiplyScalar(0.5) : wposOf(b.head).add(new THREE.Vector3(0, 0.12, 0.1));
+      oppFace.group.position.copy(eyes).add(new THREE.Vector3(0, -0.02, 0.02));
+      scene.add(oppFace.group); oppFace.group.lookAt(new THREE.Vector3(...SEAT.eye)); oppFace.group.updateMatrixWorld(true);
+      b.head.attach(oppFace.group);
+    }
+    log('BUILD', { step: 'opponent_body', meshes_hidden: hidden, face: oppFace.ok ? 'floating (head bone)' : 'missing', at: oppFace.ok ? oppFace.group.getWorldPosition(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)).join(',') : '-' });
     oppActor = makeOppActor(opp.bones, log, undefined, grips);
   }
   const hands = timed('BUILD', 'player_hands', () => placeHands(handsModel, log));
-  if (hands) { scene.add(hands.group); handsActor = makeHandsActor(hands, log, undefined, grips); try { addBracelet(hands, { leather: imgs.cupLeather, brass: imgs.cupRim }, texOf, log); } catch (e) { log('BUILD', { step: 'bracelet', result: 'failed', error: e.message, at: (e.stack || '').split('\n').slice(1, 4).join(' | '), next: 'hands shown without it' }, 'WARNING'); } }
+  // v1.6.0 (user "내 팔 … 제거"): my arm meshes are hidden; the rig stays as an invisible actor, so items still lift, turn and are used
+  //   (they float in the air where the hands would hold them)
+  if (hands) { scene.add(hands.group); handsActor = makeHandsActor(hands, log, undefined, grips); let n = 0; hands.group.traverse(o => { if (o.isMesh) { o.visible = false; n++; } }); log('BUILD', { step: 'player_arms', meshes_hidden: n, actor: 'invisible (items float)' }); }
+  // v1.6.0 shock helmets over both seats (helmet.js): rest = the rim just over the forehead (opponent: the floating face; me: my eye)
+  const helmets = [null, null];
+  try {
+    const himg = { shell: imgs.helmetShell, plate: imgs.helmetPlate, sponge: imgs.helmetSponge, strap: imgs.helmetStrap, cable: imgs.helmetCable };
+    const ceil = layout.room.interior_size[1];
+    helmets[0] = makeHelmet('player', himg, texOf, { rest: [SEAT.eye[0], SEAT.eye[1] + 0.035, SEAT.eye[2] - 0.06], lift: 0.8, ceiling: ceil, r: 0.2, spark: 0.25 }, log);   // sparks right at my eye: small
+    const fp = oppFace?.ok ? oppFace.group.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, 1.55, -1.1);
+    helmets[1] = makeHelmet('opponent', himg, texOf, { rest: [fp.x, fp.y + 0.1, fp.z - 0.03], lift: 0.8, ceiling: ceil, r: 0.21 }, log);
+    for (const h of helmets) scene.add(h.root);
+  } catch (e) { log('BUILD', { step: 'shock_helmet', result: 'failed', error: e.message, next: 'zaps play without helmets' }, 'WARNING'); }
+  // v1.6.0 big TV on the left wall showing camera B's feed (tv.js)
+  let tv = null; try { if (lowQ) TV.every = 20; tv = buildWallTV({ scene, renderer, imgs, makeTex: texOf, log }); } catch (e) { log('BUILD', { step: 'wall_tv', result: 'failed', error: e.message, next: 'no TV' }, 'WARNING'); }
   log('BUILD', { step: 'credits', opponent: person ? OPPONENT.credit : '-', hands: handsModel ? HANDS.credit : '-' });
   const diceKit = makeDiceKit({ faces: imgs.diceFaces, bone: imgs.diceBone, leather: imgs.cupLeather, inside: imgs.cupInside, rim: imgs.cupRim }, (im, o) => makeTex(im, { aniso, ...o }), log);
   const c = W.check;
@@ -294,7 +334,7 @@ async function main() {
   let gameMode = (() => { try { return localStorage.getItem('gm_mode') === 'rps' ? 'rps' : 'dice'; } catch (_) { return 'dice'; } })();
   let hlFn = () => {};   // set once the post pass exists (v1.3.0 blue hover glow)
   const game = makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, mode: gameMode, setDark: (k) => { dark = k; }, highlight: (l) => hlFn(l),
-    actors: { hands: handsActor, opp: oppActor, scene } });
+    actors: { hands: handsActor, opp: oppActor, scene, helmets } });
   // v1.4.0 automatic view (user 2026-12-06 "아이템이나 물건 선택할 수 있을 때 자동으로 테이블 전체 시점으로 변경되도록 하고 그 외 나머지는
   //   원래 시점으로"): the whole-table view while game.choosing (a usable item/object/dial frame is on, a target is being picked, or
   //   the judge question), the seat view otherwise. Changes only on a state edge held 0.35 s, so a drag in between is kept.
@@ -467,14 +507,14 @@ async function main() {
     }
     cam.updateProjectionMatrix();
     const hideChair = b > 0.5;
-    // v1.4.0 my arms show in both views; only while the camera swings between them (their cut shoulders face it then) they hide
-    if (handsActor) handsActor.group.visible = !(b > 0.15 && b < 0.85);
     if (myChair[0] && myChair[0].visible === hideChair) for (const o of myChair) o.visible = !hideChair;
     const view = b > 0.995 ? 'whole_table' : b < 0.005 ? 'seat' : null;
     if (view && view !== lastView) { log('CAMERA', { view, fov: cam.fov, eye: cam.position.toArray().map(v => +v.toFixed(2)).join(',') }); lastView = view; }
 
     if (oppActor) oppActor.update(t * (reduce ? 0 : 1), dt * (window.__gm?.slow || 1));   // v1.5.0 game clock (hand blends match the scene timing)
     if (handsActor) handsActor.update(dt * (window.__gm?.slow || 1));
+    if (oppFace?.ok) oppFace.update(t * (reduce ? 0 : 1));
+    for (const h of helmets) h?.update(t);
     autoView(dt);
 
     // pendant sway + flicker (tungsten dips, never full blackouts)
@@ -497,6 +537,7 @@ async function main() {
     for (const f of W.anim) f(t, dt);
     screens.update(t, glow);
     stat.update(t);
+    tv?.update(t);
     filter.render(scene, cam, t);
     frames++; fpsT += dt;
     if (fpsT >= 10) { log('RENDER', { fps: frames / fpsT, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, view_blend: look.blend, fov: cam.fov }); frames = 0; fpsT = 0; }
@@ -505,7 +546,7 @@ async function main() {
   status('완료', 1);
   log('LOAD', { stage: 'ready', total_ms: performance.now() - t0 });
   $('loader').classList.add('done');
-  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, game, ready: true, audit, hands: handsActor, opp: oppActor };
+  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, game, ready: true, audit, hands: handsActor, opp: oppActor, helmets };
   game.newMatch();
   frame();
 }

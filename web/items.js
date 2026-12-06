@@ -1,4 +1,5 @@
-// VERSION: v0.7.0 — 2026-12-05 — taser, remote, detection-block sticker, hand-rest polygraph (code-built); base height arg
+// VERSION: v1.6.0 — 2026-12-06 — taser rebuilt (extruded pistol profile, UV-mapped casing image, cartridge face image, details)
+// v0.7.0 — 2026-12-05 — taser, remote, detection-block sticker, hand-rest polygraph (code-built); base height arg
 // v0.5.0 — 합선기 (short_circuiter) table item, built in code for the web viewer
 // User (2026-12-05): "합선기 아이템 추가하고". data/layout.json puts it in each side's spare left-group slot
 // (`*_left_r2c3`, next to the other electrical items: detector, polygraph, signal blocker). The repo GLBs do not
@@ -71,20 +72,54 @@ function adder(g, id) {
 }
 const facesOwner = (slot) => (slot.owner === 'opponent' ? Math.PI : 0);   // front edge toward the owner's chair
 
-// 테이저건: lying on its side on the table (side up), electrodes pointing sideways, grip toward the owner.
-// Body length 0.15 × 1.25 scale ≈ 0.19 m. Casing = worn yellow plastic, front face = two contact studs.
+// 테이저건 (v1.6.0 rebuilt — user 2026-12-06 "테이저건 모양도 디테일하지 않고 텍스처 이미지 적용 안된거 같은데 수정해"): a pistol-shaped
+// stun gun lying on its side (profile up), grip toward the owner. The v0.7.0 box used the casing image as a 7 cm triplanar tile on a
+// flat box, so it read as plain orange; now the casing is an extruded, bevelled profile with the image UV-mapped at 12 cm per tile
+// (scratches and grime visible), the front cartridge carries prop_taser_front on its face, plus rubber grip panels, trigger + guard,
+// electrodes, a safety switch, a red LED, a laser window and screws. Length ≈ 0.20 m × 1.15.
+const shapeOf = (pts) => { const s = new THREE.Shape(); s.moveTo(...pts[0]); for (const p of pts.slice(1)) s.lineTo(...p); s.closePath(); return s; };
+function uvMat(base, tile) {   // a UV-mapped copy of an image material (ExtrudeGeometry UVs are in metres)
+  if (!base?.map && !base?.uniforms) return base;
+  const src = base.map || base.userData?.tex; if (!src) return base;
+  const t = src.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / tile, 1 / tile); t.needsUpdate = true;
+  return new THREE.MeshStandardMaterial({ map: t, roughness: base.roughness ?? 0.6, metalness: base.metalness ?? 0, name: (base.name || 'mat') + '_uv' });
+}
 export function buildTaser(slot, dims, mats, baseY = 0.853) {
   const id = `${slot.id}_taser`;
   const g = new THREE.Group(); g.name = id;
-  g.position.set(slot.position[0], baseY, slot.position[2]); g.rotation.y = facesOwner(slot) + 0.25; g.scale.setScalar(1.25);
-  const add = adder(g, id), T = 0.038;                                    // thickness (now vertical)
-  add('body', new THREE.BoxGeometry(0.15, T, 0.05), mats.casing, [0.01, T / 2, -0.03]);
-  add('front', new THREE.PlaneGeometry(0.05, T), mats.front, [0.0855, T / 2, -0.03], [0, Math.PI / 2, 0]).castShadow = false;
-  for (const z of [-0.042, -0.018]) add('electrode', new THREE.CylinderGeometry(0.0035, 0.0035, 0.008, 10).rotateZ(Math.PI / 2), mats.steel, [0.089, T / 2, z]);
-  add('grip', new THREE.BoxGeometry(0.036, T * 0.92, 0.085), mats.grip, [-0.045, T * 0.46, 0.03], [0, 0.28, 0]);
-  add('trigger', new THREE.BoxGeometry(0.008, T * 0.5, 0.02), mats.dark, [-0.008, T * 0.25, 0.012]);
-  add('guard', new THREE.TorusGeometry(0.02, 0.0028, 6, 16, Math.PI).rotateX(Math.PI / 2), mats.dark, [-0.008, T * 0.25, -0.005]);
-  add('rail', new THREE.BoxGeometry(0.11, T * 1.04, 0.006), mats.dark, [0.0, T / 2, -0.056]);   // dark strip along the top edge
+  g.position.set(slot.position[0], baseY, slot.position[2]); g.rotation.y = facesOwner(slot) + 0.25; g.scale.setScalar(1.15);
+  const add = adder(g, id), T = 0.032, bev = 0.0035;
+  // profile in (x forward, y up); laid flat: x → x, y → −z (profile top = away from the owner), extrusion → up
+  const lay = (geo, y0 = 0) => { geo.rotateX(-Math.PI / 2); geo.translate(0, y0 + bev, 0); return geo; };
+  const ext = (pts, depth, b = bev) => new THREE.ExtrudeGeometry(shapeOf(pts), { depth, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: 8 });
+  const casing = uvMat(mats.casing, 0.12) || mats.casing;
+  const body = [[-0.078, 0.044], [0.07, 0.044], [0.078, 0.038], [0.078, 0.004], [0.07, -0.002], [-0.012, -0.002], [-0.03, -0.072], [-0.038, -0.082], [-0.07, -0.082],
+    [-0.084, -0.07], [-0.07, -0.006], [-0.084, 0.03]];
+  // origin moved into the barrel (click/hover tests aim at the first mesh's origin, which must be on the gun)
+  add('body', lay(ext(body, T)).translate(0, 0, 0.021), casing, [0, 0, -0.021]);
+  // rubber grip panels (both faces: only the top one is seen lying down, the bottom one keeps the silhouette when lifted)
+  const grip = [[-0.066, -0.012], [-0.03, -0.012], [-0.04, -0.074], [-0.068, -0.074], [-0.078, -0.066]];
+  add('grip_top', lay(ext(grip, 0.004, 0.0015), T), mats.grip, [0, 0, 0]);
+  add('grip_bottom', lay(ext(grip, 0.004, 0.0015), -0.004 - 2 * bev), mats.grip, [0, 0, 0]);
+  // front cartridge: dark block, its front face = the electrode plate image
+  const cw = 0.03, ch = 0.05, cd = T + 2 * bev + 0.004;
+  const cart = new THREE.BoxGeometry(cw, cd, ch);
+  const faceMats = [mats.front, mats.dark, mats.dark, mats.dark, mats.dark, mats.dark];   // +x = front
+  const c = add('cartridge', cart, faceMats, [0.078 + cw / 2 - 0.004, cd / 2, -0.021]);
+  c.castShadow = true;
+  for (const z of [-0.034, -0.008]) add('electrode', new THREE.CylinderGeometry(0.0032, 0.0032, 0.009, 12).rotateZ(Math.PI / 2), mats.steel, [0.078 + cw - 0.004 + 0.004, cd / 2, z]);
+  add('cartridge_band', new THREE.BoxGeometry(0.004, cd + 0.001, ch + 0.001), mats.steel, [0.078 + 0.003, cd / 2, -0.021]);
+  // trigger + guard (under the barrel, in front of the grip)
+  add('trigger', lay(ext([[-0.004, -0.002], [0.004, -0.002], [0.0, -0.022], [-0.008, -0.02]], 0.008, 0.001), T / 2 - 0.004), mats.dark, [0, 0, 0]);
+  add('guard', new THREE.TorusGeometry(0.019, 0.003, 6, 18, Math.PI * 0.9).rotateX(-Math.PI / 2), mats.dark, [0.004, T / 2 + bev, 0.006]);
+  // details on the up face: safety switch, LED, laser window, screws, warning stripe
+  const up = T + 2 * bev;
+  add('safety', new THREE.BoxGeometry(0.014, 0.004, 0.007), mats.dark, [-0.05, up + 0.002, -0.032]);
+  add('safety_dot', new THREE.CylinderGeometry(0.0022, 0.0022, 0.001, 10), new THREE.MeshStandardMaterial({ color: '#b3160c', roughness: 0.5 }), [-0.043, up + 0.0045, -0.032]);
+  add('led', new THREE.SphereGeometry(0.0028, 10, 8), new THREE.MeshStandardMaterial({ color: '#ff3a24', emissive: '#ff1a0a', emissiveIntensity: 1.6, roughness: 0.3 }), [-0.062, up + 0.0005, -0.018]).castShadow = false;
+  add('laser', new THREE.CylinderGeometry(0.0045, 0.0045, 0.012, 14).rotateZ(Math.PI / 2), mats.dark, [0.06, cd / 2, 0.006]);
+  for (const [x, z] of [[-0.06, -0.036], [0.05, -0.036], [-0.055, -0.06]]) add('screw', new THREE.CylinderGeometry(0.0022, 0.0022, 0.0012, 8), mats.steel, [x, up + 0.0004, z]);
+  add('stripe', new THREE.BoxGeometry(0.05, 0.0006, 0.006), new THREE.MeshStandardMaterial({ color: '#16120c', roughness: 0.9 }), [0.02, up + 0.0003, -0.039]);
   return g;
 }
 
