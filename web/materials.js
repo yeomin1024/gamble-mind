@@ -1,4 +1,4 @@
-// VERSION: v0.7.0 — 2026-12-05 — new item images 51-56 (taser, remote, block sticker, hand-rest polygraph; pending) · v0.6.3 — tumbler grime mask + bottle label images (49/50, pending) · v0.6.1 — detector v2 crops widened to the delivered border · v0.6.0 — mood v2 swaps (MOOD_V2), cctv housing image (pending) · v0.5.1 — 2nd audit images 27-36 · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
+// VERSION: v0.9.0 — 2026-12-06 — dice images 57-61 (diceFaces/diceBone/cupLeather/cupInside/cupRim; pending until delivered) · v0.7.0 — new item images 51-56 (taser, remote, block sticker, hand-rest polygraph; pending) · v0.6.3 — tumbler grime mask + bottle label images (49/50, pending) · v0.6.1 — detector v2 crops widened to the delivered border · v0.6.0 — mood v2 swaps (MOOD_V2), cctv housing image (pending) · v0.5.1 — 2nd audit images 27-36 · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
 // v0.4.0 — only the face/band images the GLBs do not carry are loaded here; all other
 //   surfaces keep the GLB's embedded images (docs/all-surface-texture-audit.md)
 // v0.3.0 — material set for the GLB-based scene
@@ -36,6 +36,8 @@ export const IMAGE_FILES = {
   // v0.7.0 (user 2026-12-05 "테이저건, 리모컨, 탐지 차단 스티커 아이템 추가 … 거짓말 탐지기는 손을 얹어서 하는 간단한 형태로")
   taserCasing: 'prop_taser_casing', taserFront: 'prop_taser_front', remoteFace: 'prop_remote_face',
   blockSticker: 'prop_block_sticker', handPlate: 'prop_polygraph_hand_plate', gauge: 'prop_polygraph_gauge',
+  // v0.9.0 (user 2026-12-06 "57~61 확인하고 주사위에 입혀줘") — blind-dice set (web/dice.js)
+  diceFaces: 'prop_dice_faces', diceBone: 'prop_dice_bone', cupLeather: 'prop_dice_cup_leather', cupInside: 'prop_dice_cup_inside', cupRim: 'prop_dice_cup_rim',
 };
 // v0.6.0 mood pass (user 2026-12-05 "공포스럽고 섬뜩한 분위기랑 어울리지 않는 텍스처 모두 찾아서"): images that are too clean /
 // bright for the room. When `<name>_v2.jpg` exists the viewer swaps it in for the GLB's embedded image of that name
@@ -50,7 +52,8 @@ export const MOOD_V2 = {
 };
 export const PENDING_IMAGES = ['shortPanel', 'copper', 'redWire', 'darkGlass', 'bakelite', 'blackout', 'cardboard',
   'chrome', 'cork', 'pack', 'foil', 'elastic', 'brownGlass', 'ledPanel', 'crtGlass', 'drum', 'galv', 'cctvHousing',
-  'glassGrime', 'bottleLabel', 'taserCasing', 'taserFront', 'remoteFace', 'blockSticker', 'handPlate', 'gauge'];
+  'glassGrime', 'bottleLabel', 'taserCasing', 'taserFront', 'remoteFace', 'blockSticker', 'handPlate', 'gauge',
+  'diceFaces', 'diceBone', 'cupLeather', 'cupInside', 'cupRim'];
 
 function loadImage(src) {
   return new Promise(res => {

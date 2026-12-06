@@ -1,4 +1,5 @@
-// VERSION: v0.8.0 — 2026-12-05 — playable: web game v0.26.1 rules (rules.js) staged in the room (play.js) — tooltips, board
+// VERSION: v0.9.0 — 2026-12-06 — blind-dice set (dice cup + 5 dice, web/dice.js) on the player's right corner plate, images 57–61
+// v0.8.0 — playable: web game v0.26.1 rules (rules.js) staged in the room (play.js) — tooltips, board
 //   marks, rising card racks, item use (items vanish), lights-out swap, shock dial; tags/badges gone; mirrored opponent side
 // v0.7.0 — 2026-12-05 — new table arrangement + board, taser/remote/sticker/hand polygraph, fan, horror filter, dim lighting + brightness option
 // v0.6.0 — surveillance cameras, mood (eerie) texture pass, MOOD audit flag
@@ -14,7 +15,8 @@
 // Research/educational build — no money, no cash-out.
 import * as THREE from 'three';
 import { log, timed, onLog, lines } from './log.js';
-import { loadImages, buildLibrary, triplanar } from './materials.js';
+import { loadImages, buildLibrary, triplanar, makeTex } from './materials.js';
+import { buildDiceSet } from './dice.js';
 import { loadGLB, dressWorld } from './scene.js';
 import { makeHorrorFilter } from './post.js';
 import { auditSurfaces } from './audit.js';
@@ -22,7 +24,7 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v0.7.0';
+export const VERSION = 'v0.9.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -187,6 +189,18 @@ async function main() {
     triplanar, screens, staticScreen: stat, stake, cuffs, itemDims: items, scrImg, arrangement, shadowSize: lowQ ? 1024 : 2048,
   }));
   scene.add(W.root);
+  // v0.9.0 blind-dice set (web/dice.js): cup + 5 dice on the table rail at the player's right corner; height = the
+  // surface found by a ray straight down (the rail is not in layout.json)
+  {
+    const DICE_AT = { x: 1.86, z: 0.92, ry: -0.5 };
+    W.root.updateMatrixWorld(true);
+    const hit = new THREE.Raycaster(new THREE.Vector3(DICE_AT.x, 3, DICE_AT.z), new THREE.Vector3(0, -1, 0)).intersectObject(W.root, true).find(h => h.object.visible);
+    const y = hit ? hit.point.y : layout.table.top_y;
+    const dice = buildDiceSet({ faces: imgs.diceFaces, bone: imgs.diceBone, leather: imgs.cupLeather, inside: imgs.cupInside, rim: imgs.cupRim }, (im, o) => makeTex(im, { aniso, ...o }),
+      { pos: [DICE_AT.x, y, DICE_AT.z], ry: DICE_AT.ry, cup: [0, 0, -0.05], dice: [[-0.06, 0.03, 6, 0.3], [-0.035, 0.055, 1, -0.4], [0.0, 0.06, 5, 0.9], [0.03, 0.045, 3, 0.15], [0.065, 0.035, 2, -0.7]] }, log);
+    log('BUILD', { step: 'dice_surface', hit: hit ? hit.object.name : 'none', y: +y.toFixed(3) });
+    scene.add(dice);
+  }
   const c = W.check;
   log('BUILD', { meshes: c.meshes, retextured: c.retextured, face_images: c.face_images, cards: c.cards, item_slots: `${c.item_slots_filled}/${c.item_slots_expected}`, empty_slots: c.empty_slots, white_outlines: c.outlines, room_props_missing: c.missingProps.join(',') || 'none' });
   // expected counts come from data/layout.json (v0.5.0: 22 item slots / 2 spare after the 합선기 was added)
