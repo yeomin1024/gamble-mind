@@ -1,6 +1,6 @@
-# Gamble Mind 재질 이미지 추가 47장 — ChatGPT용 (읽고 그대로 만들고 각 저장 경로에 올리기)
+# Gamble Mind 재질 이미지 추가 52장 — ChatGPT용 (읽고 그대로 만들고 각 저장 경로에 올리기)
 
-작성 2026-12-06 v3.6 · Claude — v3.6: 상대 얼굴에 씌울 가면 62~66번 (20~61번은 다 올라와 있으니 **62~66번 다섯 장만** 만들면 됨 — 사용자가 준 가면 사진과 똑같은 가면: 앞면 색 62·높낮이 63·안쪽 64·꿰맨 노끈 65·표면 결 66) · v3.5: 블라인드 다이스용 주사위·주사위 통 57~61번 (20~56번은 다 올라와 있으니 **57~61번 다섯 장만** 만들면 됨) · v3.4: 거짓말 탐지기를 손을 얹는 간단한 형태로 바꿈 — 손 얹는 판 55번·바늘 계기 56번 (몸통은 기존 `prop_blackened_steel`, 옛 기록지 45번은 새 형태에서 안 씀) · v3.3: 새 아이템 테이저건·리모컨·탐지 차단 스티커용 51~54번 (몸통·손잡이·방아쇠·종이 받침은 기존 이미지 `prop_molded_polymer`·`prop_grip_rubber`·`prop_black_bakelite`·`prop_aged_paper` 를 씀) · v3.2: 사용자 지적 "술잔, 술병은 그대로인데?" — 술잔 유리 때 마스크 49번 · 술병 상표 50번 추가 (20~48번은 다 올라와 있으니 **49·50번 두 장만** 만들면 됨) · v3.1: 20번 프롬프트가 이미지 도구의 폭력 관련 심사에서 거절돼 다시 씀 ('손으로 만든 합선 장치'·'불에 탄 자국이 뿜어져 나감'·'불법'·'피' 낱말을 빼고 '옛날 전기 시험 상자 윗판'·'검붉은 얼룩'으로 — 배치·크기 그대로) · v3.0: 모든 장에 공포·섬뜩한 분위기 + 옅은 마른 핏자국 규칙, 분위기 안 맞는 기존 이미지 10장을 다시 만드는 37~47번(`_v2`), 감시카메라 몸통 48번 · v2.1: 2차 전수 조사로 27~36번 10장 추가 (전광판·판돈 표시창·CRT 화면 바탕, 라이터·돋보기 테, 술병 코르크·갈색 유리, 담뱃갑·은박 띠, 수첩 고무줄, 드럼통, 양동이) · v2.0: 합선기 3장 + 한 색·빌린 이미지 면 4장
+작성 2026-12-06 v3.7 · Claude — v3.7: 두 자리 천장에 매다는 전기충격 모자 67~71번 (20~66번은 다 올라와 있으니 **67~71번 다섯 장만** 만들면 됨 — 모자 겉 철판 67·꼭대기 단자판 68·안쪽 스펀지 69·가죽 턱끈 70·늘어진 굵은 전선 71 · 전극·집게는 기존 `prop_copper_terminal`, 천장 받침·도르래는 기존 `iron_plate_rivets`·`iron_rust`) · v3.6: 상대 얼굴에 씌울 가면 62~66번 (20~61번은 다 올라와 있으니 **62~66번 다섯 장만** 만들면 됨 — 사용자가 준 가면 사진과 똑같은 가면: 앞면 색 62·높낮이 63·안쪽 64·꿰맨 노끈 65·표면 결 66) · v3.5: 블라인드 다이스용 주사위·주사위 통 57~61번 (20~56번은 다 올라와 있으니 **57~61번 다섯 장만** 만들면 됨) · v3.4: 거짓말 탐지기를 손을 얹는 간단한 형태로 바꿈 — 손 얹는 판 55번·바늘 계기 56번 (몸통은 기존 `prop_blackened_steel`, 옛 기록지 45번은 새 형태에서 안 씀) · v3.3: 새 아이템 테이저건·리모컨·탐지 차단 스티커용 51~54번 (몸통·손잡이·방아쇠·종이 받침은 기존 이미지 `prop_molded_polymer`·`prop_grip_rubber`·`prop_black_bakelite`·`prop_aged_paper` 를 씀) · v3.2: 사용자 지적 "술잔, 술병은 그대로인데?" — 술잔 유리 때 마스크 49번 · 술병 상표 50번 추가 (20~48번은 다 올라와 있으니 **49·50번 두 장만** 만들면 됨) · v3.1: 20번 프롬프트가 이미지 도구의 폭력 관련 심사에서 거절돼 다시 씀 ('손으로 만든 합선 장치'·'불에 탄 자국이 뿜어져 나감'·'불법'·'피' 낱말을 빼고 '옛날 전기 시험 상자 윗판'·'검붉은 얼룩'으로 — 배치·크기 그대로) · v3.0: 모든 장에 공포·섬뜩한 분위기 + 옅은 마른 핏자국 규칙, 분위기 안 맞는 기존 이미지 10장을 다시 만드는 37~47번(`_v2`), 감시카메라 몸통 48번 · v2.1: 2차 전수 조사로 27~36번 10장 추가 (전광판·판돈 표시창·CRT 화면 바탕, 라이터·돋보기 테, 술병 코르크·갈색 유리, 담뱃갑·은박 띠, 수첩 고무줄, 드럼통, 양동이) · v2.0: 합선기 3장 + 한 색·빌린 이미지 면 4장
 
 이 이미지들은 3D 모델 **표면에 씌우는 재질 사진**이다. 장면 그림이 아니다. 조명·그림자·원근은 게임이 따로 계산하므로 이미지에는 넣지 않는다. (1~19번 이미지는 `textures_chatgpt.md` v1.1 — 이미 다 올라와 있으니 만들지 않는다.)
 
@@ -53,18 +53,23 @@
 | 64 | `assets/textures/mask_inside.jpg` | 1024×1024 | 상하좌우 | 가면 안쪽 면 (얼굴에 닿는 쪽) |
 | 65 | `assets/textures/mask_twine.jpg` | 1024×1024 | 상하좌우 | 가면을 꿰맨 노끈·머리 뒤로 묶는 끈 |
 | 66 | `assets/textures/mask_surface.jpg` | 1024×1024 | 상하좌우 | 가면 표면의 잔결 (가까이서 보이는 곰보·잔금 — 요철용) |
+| 67 | `assets/textures/helmet_shell_metal.jpg` | 1024×1024 | 상하좌우 | 전기충격 모자 겉면 (리벳 박힌 낡은 철 그릇) |
+| 68 | `assets/textures/helmet_top_plate.jpg` | 1024×1024 | 없음 (한 장 — 둥근 판) | 모자 꼭대기 둥근 단자판 (전선이 들어가는 자리) |
+| 69 | `assets/textures/helmet_sponge_lining.jpg` | 1024×1024 | 상하좌우 | 모자 안쪽 젖은 스펀지 받침 (머리에 닿는 쪽) |
+| 70 | `assets/textures/helmet_strap_leather.jpg` | 1024×1024 | 좌우만 | 모자 가죽 턱끈·테두리 띠 |
+| 71 | `assets/textures/helmet_cable_rubber.jpg` | 1024×1024 | 상하좌우 | 천장에서 모자까지 늘어진 굵은 검은 고무 전선 |
 
 ## ChatGPT에게 — 이 파일을 읽으면 할 일
 
 0. 이 주소를 지금 새로 열어 그 내용만 쓴다. 답의 첫 줄에 이 파일 맨 위 '작성' 줄을 그대로 적는다. 저장소 `assets/textures/` 에 이미 있는 파일 이름은 건너뛴다.
-1. 아래 그림을 **20번부터 차례로 모두** 만든다. (v3.6 기준 20~61번은 이미 올라와 있으니 **62번부터 66번까지**) (저장소에 이미 있는 번호는 건너뛴다) 질문하지 말고, 한 장을 만든 뒤 멈추지 말고 다음 장으로 넘어간다. 이미지 한도로 멈추면 사용자가 `계속`이라고 보낸다 → 아직 안 만든 번호부터 이어서.
+1. 아래 그림을 **20번부터 차례로 모두** 만든다. (v3.7 기준 20~66번은 이미 올라와 있으니 **67번부터 71번까지**) (저장소에 이미 있는 번호는 건너뛴다) 질문하지 말고, 한 장을 만든 뒤 멈추지 말고 다음 장으로 넘어간다. 이미지 한도로 멈추면 사용자가 `계속`이라고 보낸다 → 아직 안 만든 번호부터 이어서.
 2. 각 장은 그 칸의 **프롬프트(``` 안)를 바꾸지 않고 그대로** 쓴다. 크기는 위 표대로.
 3. **공통 규칙 (모든 장)**
    - 정면·수직으로 내려다본 **평면 사진** (정사영). 원근·기울기·소실점 없음.
    - **고르고 평평한 조명** — 한쪽에서 비추는 빛, 드리운 그림자, 반짝이는 하이라이트, 가장자리 어둡게(비네트) 없음.
    - 글자·숫자·로고·워터마크·테두리·여백 없음. 사람·손·다른 물건 없음.
    - '이어 붙이기'가 '상하좌우'인 장은 **같은 그림을 옆·위아래로 붙였을 때 이음매가 보이지 않게** (끝과 끝이 이어지는 무늬, 한가운데만 있는 큰 얼룩 없음). '좌우만'인 장은 왼쪽 끝과 오른쪽 끝만 이어지게.
-   - **어두운 재질(23·24·25·33·34번)도 무늬가 보이게** — 완전한 검정 한 색 금지. 얼룩·긁힘·먼지·결이 눈에 보이는 짙은 회색(대략 RGB 30~60)으로. 게임이 조명으로 다시 어둡게 만든다.
+   - **어두운 재질(23·24·25·33·34·71번)도 무늬가 보이게** — 완전한 검정 한 색 금지. 얼룩·긁힘·먼지·결이 눈에 보이는 짙은 회색(대략 RGB 30~60)으로. 게임이 조명으로 다시 어둡게 만든다.
    - 노출은 **중간 밝기**, 광택 나는 새것 없음 — 녹·때·마모로 낡은 느낌.
    - **분위기 (모든 장)** — 지하 불법 도박방의 **공포스럽고 섬뜩한** 느낌. 깨끗하거나 새것 같은 것, 밝고 쨍한 색, 깔끔한 벡터·UI 그림 없음. 바랜 색·때·얼룩·긁힘.
    - **옅은 핏자국 (20·49번 빼고 모든 장 — 20번은 프롬프트에 적힌 검붉은 얼룩만, 49번은 회색 마스크라 없음)** — 오래되어 마른 핏자국을 **살짝**: 검붉은 작은 점 몇 개, 작게 문질러진 자국, 번진 지문 하나 정도. 드물고 은은하게. 잔인한 장면·피 웅덩이·튄 자국 많이·선명한 빨강 없음.
@@ -370,6 +375,37 @@ Square seamless tileable texture, 1024x1024, straight-on orthographic photo of t
 
 ```
 Square seamless tileable texture, 1024x1024, straight-on extreme close-up orthographic photo of the weathered surface of an old latex / plaster mask, filling the whole image edge to edge. Fine pitted skin-like pores of different sizes, tiny hairline cracks, soft dents, grey-beige base with very slight olive and brown mottling, low contrast overall. Must tile seamlessly in both directions with no visible seams and no single large central feature. Flat even diffuse lighting, no shadows, no highlights, no vignette. No text, no stitches, no holes, no objects.
+```
+
+
+## 67. helmet_shell_metal.jpg — 전기충격 모자 겉면 (1024×1024, 상하좌우 이어짐)
+
+```
+Seamless tileable texture, 1024x1024, top-down orthographic photo of the outer surface of an old hand-made metal skull cap from a 1930s laboratory apparatus, filling the image edge to edge. Dull dark grey-brown riveted steel sheet (#4a4038 to #6a5a48), overlapping hammered plates joined by rows of small round dome rivets, dents and hammer marks, orange-brown rust blooms around the rivets, flaking black paint, faint blue-brown heat tint in patches, grime in the seams. Matte, not shiny. Must tile seamlessly in both directions with no visible seams and no single large central feature. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no numbers, no logos, no objects, no people. Mid exposure. Mood: old, neglected and eerie - grimy, desaturated, nothing clean or new, with a few small faint dark reddish-brown specks and one smudged fingerprint.
+```
+
+## 68. helmet_top_plate.jpg — 모자 꼭대기 둥근 단자판 (1024×1024, 한 장)
+
+```
+Square texture, 1024x1024, straight-on top-down orthographic photo of a round thick metal terminal plate seen from directly above, the circle centred and touching all four image edges, the four corners outside the circle filled with the same dark riveted steel as the plate rim. The plate: worn dark steel disc with a ring of eight evenly spaced hex bolts near the rim, an inner raised ring of dull copper, and at the exact centre a round copper terminal post (about 18% of the image width) with a screw-down collar where a thick cable would attach; darkened soot discoloration and faint blue heat tint radiating from the centre post, verdigris green in the copper crevices, rust and grime in the bolt seats, fine scratches. Matte. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no numbers, no letters, no symbols, no cable, no objects, no people. Mood: old, neglected and eerie - grimy, desaturated, with a few small faint dark reddish-brown specks.
+```
+
+## 69. helmet_sponge_lining.jpg — 모자 안쪽 젖은 스펀지 (1024×1024, 상하좌우 이어짐)
+
+```
+Seamless tileable texture, 1024x1024, top-down orthographic extreme close-up photo of an old damp natural sea sponge pad, filling the image edge to edge. Irregular open pores and holes of many sizes, dirty yellow-brown to grey-brown colour (#7a6a48 to #5a4a32), darker wet patches, grime and dust caught in the pores, a few small faint dark reddish-brown stains. Must tile seamlessly in both directions with no visible seams and no single large central feature. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no objects, no people. Mid exposure. Mood: old, neglected and unsettling - grimy, desaturated, nothing clean or new.
+```
+
+## 70. helmet_strap_leather.jpg — 모자 가죽 턱끈·테두리 띠 (1024×1024, 좌우만 이어짐)
+
+```
+Texture 1024x1024 that tiles seamlessly left-to-right only, straight-on orthographic photo of one long old leather strap running horizontally across the whole image, the strap filling the full height. Dark brown cracked leather (#3a2818 to #5a3c24), worn lighter along both long edges, a row of small stitching holes with frayed dark thread along the top and bottom edges, creases across the strap, greasy dark patches, scuffs. Left and right ends continue seamlessly (no buckle, no strap end). Matte. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no numbers, no metal parts, no objects, no people. Mood: old, neglected and eerie - grimy, desaturated, with a few small faint dark reddish-brown specks.
+```
+
+## 71. helmet_cable_rubber.jpg — 늘어진 굵은 검은 고무 전선 (1024×1024, 상하좌우 이어짐)
+
+```
+Seamless tileable texture, 1024x1024, top-down orthographic photo of the surface of old thick black rubber-insulated electrical cable, as a material wrapped around a long tube, filling the image. Dark charcoal rubber (#2a2826 to #3e3a36), not pure black, fine lengthwise extrusion lines running exactly left to right, small age cracks, grey dust, dull grease smudges, a few faded cloth-tape patches in dirty beige. Matte rubber, not glossy. Must tile seamlessly in both directions with no visible seams and no single large central feature. Flat even diffuse lighting, no cast shadows, no highlights, no vignette, no perspective. No text, no stripes of other colours, no objects, no people. Mid exposure. Mood: old, neglected and eerie - grimy, desaturated.
 ```
 
 ---
