@@ -1,4 +1,5 @@
-// VERSION: v0.9.0 — 2026-12-06 — + 블라인드 다이스 mode tests and dice sims
+// VERSION: v0.10.0 — 2026-12-06 — + 1회용 속임수 (oneshot) tests
+// v0.9.0 — 2026-12-06 — + 블라인드 다이스 mode tests and dice sims
 // v0.8.0 — 2026-12-05 — rule tests for web/rules.js (3D room rules on top of the web game v0.26.1 engine)
 // Run: node tests/rules.test.mjs [sims]
 import { setLogLevel } from '../web/log.js';
@@ -70,6 +71,19 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
   const r = m.act_by(1, 'cheat'); ok(r.card.fake && r.card.sum === 12, 'dice swap: the peeker sees the fake');
   m.pick_by(1, 'roll'); const sw = m.pop_events().find(e => e.type === 'swap'); ok(sw && sw.to.join() === m.picked[0].dice.join(), 'dice swap: the real dice decide');
   ok(m.result === (m.picked[0].sum === m.picked[1].sum ? 0 : m.picked[0].sum > m.picked[1].sum ? 1 : -1), 'dice swap: result from the real dice'); }
+// 10. 1회용 속임수 (oneshot, web game rules; the player picks the object)
+{ const m = mk(31, { humanFirst: false, p0: 0 }); m.point_found[0] = true; until(m, Phase.SECOND_PICK);
+  ok(m.why_not(0, 'cheat') === 'point_found' && m.why_not(0, 'oneshot', 2) === '', 'oneshot: allowed when the point is found');
+  ok(m.why_not(0, 'oneshot', 0) === 'point_here', 'oneshot: not on the point'); ok(m.why_not(0, 'oneshot', 9) === 'bad_spot', 'oneshot: bad spot');
+  const r = m.act_by(0, 'oneshot', 2); ok(r.ok && r.card === m.picked[1] && m.oneshot_spot === 2 && m.marks.includes(2), 'oneshot: peeks, marks the chosen object');
+  ok(m.why_not(0, 'oneshot', 3) === 'done' && m.left.oneshot[0] === 0, 'oneshot: once'); }
+{ const m = mk(32, { humanFirst: true, p1: 4 }); m.act_by(0, 'block'); m.pick_by(0, 2); ok(m.why_not(1, 'oneshot', 1) === 'blocked', 'oneshot: stopped by 전파차단기'); }
+{ const m = mk(33, { humanFirst: true, p1: 4 }); m.pick_by(0, 2); m.act_by(1, 'oneshot', 1); m.pick_by(1, 0);   // rock beats scissors → human asked
+  ok(m.ask, 'oneshot: first lost → asked'); const r = m.judge_by(0, 'spot:1');
+  ok(r.ok && r.hit && m.void_next && !m.point_found[1], 'oneshot: expose on the temp spot = hit (void), real point not burned'); m.next();
+  ok(m.oneshot_spot === -1 && m.left.oneshot[1] === 0, 'oneshot: temp spot cleared next round, still used up'); }
+{ let used = 0; for (let i = 0; i < 300; i++) { const m = new GambleMatch(); m.setup(9000 + i, new AiBrain('mid'), new AiBrain('high'), { spot_names: SPOTS }); m.run_auto(); used += m.left.oneshot[0] === 0 || m.left.oneshot[1] === 0 ? 1 : 0; }
+  ok(used > 0, 'AI uses oneshot sometimes'); console.log(`[TEST] oneshot used in ${used}/300 AI matches`); }
 // 8. AI vs AI sims
 const n = Number(process.argv[2] || 400); const wins = [0, 0, 0]; let rounds = 0, bad = 0;
 for (let i = 0; i < n; i++) { const m = new GambleMatch(); m.setup(1000 + i, new AiBrain('mid'), new AiBrain('mid'), { spot_names: SPOTS }); m.run_auto(); if (!m.is_over()) bad++; wins[m.winner]++; rounds += m.round_index + 1; }

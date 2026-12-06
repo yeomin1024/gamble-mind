@@ -1,4 +1,6 @@
-// VERSION: v1.2.0 — 2026-12-06 — the player's own hands on the table edge (user's rigged hands model) + an old bracelet on the
+// VERSION: v1.4.0 — 2026-12-06 — live hands: both arms re-solved every frame toward wrist targets that play.js moves (item scenes:
+//   pick up, show, use, put back); the whole pair leans forward when a target is past arm's reach; things can be held in a hand
+// v1.2.0 — 2026-12-06 — the player's own hands on the table edge (user's rigged hands model) + an old bracelet on the
 //   left wrist, built in code
 // User (2026-12-06): "hands 모델은 내 손모양이야 손목에 낡은 팔찌 만들어서 도박방에 추가해봐"
 // * Model: assets/models/player_hands.glb = Sketchfab "Hands model rigged" by SomeOne34321, CC BY 4.0
@@ -11,7 +13,7 @@
 //   image 61), loose round the left wrist (its shape measured from the posed wrist), hung on the hand bone.
 // Research/educational build.
 import * as THREE from 'three';
-import { aim, twoBoneIK, setWorldQuat, frameRotation, wpos, wquat, bonesOf } from './rig.js';
+import { aim, twoBoneIK, setWorldQuat, frameRotation, wpos, wquat, bonesOf, LiveArm } from './rig.js';
 
 export const HANDS = {
   file: 'player_hands',
@@ -112,4 +114,42 @@ export function addBracelet(hands, imgs, makeTex, log, cfg = HANDS) {
   log('BUILD', { step: 'bracelet', wrist: side, radius_cm: `${(Math.min(...prof) * 100).toFixed(1)}-${(Math.max(...prof) * 100).toFixed(1)}`, parts: grp.children.length,
     images: [leatherT && 'prop_dice_cup_leather', brassT && 'prop_dice_cup_rim'].filter(Boolean).join(',') || 'none (plain colour)' });
   return grp;
+}
+
+/** v1.4.0 the hands as actors: targets per side (world wrist position), hold/release props, lean when out of reach */
+export function makeHandsActor(hands, log, cfg = HANDS) {
+  if (!hands) return null;
+  const b = hands.bones, g = hands.group, g0 = g.position.clone();
+  const arms = {};
+  for (const [side, sx] of [['R', 1], ['L', -1]]) {
+    const sh = wpos(b['arm' + side]);
+    arms[side] = new LiveArm({ a: b['arm' + side], b: b['fore' + side], c: b['end' + side], hand: b['hand' + side], slot: b['slot' + side],
+      poleOff: sh.clone().add(V(0.6 * sx, -0.25, -0.05)).sub(sh), name: 'my_' + side });
+  }
+  const rest = { R: arms.R.rest.clone(), L: arms.L.rest.clone() }, lean = new THREE.Vector3(), want = new THREE.Vector3();
+  let frames = 0, maxLean = 0;
+  const actor = {
+    arms, rest, bones: b, group: g,
+    /** world-space hand bone (to parent held things) */
+    handBone(side) { return b['hand' + side]; },
+    /** attach a mesh list to a hand keeping its world transform; returns a release function that puts them back */
+    hold(side, meshes) {
+      const H = b['hand' + side], back = meshes.map(o => ({ o, parent: o.parent, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
+      for (const o of meshes) H.attach(o);
+      return () => { for (const r of back) { r.parent.add(r.o); r.o.position.copy(r.p); r.o.quaternion.copy(r.q); r.o.scale.copy(r.s); } };
+    },
+    update(dt = 0.016) {
+      // lean: move both shoulders toward a target that is past 96 % of the arm (max 0.55 m forward, 0.25 m down)
+      want.set(0, 0, 0);
+      for (const side of ['R', 'L']) { const a = arms[side], sh = wpos(a.a).sub(lean), d = a.target.clone().sub(sh), over = d.length() - a.len * 0.96;
+        if (over > 0) { d.normalize().multiplyScalar(over); if (Math.abs(d.z) > Math.abs(want.z)) want.z = d.z; want.y = Math.min(want.y, d.y); if (Math.abs(d.x) > Math.abs(want.x)) want.x = d.x * 0.6; } }
+      want.z = Math.max(want.z, -0.55); want.y = Math.max(want.y, -0.25); want.x = THREE.MathUtils.clamp(want.x, -0.3, 0.3);
+      lean.lerp(want, 1 - Math.exp(-dt * 10)); maxLean = Math.max(maxLean, lean.length());
+      g.position.copy(g0).add(lean); g.updateMatrixWorld(true);
+      arms.R.solve(); arms.L.solve();
+      if (++frames % 600 === 0 && maxLean > 0.01) { log('HANDS', { step: 'lean_max_m', value: +maxLean.toFixed(2) }, 'DEBUG'); maxLean = 0; }
+    },
+  };
+  log('HANDS', { step: 'live_arms', arm_len_R: +arms.R.len.toFixed(2), arm_len_L: +arms.L.len.toFixed(2), rest_R: rest.R.toArray().map(v => +v.toFixed(2)).join(','), rest_L: rest.L.toArray().map(v => +v.toFixed(2)).join(',') });
+  return actor;
 }

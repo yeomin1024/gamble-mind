@@ -1,4 +1,5 @@
-// VERSION: v1.3.0 — 2026-12-06 — mask: fitted to the skin (beard hidden under it, chin overhang trimmed), brow tops follow the eye hole (no stitch
+// VERSION: v1.4.0 — 2026-12-06 — live arms (hands no longer slide with the breathing), pain under the taser, hand targets for item scenes
+// v1.3.0 — 2026-12-06 — mask: fitted to the skin (beard hidden under it, chin overhang trimmed), brow tops follow the eye hole (no stitch
 //   streaks); strap laid on the scalp by raycasts (user "가면 턱 아래 뜬 거랑 끈도 다듬어")
 // v1.2.0 — 2026-12-06 — the opponent = the user's rigged prisoner model, seated in the opponent chair, scaled up,
 //   wearing a WHITE mask with BLACK features fitted to its face (attached to the head bone), scars + grime painted on.
@@ -20,7 +21,7 @@
 // * Scars/grime: painted into the model's own skin / jumpsuit textures by projecting 3-D scar paths (bind-pose cm) onto the mesh.
 // Research/educational build.
 import * as THREE from 'three';
-import { aim, twoBoneIK, setWorldQuat, frameRotation, wpos, wquat, bonesOf } from './rig.js';
+import { aim, twoBoneIK, setWorldQuat, frameRotation, wpos, wquat, bonesOf, LiveArm } from './rig.js';
 
 export const OPPONENT = {
   file: 'opponent_prisoner',
@@ -98,7 +99,42 @@ export function poseOpponent(model, log, cfg = OPPONENT) {
   return { group: g, bones: b, ok: !missing.length };
 }
 
-/** slow breathing + a little head sway (the bones keep their pose; this adds small rotations on top) */
+/** v1.4.0 the seated prisoner, live: breathing (spine) + head sway, arms re-solved every frame so the hands stay where their
+ *  targets are (user 2026-12-06 "상대랑 내 손이 이상하게 움직이는 거 다시 확인해봐": v1.2.0 breathed the spine under arms posed once,
+ *  so the hands slid across the felt with every breath). Also: pain (테이저건 hit + the 3-turn effect) and hand targets that
+ *  play.js moves (polygraph hand rest, reaching for an item). */
+export function makeOppActor(bones, log, cfg = OPPONENT) {
+  if (!bones.spine2 || !bones.head || !bones.armL) return null;
+  const s0 = bones.spine2.quaternion.clone(), h0 = bones.head.quaternion.clone(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const arms = {};
+  for (const [side, sx] of [['L', 1], ['R', -1]]) arms[side] = new LiveArm({ a: bones['arm' + side], b: bones['fore' + side], c: bones['hand' + side], poleOff: V(0.45 * sx, -0.35, -0.25), name: 'opp_' + side });
+  const st = { pain: 0, jolt: 0, drift: 0, frames: 0 };
+  const rest = { L: arms.L.rest.clone(), R: arms.R.rest.clone() };
+  const actor = {
+    arms, rest,
+    /** 0 = calm · 1 = hurting (taser effect running); jolt = a short violent spasm (the shot) */
+    setPain(v) { if (v !== st.pain) log('OPPONENT', { step: 'pain', level: v }); st.pain = v; },
+    jolt(sec = 1.1) { st.jolt = Math.max(st.jolt, sec); log('OPPONENT', { step: 'taser_jolt', seconds: sec }); },
+    get pain() { return st.pain; },
+    update(t, dt = 0.016) {
+      st.jolt = Math.max(0, st.jolt - dt);
+      const p = Math.max(st.pain * 0.45, Math.min(1, st.jolt * 1.6)), tr = (f, a) => Math.sin(t * f) * a * p;
+      // breathing (faster + shallow while hurting) and a hunched back under pain
+      bones.spine2.quaternion.copy(s0).multiply(q.setFromEuler(e.set(Math.sin(t * (1.1 + p * 3)) * 0.012 + p * 0.12 + tr(37, 0.02), tr(29, 0.025), tr(41, 0.02))));
+      bones.head.quaternion.copy(h0).multiply(q.setFromEuler(e.set(Math.sin(t * 0.37) * 0.02 * (1 - p) + p * 0.35 + tr(31, 0.05), Math.sin(t * 0.23) * 0.035 * (1 - p) + tr(23, 0.08), tr(43, 0.05))));
+      bones.spine2.updateWorldMatrix(true, true);
+      for (const side of ['L', 'R']) {
+        const a = arms[side], k = Math.sin(t * 47 + (side === 'L' ? 0 : 1.7)) * 0.006 * p;   // hands quiver while hurting
+        const tgt = a.target, keep = tgt.clone(); tgt.x += k; tgt.y += Math.abs(k) * 0.5; a.solve(); tgt.copy(keep);
+      }
+      // drift check (planted hands must not move while only breathing): logged once per ~10 s at DEBUG
+      if (++st.frames % 600 === 0) log('OPPONENT', { step: 'hand_drift_mm', L: +(wpos(bones.handL).distanceTo(arms.L.target) * 1000).toFixed(1), R: +(wpos(bones.handR).distanceTo(arms.R.target) * 1000).toFixed(1), pain: st.pain }, 'DEBUG');
+    },
+  };
+  log('OPPONENT', { step: 'live_arms', solve: 'every frame after breathing', reach_L: +arms.L.need().toFixed(2), reach_R: +arms.R.need().toFixed(2) });
+  return actor;
+}
+/** (v1.2.0, kept for old callers) breathing + head sway only — v1.4.0 uses makeOppActor */
 export function makeIdle(bones) {
   if (!bones.spine2 || !bones.head) return () => {};
   const s0 = bones.spine2.quaternion.clone(), h0 = bones.head.quaternion.clone(), q = new THREE.Quaternion(), e = new THREE.Euler();

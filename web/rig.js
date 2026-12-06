@@ -1,4 +1,7 @@
-// VERSION: v1.2.0 — 2026-12-06 — pose helpers for rigged models (opponent prisoner, player hands)
+// VERSION: v1.4.0 — 2026-12-06 — LiveArm: an arm re-solved every frame toward a moving wrist target (hands stay planted while the
+//   body breathes; item animations move the target). The arm bones are reset to their rest rotation before each solve, so the
+//   result depends only on the target (no twist drift from chained shortest-arc turns).
+// v1.2.0 — 2026-12-06 — pose helpers for rigged models (opponent prisoner, player hands)
 // User (2026-12-06): "prisoner 모델 올렸으니 교체하고 의자에 앉아 … hands 모델은 내 손모양이야"
 // The models come in a T/A pose; the viewer poses them once at load in world space:
 //   aim(bone, child, dir)      turn a bone (shortest rotation) so the child joint lies along `dir`
@@ -62,4 +65,26 @@ export function bonesOf(root, map) {
   const out = {}, all = []; root.traverse(o => { if (o.isBone) all.push(o); });
   for (const [k, re] of Object.entries(map)) out[k] = all.find(b => re.test(b.name)) || null;
   return out;
+}
+
+/** v1.4.0 an arm solved every frame: a (shoulder) → b (elbow) → c (wrist/end); `hand` keeps its rest world rotation (× extra);
+ *  `slot` (player hands rig) = a bone that must sit on the end joint because the hand hangs off the rig root. */
+export class LiveArm {
+  constructor({ a, b, c, hand = c, slot = null, poleOff, name = 'arm' }) {
+    Object.assign(this, { a, b, c, hand, slot, poleOff: poleOff.clone(), name });
+    this.qa = a.quaternion.clone(); this.qb = b.quaternion.clone();
+    this.rest = wpos(c, new THREE.Vector3()); this.target = this.rest.clone();
+    this.handQ = wquat(hand, new THREE.Quaternion()); this.extra = new THREE.Quaternion();
+    this.len = wpos(a, new THREE.Vector3()).distanceTo(wpos(b, new THREE.Vector3())) + wpos(b, new THREE.Vector3()).distanceTo(this.rest);
+    this.reach = 1;
+  }
+  solve() {
+    this.a.quaternion.copy(this.qa); this.b.quaternion.copy(this.qb); this.a.updateWorldMatrix(true, true);
+    const sh = wpos(this.a, _v);
+    this.reach = twoBoneIK(this.a, this.b, this.c, this.target, sh.clone().add(this.poleOff));
+    if (this.slot) { const w = wpos(this.c, _w); this.slot.position.copy(this.slot.parent.worldToLocal(w.clone())); this.slot.updateWorldMatrix(false, true); }
+    setWorldQuat(this.hand, _q.copy(this.extra).multiply(this.handQ));
+  }
+  /** shoulder → target distance over the arm length (> 1 = out of reach) */
+  need(target = this.target) { return wpos(this.a, _v).distanceTo(target) / this.len; }
 }

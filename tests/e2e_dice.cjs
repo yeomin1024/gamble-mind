@@ -1,4 +1,5 @@
-// VERSION: v1.0.0 — 2026-12-06 — browser play test for 블라인드 다이스 in the 3D room (Playwright)
+// VERSION: v1.4.0 — 2026-12-06 — waits for the 합선기 hand scene before rolling; automatic view off (stable click positions)
+// v1.0.0 — 2026-12-06 — browser play test for 블라인드 다이스 in the 3D room (Playwright)
 // Run: node tests/e2e_dice.cjs <out dir>
 // Checks: dice mode on, racks stay down, my cup click rolls (dice hidden under the cup), left display blank before the result and
 //   showing the dice during it, cheat peek shows dice, 합선기 fake choice + lights-out staging, match ends, no page errors.
@@ -15,7 +16,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await p.route('http://gm.test/**', r => { const rel = decodeURIComponent(new URL(r.request().url()).pathname).replace(/^\/+/, '') || 'index.html'; const f = path.join(ROOT, rel);
     if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' }); r.fulfill({ status: 200, contentType: types[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) }); });
   await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
-  await p.addInitScript(() => { try { localStorage.setItem('gm_quality', 'low'); localStorage.setItem('gm_filter', '0'); localStorage.removeItem('gm_mode'); } catch (_) {} });
+  await p.addInitScript(() => { try { localStorage.setItem('gm_quality', 'low'); localStorage.setItem('gm_filter', '0'); localStorage.removeItem('gm_mode'); localStorage.setItem('gm_autocam', '0'); } catch (_) {} });
   await p.goto('http://gm.test/index.html'); await p.waitForFunction(() => window.__gm?.ready, null, { timeout: 120000 });
   ok(await p.evaluate(() => __gm.game.mode === 'dice' && __gm.game.match.mode === 'dice'), 'dice mode is the default');
   ok((await p.textContent('#b-mode')).includes('블라인드 다이스'), 'mode button shows 블라인드 다이스');
@@ -37,6 +38,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await click(item('short_circuiter')); await p.waitForTimeout(200);
   ok(await p.isVisible('#b-fake-strong'), 'fake choice buttons shown'); await p.click('#b-fake-strong');
   ok(await p.evaluate(() => __gm.game.match.swap_to === 'strong'), 'fake = 6·6 set');
+  await idle(() => !__gm.game.busy, 30000);
   await click(myCup);
   ok(await p.evaluate(() => __gm.game.match.picked[0] && __gm.game.match.picked[0].dice), 'my cup click rolled');
   ok(await p.evaluate(() => __gm.game.debug.disp === 'blank'), 'left display blank before the result');

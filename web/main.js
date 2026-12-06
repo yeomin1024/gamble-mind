@@ -1,4 +1,6 @@
-// VERSION: v1.3.0 — 2026-12-06 — blue hover glow (post.js highlight), item description at the bottom centre, flashing usable frames / inspection X / engraved cheat cells (play.js), tall board objects at the back (arrange.js), mask chin + strap (opponent.js)
+// VERSION: v1.4.0 — 2026-12-06 — automatic table view while I choose an item/object, closer overview, live hands/opponent (actors for
+//   item scenes), board-object menu (딴짓하기 / 1회용 속임수), description box bottom-left (play.js, hands.js, opponent.js, rules.js)
+// v1.3.0 — 2026-12-06 — blue hover glow (post.js highlight), item description at the bottom centre, flashing usable frames / inspection X / engraved cheat cells (play.js), tall board objects at the back (arrange.js), mask chin + strap (opponent.js)
 // v1.2.0 — 2026-12-06 — rigged prisoner seated (white mask, scars) + my hands with a bracelet (web/opponent.js, web/hands.js, web/rig.js)
 // v1.1.0 — 2026-12-06 — the opponent: user's person model standing at the far side with the stitched mask (web/opponent.js, images 62–66)
 // v1.0.0 — 2026-12-06 — 블라인드 다이스 game mode (게임 바꾸기 button; cups on the result spots, dice on the left display during the result)
@@ -21,8 +23,8 @@ import * as THREE from 'three';
 import { log, timed, onLog, lines } from './log.js';
 import { loadImages, buildLibrary, triplanar, makeTex } from './materials.js';
 import { makeDiceKit } from './dice.js';
-import { OPPONENT, poseOpponent, buildMask, fitMask, scarAndGrime, makeIdle } from './opponent.js';
-import { HANDS, placeHands, addBracelet } from './hands.js';
+import { OPPONENT, poseOpponent, buildMask, fitMask, scarAndGrime, makeOppActor } from './opponent.js';
+import { HANDS, placeHands, addBracelet, makeHandsActor } from './hands.js';
 import { loadGLB, dressWorld } from './scene.js';
 import { makeHorrorFilter } from './post.js';
 import { auditSurfaces } from './audit.js';
@@ -30,7 +32,7 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.3.0';
+export const VERSION = 'v1.4.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -44,7 +46,9 @@ const SEAT = { eye: [0, 2.18, 2.17], target: [0, 1.19, -0.24], vfov: 76 };
 // corner of the table (rails, side displays and the standing cards) is inside the frame for the current aspect.
 // Narrow (phone portrait) screens need more distance across the 4.2 m table, so the eye moves up and back
 // toward the ceiling corner above the door (still inside the room: ceiling 3.3, front wall 3.4).
-const OVER = { eye: [0, 2.95, 2.75], eyeNarrow: [0, 3.12, 3.2], maxVfov: 120, margin: 1.05 };
+const OVER = { eye: [0, 3.2, 1.6], eyeNarrow: [0, 3.22, 2.3], maxVfov: 120, margin: 1.02 };
+// v1.4.0 (user 2026-12-06 "테이블 전체가 최대한 크게 보이도록 시점 조정해줘 상대는 잘려도 돼"): the eye goes higher and more over the table
+// (was 2.95 / 2.75 behind my chair) and the fit uses the table top only (the opponent's standing cards no longer widen the frame).
 const LIM = { yaw: 1.95, up: 0.75, down: -0.95 };
 const BLEND = [-0.3, -0.85];   // pitch offset (rad) where seat → full-table view blends
 
@@ -97,8 +101,7 @@ const FILL = [
 function tablePoints(layout) {
   const [sx, , sz] = layout.table.size, top = layout.table.top_y;
   const hx = sx / 2, hz = sz / 2, pts = [];
-  for (const x of [-hx, hx]) for (const z of [-hz, hz]) { pts.push(new THREE.Vector3(x, top + 0.07, z), new THREE.Vector3(x, top - 0.05, z)); }
-  for (const c of layout.cards) pts.push(new THREE.Vector3(c.position[0], c.position[1] + layout.table.card_size[1] / 2, c.position[2]));
+  for (const x of [-hx, hx]) for (const z of [-hz, hz]) pts.push(new THREE.Vector3(x, top + 0.02, z));
   return pts;
 }
 
@@ -204,7 +207,7 @@ async function main() {
     try { return await loadGLB(`assets/models/${file}.gltf.json`); } catch (e2) { log('MODEL', { file, result: 'missing', error: e2.message, next: 'not shown' }, 'WARNING'); return null; } } };
   const texOf = (im, o) => makeTex(im, { aniso, ...o });
   const [person, handsModel] = await Promise.all([loadModel(OPPONENT.file), loadModel(HANDS.file)]);
-  let oppIdle = () => {}, playerHands = null;
+  let oppActor = null, handsActor = null;
   const opp = timed('BUILD', 'opponent', () => poseOpponent(person, log));
   if (opp) {
     scene.add(opp.group);
@@ -212,10 +215,10 @@ async function main() {
     log('BUILD', { step: 'opponent_chair', shifted_z: OPPONENT.chairShift, parts: moved });
     timed('BUILD', 'opponent_scars', () => scarAndGrime(person, opp.bones, log));
     if (opp.ok) timed('BUILD', 'mask', () => fitMask(person, opp.bones, (w, h) => buildMask({ front: imgs.maskFront, height: imgs.maskHeight, inside: imgs.maskInside, twine: imgs.maskTwine, surface: imgs.maskSurface }, texOf, log, w, h), log));
-    oppIdle = makeIdle(opp.bones);
+    oppActor = makeOppActor(opp.bones, log);
   }
   const hands = timed('BUILD', 'player_hands', () => placeHands(handsModel, log));
-  if (hands) { scene.add(hands.group); playerHands = hands.group; try { addBracelet(hands, { leather: imgs.cupLeather, brass: imgs.cupRim }, texOf, log); } catch (e) { log('BUILD', { step: 'bracelet', result: 'failed', error: e.message, at: (e.stack || '').split('\n').slice(1, 4).join(' | '), next: 'hands shown without it' }, 'WARNING'); } }
+  if (hands) { scene.add(hands.group); handsActor = makeHandsActor(hands, log); try { addBracelet(hands, { leather: imgs.cupLeather, brass: imgs.cupRim }, texOf, log); } catch (e) { log('BUILD', { step: 'bracelet', result: 'failed', error: e.message, at: (e.stack || '').split('\n').slice(1, 4).join(' | '), next: 'hands shown without it' }, 'WARNING'); } }
   log('BUILD', { step: 'credits', opponent: person ? OPPONENT.credit : '-', hands: handsModel ? HANDS.credit : '-' });
   const diceKit = makeDiceKit({ faces: imgs.diceFaces, bone: imgs.diceBone, leather: imgs.cupLeather, inside: imgs.cupInside, rim: imgs.cupRim }, (im, o) => makeTex(im, { aniso, ...o }), log);
   const c = W.check;
@@ -258,7 +261,7 @@ async function main() {
   const overEye = new THREE.Vector3(...OVER.eye);
   // the player's own chair is under the camera in the full-table view; hide it there so it does not block the frame
   const myChair = []; W.root.traverse(o => { if (o.isMesh && o.name.startsWith('player_chair')) myChair.push(o); });
-  if (playerHands) myChair.push(playerHands);   // v1.2.0 my arms go with my chair (their cut shoulders show from above)
+  // v1.4.0 my hands stay visible in the whole-table view (item scenes are played with them; the closer overview hides the cut shoulders)
   const tpts = tablePoints(layout);
   let over = null;   // recomputed on resize
 
@@ -286,7 +289,24 @@ async function main() {
   // game mode (v1.0.0): 블라인드 다이스 (default — user 2026-12-06 "블라인드 다이스 게임 규칙도 적용해줘") or 가위바위보; remembered
   let gameMode = (() => { try { return localStorage.getItem('gm_mode') === 'rps' ? 'rps' : 'dice'; } catch (_) { return 'dice'; } })();
   let hlFn = () => {};   // set once the post pass exists (v1.3.0 blue hover glow)
-  const game = makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, mode: gameMode, setDark: (k) => { dark = k; }, highlight: (l) => hlFn(l) });
+  const game = makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, mode: gameMode, setDark: (k) => { dark = k; }, highlight: (l) => hlFn(l),
+    actors: { hands: handsActor, opp: oppActor, scene } });
+  // v1.4.0 automatic view (user 2026-12-06 "아이템이나 물건 선택할 수 있을 때 자동으로 테이블 전체 시점으로 변경되도록 하고 그 외 나머지는
+  //   원래 시점으로"): the whole-table view while game.choosing (a usable item/object/dial frame is on, a target is being picked, or
+  //   the judge question), the seat view otherwise. Changes only on a state edge held 0.35 s, so a drag in between is kept.
+  let autoCam = (() => { try { return localStorage.getItem('gm_autocam') !== '0'; } catch (_) { return true; } })(), choosing = false, chooseT = 0;
+  const showAuto = () => { $('b-auto').textContent = '자동 시점: ' + (autoCam ? '켬' : '끔'); $('b-auto').setAttribute('aria-pressed', autoCam); };
+  $('b-auto').onclick = () => { autoCam = !autoCam; try { localStorage.setItem('gm_autocam', autoCam ? '1' : '0'); } catch (_) {} showAuto(); log('INPUT', { action: 'auto_view', on: autoCam }); if (autoCam) choosing = !game.choosing; };
+  showAuto();
+  const autoView = (dt) => {
+    const c = game.choosing;
+    if (c === choosing) { chooseT = 0; return; }
+    if ((chooseT += dt) < 0.35) return;
+    choosing = c; chooseT = 0;
+    if (!autoCam) return;
+    look.tPitch = c ? LIM.down : 0; look.tYaw = 0; look.tZoom = 1;
+    log('CAMERA', { step: 'auto_view', view: c ? 'whole_table' : 'seat', reason: c ? game.choosingWhy : 'nothing to choose' });
+  };
   const modeBtn = $('b-mode');
   const showMode = () => { modeBtn.textContent = '게임: ' + (gameMode === 'dice' ? '블라인드 다이스' : '가위바위보'); };
   showMode();
@@ -415,7 +435,7 @@ async function main() {
   const clock = new THREE.Clock();
   const qSeat = new THREE.Quaternion(), eSeat = new THREE.Euler(0, 0, 0, 'YXZ');
   const smooth = (b) => b * b * (3 - 2 * b);
-  let frames = 0, fpsT = 0, nextFlick = 2, flickT = 0, lastView = null;
+  let frames = 0, fpsT = 0, nextFlick = 2, flickT = 0, lastView = null, gameT = 0;
   const spotBase = W.lights.spot.intensity;
   function frame() {
     const rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05), t = clock.elapsedTime;
@@ -442,11 +462,15 @@ async function main() {
     }
     cam.updateProjectionMatrix();
     const hideChair = b > 0.5;
+    // v1.4.0 my arms show in both views; only while the camera swings between them (their cut shoulders face it then) they hide
+    if (handsActor) handsActor.group.visible = !(b > 0.15 && b < 0.85);
     if (myChair[0] && myChair[0].visible === hideChair) for (const o of myChair) o.visible = !hideChair;
     const view = b > 0.995 ? 'whole_table' : b < 0.005 ? 'seat' : null;
     if (view && view !== lastView) { log('CAMERA', { view, fov: cam.fov, eye: cam.position.toArray().map(v => +v.toFixed(2)).join(',') }); lastView = view; }
 
-    oppIdle(t * (reduce ? 0 : 1));
+    if (oppActor) oppActor.update(t * (reduce ? 0 : 1), dt);
+    if (handsActor) handsActor.update(dt * (window.__gm?.slow || 1));
+    autoView(dt);
 
     // pendant sway + flicker (tungsten dips, never full blackouts)
     W.pendant.rotation.z = Math.sin(t * 0.6) * 0.018 * (reduce ? 0 : 1);
@@ -461,7 +485,8 @@ async function main() {
     W.lights.bulbGlow.intensity = 0.9 * glow;
     L.bulb.emissiveIntensity = 6 * glow;
     shaft.mat.uniforms.uStrength.value = 0.05 * glow;
-    game.update(t, Math.min(rawDt, 0.5));   // the match clock runs on real time (AI think time), not the 0.05 s look clamp
+    gameT += Math.min(rawDt, 0.5) * (window.__gm?.slow || 1);   // __gm.slow: test hook (slow motion for screenshots); 1 in play
+    game.update(gameT, Math.min(rawDt, 0.5) * (window.__gm?.slow || 1));   // the match clock runs on real time (AI think time), not the 0.05 s look clamp
     renderer.toneMappingExposure = EXPOSURE * lightLevel * dark;
     if (game.shake > 0) { const a = game.shake * 0.03; cam.position.x += (Math.random() - 0.5) * a; cam.position.y += (Math.random() - 0.5) * a; }
     for (const f of W.anim) f(t, dt);
@@ -475,7 +500,7 @@ async function main() {
   status('완료', 1);
   log('LOAD', { stage: 'ready', total_ms: performance.now() - t0 });
   $('loader').classList.add('done');
-  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, game, ready: true, audit };
+  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, game, ready: true, audit, hands: handsActor, opp: oppActor };
   game.newMatch();
   frame();
 }
@@ -492,11 +517,12 @@ function makeHud(icons) {
       log('HUD', { note: text, tone });
     },
     tip(t, x, y) {
-      if (!t) { tipEl.hidden = true; return; }
+      if (!t) { tipEl.hidden = true; notes.style.bottom = ''; return; }
       tipEl.hidden = false;
       tipEl.querySelector('b').textContent = t.title; tipEl.querySelector('p').textContent = t.body || '';
       const f = tipEl.querySelector('small'); f.textContent = t.foot || ''; f.hidden = !t.foot;
-      // v1.3.0 "설명은 화면 하단쪽 중앙에 표시해": fixed caption box at the bottom centre (index.html #tip), not at the cursor
+      // v1.4.0 "설명창이 물건 가리니까 화면 왼쪽 아래로 옮겨": fixed box at the bottom-left (index.html #tip); the notes go above it
+      notes.style.bottom = (76 + tipEl.offsetHeight + 8) + 'px';
     },
     // card index (가위바위보) or { dice:[a,b], sum } (블라인드 다이스); -1/null hides
     peek(card) {

@@ -1,4 +1,11 @@
-// VERSION: v0.9.0 — 2026-12-06 — 블라인드 다이스 mode (web game v0.26.1 BlindDice) next to rock-paper-scissors
+// VERSION: v0.10.0 — 2026-12-06 — 1회용 속임수 (oneshot) ported from the web game: the second player, once per match, marks ONE
+//   chosen board object (not the point, not already marked) as a temporary point for this turn and peeks
+// v0.10.0 (user 2026-12-06 "속임수 아닌 물건 클릭하면 물건 옆에 [딴짓하기] [1회용 속임수] 버튼 2개 메뉴 나오도록 해 1회용 속임수는 웹게임
+//   로직이랑 똑같이"): web game core.js v0.26.1 rules kept — blocked by 전파차단기 ('blocked'), NOT by a found point, once per match,
+//   needs a free mark slot; an expose (탐지기) on that object counts as a hit (the round is void) but does not burn the real point.
+//   Room difference: the web game picks the temporary spot at random; here the player picks it (the clicked object). The AI
+//   still picks at random among the free spots (web ai: can_oneshot && allowed && important && r3 < tools).
+// v0.9.0 — 2026-12-06 — 블라인드 다이스 mode (web game v0.26.1 BlindDice) next to rock-paper-scissors
 // v0.9.0 (user 2026-12-06 "블라인드 다이스 게임 규칙도 적용해줘"): mode 'dice' = the web game's BlindDice — each player rolls
 //   2 dice hidden under a cup (even the roller does not see them), both cups lift together, the bigger sum wins, equal = draw
 //   (no doubles rule). The cheat frame is the same: the cheat (속임수/시선 끌기) shows the FIRST player's dice to the second;
@@ -18,7 +25,7 @@
 //       전파차단기 signal_blocker → 속임수 막기 block   테이저건 taser → 블러핑 제한 bluff_limit (3 turns, 2 딴짓)
 //       경보 스위치 alarm_switch → 시선 끌기 attention  탐지 차단 스티커 block_sticker → 1곳 탐지 금지 sticker
 //       리모컨 remote → 포인트 리셋 reset
-//   * 1회용 속임수 (oneshot) has no item → not in this room
+//   * 1회용 속임수 (oneshot) has no item → (v0.10.0) a choice in the board-object menu instead
 //   * 생명력 2칸 걸기 → the shared 전기충격 다이얼: the loser of the round loses `dial` lives (1–5). Whoever is picking
 //     may turn it during their own pick turn; it can only go up from the value it had when their turn started
 //     (정한 것 — otherwise the second player could always undo the first's raise). Back to 1 every round.
@@ -52,8 +59,8 @@ export const RULES = {
   MAX_MARKS: 3, BLUFF_LIMIT_TURNS: 3, BLUFF_LIMIT_ALLOWED: 2, DIAL: [1, 5], CAP: 80,
   LEVELS: { low: '하', mid: '중', high: '상' },
   // once-per-match skills: side = first (defence, before my pick) · second (attack, before my pick) · judge (after a lost round as first)
-  ONCE: { attention: 'second', reset: 'second', sticker: 'second', block: 'first', bluff_limit: 'first', swap: 'first', magnify: 'first', detector: 'judge', expose: 'judge' },
-  NAMES: { cheat: '속임수', bluff: '딴짓', attention: '시선 끌기', block: '속임수 사용금지', bluff_limit: '딴짓하기 제한', swap: '바꿔치기',
+  ONCE: { attention: 'second', oneshot: 'second', reset: 'second', sticker: 'second', block: 'first', bluff_limit: 'first', swap: 'first', magnify: 'first', detector: 'judge', expose: 'judge' },
+  NAMES: { cheat: '속임수', bluff: '딴짓', attention: '시선 끌기', oneshot: '1회용 속임수', block: '속임수 사용금지', bluff_limit: '딴짓하기 제한', swap: '바꿔치기',
     expose: '밝혀내기', detector: '거짓말탐지기', dial: '전기충격 다이얼', reset: '포인트 위치 리셋', sticker: '1곳 탐지 금지', magnify: '돋보기' },
   // table item (data/table_arrangement.json prop) → skill
   ITEM_SKILL: { device_detector: 'expose', magnifier: 'magnify', polygraph: 'detector', short_circuiter: 'swap', signal_blocker: 'block',
@@ -69,7 +76,7 @@ export function makeRng(seed) {   // mulberry32 — same seed, same match
 }
 const pick = (rng, arr) => arr[Math.min(arr.length - 1, Math.floor(rng.randf() * arr.length))];
 
-// ───────── AI (web game LEVEL_AI / AiBrain; oneshot removed, dial added) ─────────
+// ───────── AI (web game LEVEL_AI / AiBrain; dial added; oneshot back in v0.10.0) ─────────
 export const LEVEL_AI = {
   low: { cheat: 0.25, bluff: 0.15, attention: 0.2, swap: 0.25, expose: 0.35, detector: 0.15, smart: 0.0, memory: false, tools: 0.15, dial: 0.15 },
   mid: { cheat: 0.45, bluff: 0.45, attention: 0.5, swap: 0.55, expose: 0.6, detector: 0.4, smart: 0.5, memory: false, tools: 0.35, dial: 0.45 },
@@ -91,7 +98,8 @@ export class AiBrain {
     const plan = { cheat: '', bluffs: [] };
     if (ctx.can_attention && this.allowed('attention') && ctx.important && r3 < this.attention) plan.cheat = 'attention';
     else if (ctx.can_cheat && this.allowed('cheat') && r1 < this.cheat) plan.cheat = 'cheat';
-    const room = Math.min(ctx.bluffs_allowed, RULES.MAX_MARKS - (plan.cheat === 'cheat' ? 1 : 0));
+    else if (ctx.can_oneshot && this.allowed('oneshot') && ctx.important && r3 < this.tools) plan.cheat = 'oneshot';   // web ai v0.26.1
+    const room = Math.min(ctx.bluffs_allowed, RULES.MAX_MARKS - (plan.cheat === 'cheat' || plan.cheat === 'oneshot' ? 1 : 0));
     if (ctx.can_bluff && this.allowed('bluff') && r2 < this.bluff && room > 0) {
       const free = ctx.free_spots.slice(), n = 1 + (r5 < this.bluff * 0.5 ? 1 : 0);   // 1–2 딴짓
       for (let i = 0; i < Math.min(n, room) && free.length; i++) plan.bluffs.push(free.splice(Math.min(free.length - 1, Math.floor(((r4 + i * 0.37) % 1) * free.length)), 1)[0]);
@@ -129,7 +137,7 @@ export class GambleMatch {
   _reset_round() {
     this.picked = [-1, -1]; this.swapped = false; this.swap_to = -1; this.shown = -1;
     this.marks = []; this.mark_by = {}; this.cheated = false; this.cheat_way = ''; this.info = -1;
-    this.blocked = false; this.sticker = null; this.magnify = null;
+    this.blocked = false; this.sticker = null; this.magnify = null; this.oneshot_spot = -1;
     this.ask = false; this.detector_said = null; this.void_next = false; this.result = 0;
     this.dial = 1; this.dial_floor = 1; this.dial_by = -1; this.bluffs_done = 0;
   }
@@ -186,13 +194,22 @@ export class GambleMatch {
         if (this.left[action][seat] <= 0) return 'no_uses';
         if (action === 'block' && this.blocked) return 'done';
         return '';
-      case 'cheat': case 'attention': case 'bluff':
+      case 'cheat': case 'attention': case 'oneshot': case 'bluff':
         if (seat !== this.second) return 'not_second';
         if (this.phase !== Phase.SECOND_PICK || this.picked[seat] !== -1) return 'second_pick_only';
         if (action !== 'bluff' && this.cheated) return 'done';
-        if (action !== 'bluff' && this.blocked) return 'blocked';
-        if (this.point_found[seat] && action !== 'bluff') return 'point_found';
-        if (action === 'attention' && this.left.attention[seat] <= 0) return 'no_uses';
+        if (action !== 'bluff' && this.blocked) return 'blocked';   // web v0.22: 1회용도 막기에 걸림
+        if (this.point_found[seat] && (action === 'cheat' || action === 'attention')) return 'point_found';   // oneshot: not
+        if ((action === 'attention' || action === 'oneshot') && this.left[action][seat] <= 0) return 'no_uses';
+        if (action === 'oneshot') {
+          if (this.marks.length >= Math.min(RULES.MAX_MARKS, this.spots)) return 'marks_full';
+          if (arg !== undefined) {
+            if (!(Number.isInteger(arg) && arg >= 0 && arg < this.spots)) return 'bad_spot';
+            if (arg === this.point[seat]) return 'point_here';
+            if (this.marks.includes(arg)) return 'done';
+          }
+          return '';
+        }
         if (action === 'cheat' && this.marks.length >= RULES.MAX_MARKS && !this.marks.includes(this.point[seat])) return 'marks_full';
         if (action === 'bluff') {
           if (this.bluff_limit[seat] ? this.bluff_limit[seat].used >= RULES.BLUFF_LIMIT_ALLOWED : this.bluffs_done >= RULES.MAX_MARKS) return 'bluff_limited';
@@ -299,6 +316,13 @@ export class GambleMatch {
     this.cheated = true; this.cheat_way = kind;
     this.info = this.dice && this.swap_to !== -1 ? DICE.make(DICE.FAKE[this.swap_to], true) : this.picked[this.first];
     if (kind === 'attention') this.left.attention[seat] -= 1;
+    else if (kind === 'oneshot') {   // this turn only: the chosen (AI: a random free) object is a temporary point + a mark
+      this.left.oneshot[seat] -= 1;
+      const free = []; for (let i = 0; i < this.spots; i++) if (i !== this.point[seat] && !this.marks.includes(i)) free.push(i);
+      this.oneshot_spot = arg !== undefined ? arg : free.length ? pick(this.rng, free) : this.point[seat];
+      L('ONESHOT', { seat, spot: this.spot_names[this.oneshot_spot], chosen_by: arg !== undefined ? 'player' : 'random' });
+      this._mark(seat, this.oneshot_spot, 'oneshot');
+    }
     else this._mark(seat, this.point[seat], 'cheat');
     L('CHEAT', { seat, way: kind, saw: this.label(this.info), marks: this.marks.map((m) => this.spot_names[m]).join('/') || '-' });
     this._emit({ type: 'cheat', seat, way: kind, card: this.info });
@@ -340,12 +364,12 @@ export class GambleMatch {
     }
     this.ask = false;
     if (choice === 'pass') { this._emit({ type: 'judge_pass', by: seat }); this._settle('pass'); return { ok: true }; }
-    const sp = Number(choice.slice(5)), hit = sp === this.point[s];
+    const sp = Number(choice.slice(5)), temp = sp === this.oneshot_spot, hit = temp || sp === this.point[s];   // 1회용 임시 포인트도 적중
     this.left.expose[seat] -= 1;
-    if (this.brains[seat] && hit) this.brains[seat].hits[sp] = true;
-    L('EXPOSE', { by: seat, how, item: 'device_detector', spot: this.spot_names[sp], hit });
-    this._emit({ type: 'expose', by: seat, spot: sp, hit });
-    if (hit) { this.void_next = true; this.point_found[s] = true; this._emit({ type: 'round_void', spot: sp }); }
+    if (this.brains[seat] && hit && !temp) this.brains[seat].hits[sp] = true;
+    L('EXPOSE', { by: seat, how, item: 'device_detector', spot: this.spot_names[sp], hit, temp });
+    this._emit({ type: 'expose', by: seat, spot: sp, hit, temp });
+    if (hit) { this.void_next = true; if (!temp) this.point_found[s] = true; this._emit({ type: 'round_void', spot: sp, temp }); }
     else this._settle('miss');
     return { ok: true, hit };
   }
@@ -385,7 +409,7 @@ export class GambleMatch {
     const free = []; for (let i = 0; i < this.spots; i++) if (i !== this.point[s]) free.push(i);
     const will_reset = this.left.reset[s] > 0 && b.tool(this.rng, 'reset', this.point_found[s] ? 2.5 : 0.1);
     const wc = this.why_not(s, 'cheat');
-    const p = b.second_plan(this.rng, { can_cheat: wc === '' || (will_reset && wc === 'point_found'), can_attention: this.why_not(s, 'attention') === '',
+    const p = b.second_plan(this.rng, { can_cheat: wc === '' || (will_reset && wc === 'point_found'), can_attention: this.why_not(s, 'attention') === '', can_oneshot: this.why_not(s, 'oneshot') === '',
       can_bluff: this.bluffs_room(s) > 0, bluffs_allowed: this.bluffs_room(s), important: low, free_spots: free });
     const steps = [];
     if (will_reset) steps.push(['reset']);
@@ -499,6 +523,6 @@ export const WHY_TEXT = {
   not_second: '내가 나중에 내는 차례에만', second_pick_only: '내가 나중에 내는 차례, 카드 고르기(주사위 굴리기) 전에만', blocked: '상대가 전파차단기로 속임수를 막았습니다',
   point_found: '속임수 포인트가 들켜서 속임수를 쓸 수 없습니다 (리모컨으로 리셋하면 다시 가능)', marks_full: '이번 차례 표시가 다 찼습니다 (최대 3곳)',
   bluff_limited: '딴짓 횟수를 다 썼습니다', point_here: '내 속임수 포인트입니다', bad_spot: '그곳은 고를 수 없습니다', after_cheat: '속임수를 쓰기 전에만',
-  bad_arg: '그렇게는 할 수 없습니다',
+  bad_arg: '그렇게는 할 수 없습니다', oneshot_spot: '1회용 속임수는 속임수 포인트가 아닌 물건에만',
   after_result: '내가 먼저 내고 진 판의 결과 뒤에만', not_marked: '표시(!)가 뜬 곳만 밝혀낼 수 있습니다', sticker: '탐지 차단 스티커가 붙은 곳입니다', one_type: '손에 두 종류 이상 있어야 합니다',
 };

@@ -1,62 +1,64 @@
 {
-  "version": "2026-12-06-arrangement-3",
-  "source": "user 2026-12-05: 왼쪽 6칸 = 거짓말탐지기·합선기·돋보기·전파 차단기·테이저건·탐지기 / 오른쪽 위 3칸 = 경보 스위치·리모컨·탐지 차단 스티커 / 오른쪽 아래 3칸 영역 = 나무판, 하얀 테두리 6칸으로 나눠 물건 6개",
-  "note": "Rows are the player's (row 1 = near the table centre); the opponent side is mirrored (see mirror_opponent). Slot ids/positions are the ones in data/layout.json (still the GLB/Godot contract with 24 slots); this file re-assigns items and replaces the right-hand row 2 with a wooden board. The GLB items are moved at runtime by the web viewer; table_blockout.glb and the Godot scenes still show the old arrangement.",
-  "slots": {
-    "left_r1c1": "polygraph",
-    "left_r1c2": "short_circuiter",
-    "left_r1c3": "magnifier",
-    "left_r2c1": "signal_blocker",
-    "left_r2c2": "taser",
-    "left_r2c3": "device_detector",
-    "right_r1c1": "alarm_switch",
-    "right_r1c2": "remote",
-    "right_r1c3": "block_sticker"
-  },
-  "board": {
-    "replaces": [
-      "right_r2c1",
-      "right_r2c2",
-      "right_r2c3"
-    ],
-    "size": [
-      1.2,
-      0.025,
-      0.48
-    ],
-    "material": "table wood (table_blockout.glb `wood` image)",
-    "cell_size": [
-      0.36,
-      0.002,
-      0.2
-    ],
-    "cell_rows_offset_z": [
-      -0.11,
-      0.11
-    ],
-    "marking": "white_line_only",
-    "cells": {
-      "r1c1": "glass",
-      "r1c2": "bottle",
-      "r1c3": "lighter",
-      "r2c1": "cigarette_pack",
-      "r2c2": "notebook",
-      "r2c3": null
-    },
-    "empty_cell_reason": "the request names 6 cells but only 5 items are left for the board (glass, bottle, cigarette pack, lighter, notebook)",
-    "rows_seen_from_player": true,
-    "tall_back_note": "v1.3.0 (user 2026-12-06: '6개 물건 중 술잔, 술병, 큰 물건을 앞쪽에 놓으면 뒷물건이 안보이니까 그런건 뒤쪽에 놓고'): the tall objects (glass 14 cm, bottle 24 cm, lighter 16 cm) take row 1, the low ones (cigarette pack 2.5 cm, notebook 2 cm) row 2. With rows_seen_from_player the board rows are NOT mirrored for the opponent: row 1 is the row farther from the player's eye on both boards, so nothing tall stands in front of a low object in the player's view."
-  },
-  "polygraph_form": "hand_rest (user 2026-12-05: 손을 얹어서 하는 간단한 형태) — the GLB trace-paper polygraph is not used",
-  "code_built": [
-    "polygraph",
-    "short_circuiter",
-    "taser",
-    "remote",
-    "block_sticker"
+ "version": "2026-12-06-arrangement-4",
+ "source": "user 2026-12-05: 왼쪽 6칸 = 거짓말탐지기·합선기·돋보기·전파 차단기·테이저건·탐지기 / 오른쪽 위 3칸 = 경보 스위치·리모컨·탐지 차단 스티커 / 오른쪽 아래 3칸 영역 = 나무판, 하얀 테두리 6칸으로 나눠 물건 6개",
+ "note": "Rows are the player's (row 1 = near the table centre); the opponent side is mirrored (see mirror_opponent). Slot ids/positions are the ones in data/layout.json (still the GLB/Godot contract with 24 slots); this file re-assigns items and replaces the right-hand row 2 with a wooden board. The GLB items are moved at runtime by the web viewer; table_blockout.glb and the Godot scenes still show the old arrangement.",
+ "slots": {
+  "left_r1c1": "polygraph",
+  "left_r1c2": "short_circuiter",
+  "left_r1c3": "magnifier",
+  "left_r2c1": "signal_blocker",
+  "left_r2c2": "taser",
+  "left_r2c3": "device_detector",
+  "right_r1c1": "alarm_switch",
+  "right_r1c2": "remote",
+  "right_r1c3": "block_sticker"
+ },
+ "board": {
+  "replaces": [
+   "right_r2c1",
+   "right_r2c2",
+   "right_r2c3"
   ],
-  "mirror_opponent": true,
-  "mirror_note": "v0.8.0 (user: '아이템 위치는 상대,나 대칭으로'): the opponent side is the player side mirrored across the table centre line — each item faces the same item; the opponent's rows are swapped (its board takes its far row right_r1). Ids stay in the player's row terms for both owners.",
-  "markers": "v0.8.0: no paper tags and no status badge plates (user: '아이템별 종이태그, 상태 표시 나무판 없애기'); the white outlines stay; board places show game marks drawn by web/play.js",
-  "cheat_places": "the 5 objects on each board are the 5 cheat places in order r1c1, r1c2, r1c3, r2c1, r2c2 (술잔·술병·라이터·담뱃갑·수첩); the empty r2c3 is not a place"
+  "size": [
+   1.2,
+   0.025,
+   0.48
+  ],
+  "material": "table wood (table_blockout.glb `wood` image)",
+  "cell_size": [
+   0.36,
+   0.002,
+   0.2
+  ],
+  "cell_rows_offset_z": [
+   -0.11,
+   0.11
+  ],
+  "marking": "white_line_only",
+  "cells": {
+   "r1c1": "glass",
+   "r1c2": "bottle",
+   "r1c3": "lighter",
+   "r2c1": "cigarette_pack",
+   "r2c2": "notebook",
+   "r2c3": null
+  },
+  "empty_cell_reason": "the request names 6 cells but only 5 items are left for the board (glass, bottle, cigarette pack, lighter, notebook)",
+  "rows_seen_from_player": true,
+  "tall_back_note": "v1.3.0 (user 2026-12-06: '6개 물건 중 술잔, 술병, 큰 물건을 앞쪽에 놓으면 뒷물건이 안보이니까 그런건 뒤쪽에 놓고'): the tall objects (glass 14 cm, bottle 24 cm, lighter 16 cm) take row 1, the low ones (cigarette pack 2.5 cm, notebook 2 cm) row 2. With rows_seen_from_player the board rows are NOT mirrored for the opponent: row 1 is the row farther from the player's eye on both boards, so nothing tall stands in front of a low object in the player's view.",
+  "player_board_near_centre": true,
+  "player_board_note": "v1.4.0 (user 2026-12-06 '내 물건도 큰 물건을 뒤쪽에'): the player's board takes the right-hand row near the table centre (legacy right_r1) and alarm switch / remote / block sticker the row near the player (legacy right_r2), so from the seat the low items stand in front of the tall board objects. Slot ids keep their keys (player_right_r1c* = the 3 items, player_board_* = the cells); only positions change. The opponent side keeps its mirrored layout (board on its far row)."
+ },
+ "polygraph_form": "hand_rest (user 2026-12-05: 손을 얹어서 하는 간단한 형태) — the GLB trace-paper polygraph is not used",
+ "code_built": [
+  "polygraph",
+  "short_circuiter",
+  "taser",
+  "remote",
+  "block_sticker"
+ ],
+ "mirror_opponent": true,
+ "mirror_note": "v0.8.0 (user: '아이템 위치는 상대,나 대칭으로'): the opponent side is the player side mirrored across the table centre line — each item faces the same item; the opponent's rows are swapped (its board takes its far row right_r1). Ids stay in the player's row terms for both owners.",
+ "markers": "v0.8.0: no paper tags and no status badge plates (user: '아이템별 종이태그, 상태 표시 나무판 없애기'); the white outlines stay; board places show game marks drawn by web/play.js",
+ "cheat_places": "the 5 objects on each board are the 5 cheat places in order r1c1, r1c2, r1c3, r2c1, r2c2 (술잔·술병·라이터·담뱃갑·수첩); the empty r2c3 is not a place"
 }

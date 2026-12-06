@@ -1,4 +1,6 @@
-// VERSION: v0.8.0 — 2026-12-05 — browser play test for the 3D room game (Playwright, clicks on projected 3D objects)
+// VERSION: v1.4.0 — 2026-12-06 — item scenes (wait until idle between uses), used items stay out with running dashes then sink at
+//   the turn end, 딴짓 / 1회용 속임수 through the board-object menu, automatic view off for stable click positions (gm_autocam 0)
+// v0.8.0 — 2026-12-05 — browser play test for the 3D room game (Playwright, clicks on projected 3D objects)
 // Run: node tests/e2e_play.cjs <out dir>   (serves the repo through Playwright routing; no server process)
 // Checks: tooltip on hover · item use + item leaves the table · magnifier on one cell · 합선기 swap staged in the dark ·
 //   cheat via my point object (peek) + 딴짓 up to the limit · polygraph in a lost round · cards rise only on my turn ·
@@ -17,7 +19,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' }); r.fulfill({ status: 200, contentType: types[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) }); });
   await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   // faster software rendering for the test run: low quality, filter off (both are the page's own options)
-  await p.addInitScript(() => { try { localStorage.setItem('gm_quality', 'low'); localStorage.setItem('gm_filter', '0'); localStorage.setItem('gm_mode', 'rps'); } catch (_) {} });
+  await p.addInitScript(() => { try { localStorage.setItem('gm_quality', 'low'); localStorage.setItem('gm_filter', '0'); localStorage.setItem('gm_mode', 'rps'); localStorage.setItem('gm_autocam', '0'); } catch (_) {} });
   await p.goto('http://gm.test/index.html'); await p.waitForFunction(() => window.__gm?.ready, null, { timeout: 120000 });
   // a match where I go first
   await p.evaluate(() => { for (let s = 1; s < 200; s++) { __gm.game.newMatch(s); if (__gm.game.match.first === 0) { window.__seed = s; break; } } __gm.game.match.brains[1].allow.cheat = true; });
@@ -26,6 +28,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n')); console.log('STALL', JSON.stringify(st), 'ERRS', errs.slice(0, 3).join(' | ')); console.log(logs.filter(l => !/RENDER|HUD/.test(l)).slice(-15).join('\n')); throw e; } };
   const at = (expr) => p.evaluate((expr) => { const g = __gm.game, o = eval(expr); const v = new o.position.constructor(); o.getWorldPosition(v); v.project(__gm.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, expr);
   const click = async (expr) => { const c = await at(expr); await p.mouse.move(c.x, c.y); await p.waitForTimeout(80); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(120); return c; };
+  const free = () => idle(() => !__gm.game.busy, 30000);
   const item = (prop) => `g.items.find(i => i.seat === 0 && i.prop === '${prop}').meshes[0]`;
   const cell = (seat, spot) => `g.cells.find(c => c.seat === ${seat} && c.spot === ${spot}).hit`;
   const card = (c) => `g.racks[0].cards[${c}].find(o => /_front/.test(o.name))`;
@@ -40,36 +43,50 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok(tip === '거짓말탐지기', 'tooltip shows item name: ' + tip);
   await p.screenshot({ path: `${OUT}/01_tooltip.png` });
   // 3. taser + magnifier (one opponent cell) + 합선기
-  await click(item('taser'));
+  await click(item('taser')); await free();
   ok(await p.evaluate(() => __gm.game.match.bluff_limit[1] !== null), 'taser → opponent 딴짓 limited');
-  await click(item('magnifier')); await click(cell(1, 1));
+  ok(logs.some(l => /step=item_scene seat=me item=taser/.test(l)) && logs.some(l => /step=taser_jolt/.test(l)), 'taser scene: hand + shot + opponent jolt');
+  await click(item('magnifier')); await click(cell(1, 1)); await free();
   ok(await p.evaluate(() => __gm.game.match.magnify?.spot === 1), 'magnifier watches opponent 술병');
-  await click(item('short_circuiter')); await click(card(0));  // real = rock
+  await click(item('short_circuiter')); await click(card(0)); await free();  // real = rock
   ok(await p.evaluate(() => __gm.game.match.swap_to === 0), 'swap real card set');
   await click(card(0)); ok(await p.evaluate(() => __gm.game.match.picked[0] === -1), 'same type refused as the shown card');
-  await p.waitForTimeout(900); await p.screenshot({ path: `${OUT}/02_items_used.png` });
-  ok(await p.evaluate(() => ['taser', 'magnifier', 'short_circuiter'].every(pr => __gm.game.items.find(i => i.seat === 0 && i.prop === pr).meshes.every(o => !o.visible))), 'used items left the table');
+  await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/02_items_used.png` });
+  ok(await p.evaluate(() => ['taser', 'magnifier', 'short_circuiter'].every(pr => { const i = __gm.game.items.find(i => i.seat === 0 && i.prop === pr); return i.used && i.dash.on && i.meshes.some(o => o.visible); })), 'used items stay out with running dashes until the turn ends');
   await click(card(2));   // shown = scissors
   ok(await p.evaluate(() => __gm.game.match.picked[0] === 2 || __gm.game.match.phase !== 1), 'shown card played');
   await p.waitForTimeout(400);
   ok(await p.evaluate(() => !__gm.game.racks[0].cards[2].some(o => o.visible) || __gm.game.racks[0].up < 1), 'chosen card left the rack');
   await idle(() => !__gm.game.busy && (__gm.game.match.round_index >= 1 || __gm.game.match.void_next || __gm.game.match.is_over() || (__gm.game.match.ask && __gm.game.match.first === 0)), 60000);
   ok(logs.some(l => /step=swap_staging/.test(l)), 'swap staged (lights out)');
+  await idle(() => __gm.game.items.filter(i => i.seat === 0 && ['taser', 'magnifier', 'short_circuiter'].includes(i.prop)).every(i => i.gone) || __gm.game.match.ask, 30000);
+  if (!(await p.evaluate(() => __gm.game.match.ask))) ok(await p.evaluate(() => ['taser', 'magnifier', 'short_circuiter'].every(pr => __gm.game.items.find(i => i.seat === 0 && i.prop === pr).meshes.every(o => !o.visible))), 'used items sank into the table at the turn end');
   // 4. play on: as second → cheat on my point + 딴짓 until refused; as first lost → polygraph then pass
-  let cheated = false, bluffRefused = false, polyUsed = false, rounds = 0;
+  let cheated = false, bluffRefused = false, polyUsed = false, oneshot = false, rounds = 0;
+  const menu = async (s, kind) => { await click(cell(0, s)); const open = await p.evaluate(() => __gm.game.menuOpen); if (!open) return false;
+    const dis = await p.evaluate((k) => document.getElementById(k).disabled, kind === 'bluff' ? 'm-bluff' : 'm-oneshot'); if (dis) { await p.keyboard.press('Escape'); return false; }
+    await p.click(kind === 'bluff' ? '#m-bluff' : '#m-oneshot'); await free(); return true; };
   for (let guard = 0; guard < 60; guard++) {
     await myTurn();
     const st = await p.evaluate(() => { const m = __gm.game.match; return { over: m.is_over(), ask: m.ask && m.first === 0, second: m.second === 0, point: m.point[0], blocked: m.blocked, found: m.point_found[0], avail: [0, 1, 2].filter(c => m.hands[0][c] > 0), info: m.info }; });
     if (st.over) break;
     if (st.ask) {
-      if (!polyUsed && await p.evaluate(() => __gm.game.match.left.detector[0] > 0)) { await click(item('polygraph')); polyUsed = true; await p.waitForTimeout(800); await p.screenshot({ path: `${OUT}/04_polygraph.png` }); }
+      if (!polyUsed && await p.evaluate(() => __gm.game.match.left.detector[0] > 0)) { await click(item('polygraph')); polyUsed = true; await free(); await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/04_polygraph.png` }); }
       await p.click('#b-pass'); await p.waitForTimeout(300); continue;
     }
+    if (st.second && cheated && !oneshot && !st.blocked) {   // v1.4.0 1회용 속임수 through the menu on a non-point object
+      const s = [0, 1, 2, 3, 4].find(i => i !== st.point);
+      if (await menu(s, 'oneshot')) { await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/03b_oneshot.png` });
+        const r = await p.evaluate(() => { const m = __gm.game.match; return { c: m.cheated, sp: m.oneshot_spot, peek: !document.getElementById('peek').hidden }; });
+        ok(r.c && r.sp === s && r.peek, `oneshot via the menu on spot ${s} → peek (got ${JSON.stringify(r)})`); oneshot = true;
+        const info = await p.evaluate(() => __gm.game.match.info); const win = [1, 2, 0][info]; await click(card(st.avail.includes(win) ? win : st.avail[0])); rounds++; continue; }
+    }
     if (st.second && !cheated && !st.blocked && !st.found) {
-      await click(cell(0, st.point)); await p.waitForTimeout(1600);
+      await click(cell(0, st.point)); await free(); await p.waitForTimeout(300);
       const peek = await p.evaluate(() => __gm.game.match.cheated && !document.getElementById('peek').hidden);
       ok(peek, 'cheat on my point object → peek'); cheated = true;
-      for (let s = 0; s < 5; s++) if (s !== st.point) await click(cell(0, s));
+      ok(await p.evaluate(() => { const m = __gm.game.match; return __gm.game.cells.filter(c => c.seat === 0 && c.spot === m.point[0]).length === 1; }), 'my point cell exists (engraved)');
+      for (let s = 0; s < 5; s++) if (s !== st.point) await menu(s, 'bluff');
       const n = await p.evaluate(() => __gm.game.match.marks.length);
       bluffRefused = n <= 3; ok(n === 3, 'cheat + 딴짓 = 3 marks max (got ' + n + ')');
       await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}/03_marks.png` });
@@ -80,7 +97,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   }
   const end = await p.evaluate(() => ({ over: __gm.game.match.is_over(), shown: !document.getElementById('match-over').hidden, hp: __gm.game.match.hp }));
   ok(end.over && end.shown, `match ended with result overlay (hp ${end.hp})`);
-  ok(polyUsed, 'polygraph used in a lost round'); ok(cheated, 'cheated at least once');
+  ok(polyUsed, 'polygraph used in a lost round'); ok(cheated, 'cheated at least once'); ok(oneshot, '1회용 속임수 used once');
   await p.screenshot({ path: `${OUT}/05_end.png` });
   ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
   console.log(`[TEST] e2e_play pass=${pass} fail=${fail} rounds=${rounds}`);

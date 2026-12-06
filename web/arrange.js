@@ -1,4 +1,7 @@
-// VERSION: v1.3.0 — 2026-12-06 — board rows seen from the player (tall objects at the back on both boards, rows_seen_from_player)
+// VERSION: v1.4.0 — 2026-12-06 — my board moves to the row near the table centre and my 3 right-hand items to the row near me
+//   (board.player_board_near_centre — user "내 물건도 큰 물건을 뒤쪽에": from my seat the low items are in front, the tall board
+//   objects behind them; the opponent side is unchanged: its board on its far row, its items near the centre)
+// v1.3.0 — 2026-12-06 — board rows seen from the player (tall objects at the back on both boards, rows_seen_from_player)
 // v0.8.0 — 2026-12-05 — opponent side mirrored (symmetric with the player across the table centre line);
 //   paper tags + status badge plates removed everywhere (user: "아이템별 종이태그, 상태 표시 나무판 없애기 … 아이템 위치는 상대,나 대칭으로")
 // v0.7.0 — 2026-12-05 — table re-arrangement + wooden board (data/table_arrangement.json)
@@ -38,12 +41,15 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
   for (const owner of ['opponent', 'player']) {
     // plain slots keep their legacy position and markers
     const mir = owner === 'opponent' && arr.mirror_opponent !== false;
+    // v1.4.0: the player's right-hand rows swap (board ↔ items) when board.player_board_near_centre
+    const near = owner === 'player' && arr.board.player_board_near_centre;
+    const legacyKey = (k) => mir || (near && k.startsWith('right_')) ? flipRow(k) : k;
     for (const [key, prop] of Object.entries(arr.slots)) {
-      const s = byId[`${owner}_${mir ? flipRow(key) : key}`];
+      const s = byId[`${owner}_${legacyKey(key)}`];
       slots.push({ ...s, id: `${owner}_${key}`, prop, base_y: top, legacy_id: s.id });
     }
     // board cells: x of the replaced slots, two rows around the replaced row's centre
-    const rep = board.replaces.map(k => byId[`${owner}_${mir ? flipRow(k) : k}`]);
+    const rep = board.replaces.map(k => byId[`${owner}_${legacyKey(k)}`]);
     const cz = rep[0].position[2], cx = rep.reduce((a, s) => a + s.position[0], 0) / rep.length;
     for (const [key, prop] of Object.entries(board.cells)) {
       const [, r, c] = key.match(/r(\d)c(\d)/).map(Number);
@@ -87,7 +93,7 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
     moved.push(`${s.prop}:${src.id.replace(/^(opponent|player)_/, '')}→${s.id.replace(/^(opponent|player)_/, '')}`);
   }
   log('ARRANGE', { version: arr.version, slots: slots.length, item_slots: slots.filter(s => s.prop).length, empty: slots.filter(s => !s.prop).map(s => s.id).join(','),
-    board_cells: slots.filter(s => s.cell).length, moved: moved.length, removed_meshes: removed.length, opponent: arr.mirror_opponent !== false ? 'mirrored' : 'same rows', tags_badges: 'removed', board_rows: board.rows_seen_from_player ? 'seen_from_player (tall at back)' : 'mirrored',
+    board_cells: slots.filter(s => s.cell).length, moved: moved.length, removed_meshes: removed.length, opponent: arr.mirror_opponent !== false ? 'mirrored' : 'same rows', tags_badges: 'removed', board_rows: board.rows_seen_from_player ? 'seen_from_player (tall at back)' : 'mirrored', my_board: board.player_board_near_centre ? 'near the centre (items in front of it)' : 'near me',
     back_row: Object.entries(board.cells).filter(([k, p]) => k.startsWith('r1') && p).map(([, p]) => p).join('/') });
   log('ARRANGE', { moved: [...new Set(moved)].join(' ') }, 'DEBUG');
   return { slots };
