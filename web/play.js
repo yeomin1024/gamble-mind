@@ -2080,7 +2080,7 @@ function activeLabel(width) {
 let redCellLogged = false;
 function redCell(x, w, h, fill) {
   const im = lineKitRef?.img('markBlood');
-  if (!redCellLogged) { redCellLogged = true; (im ? console.info : console.warn)(`[GAME] [${new Date().toISOString()}] cell_mark look=${im ? 'texture mark_blood_paint.jpg ' + im.naturalWidth + 'x' + im.naturalHeight : 'FALLBACK flat red (markBlood image missing)'}`); }
+  if (!redCellLogged) { redCellLogged = true; (im ? console.info : console.warn)(`[GAME] [${new Date().toISOString()}] step=cell_mark look=${im ? 'texture mark_blood_paint.jpg ' + im.naturalWidth + 'x' + im.naturalHeight : 'FALLBACK flat red (markBlood image missing)'}`); }
   const m = 5, bw = 16; x.save();
   if (!fill) {   // clip to the frame ring only
     x.beginPath(); x.rect(m, m, w - 2 * m, h - 2 * m); x.rect(m + bw, m + bw, w - 2 * (m + bw), h - 2 * (m + bw)); x.clip('evenodd');
