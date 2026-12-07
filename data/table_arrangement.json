@@ -38,12 +38,12 @@
   "cells": {
    "r1c1": "cigarette_pack",
    "r1c2": "notebook",
-   "r1c3": null,
+   "r1c3": "clock",
    "r2c1": "glass",
    "r2c2": "bottle",
    "r2c3": "lighter"
   },
-  "empty_cell_reason": "the request names 6 cells but only 5 items are left for the board (glass, bottle, cigarette pack, lighter, notebook)",
+  "empty_cell_reason": "v1.12.0 (user 2026-12-07 '남은 물건에 자리에 시계 물건 추가'): the 6th cell holds a twin-bell alarm clock (code-built, items.js buildClock) — no empty cell left (before: 5 items for 6 cells)",
   "rows_seen_from_player": true,
   "tall_back_note": "v1.3.0 (user 2026-12-06: '6개 물건 중 술잔, 술병, 큰 물건을 앞쪽에 놓으면 뒷물건이 안보이니까 그런건 뒤쪽에 놓고'): the tall objects (glass 14 cm, bottle 24 cm, lighter 16 cm) take row 1, the low ones (cigarette pack 2.5 cm, notebook 2 cm) row 2. With rows_seen_from_player the board rows are NOT mirrored for the opponent: row 1 is the row farther from the player's eye on both boards, so nothing tall stands in front of a low object in the player's view.",
   "player_board_near_centre": false,
@@ -55,7 +55,7 @@
     "r1c3": "lighter",
     "r2c1": "cigarette_pack",
     "r2c2": "notebook",
-    "r2c3": null
+    "r2c3": "clock"
    }
   },
   "cells_note": "v1.6.0 (user '술잔, 술병 라이터 아랫줄로 옮겨'): on MY board the glass / bottle / lighter take row 2 (the row nearer to me, the lower row on screen) and the cigarette pack / notebook row 1. The opponent board keeps the v1.3.0 cells (tall objects on its far row, so from my seat they never hide its low objects)."
@@ -77,9 +77,10 @@
   "bottle",
   "lighter",
   "cigarette_pack",
-  "notebook"
+  "notebook",
+  "clock"
  ],
- "spots_note": "v1.6.0: the 5 cheat places in game order (spot index 0–4) — no longer the order of board.cells, because the two boards now hold different cells",
+ "spots_note": "v1.6.0: the 5 cheat places in game order (spot index 0–4; v1.12.0 + clock = spot 5) — no longer the order of board.cells, because the two boards now hold different cells",
  "compact": {
   "table_scale_z": 0.85,
   "row_z": [

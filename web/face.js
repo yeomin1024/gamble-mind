@@ -1,4 +1,6 @@
-// VERSION: v1.11.0 — 2026-12-07 — lookAway(on): the face turns round (155°) while my 경보 스위치 rings, eased back after
+// VERSION: v1.12.0 — 2026-12-07 — 'pant' expression (grin gone, mouth open, chin drops) + setHealth(frac): ≤50 % HP panting
+//   (not smiling), ≤25 % pain face + hard fast panting · lookAt(point) / lookFront(): the face turns toward what it uses
+// v1.11.0 — 2026-12-07 — lookAway(on): the face turns round (155°) while my 경보 스위치 rings, eased back after
 // v1.9.0 — 2026-12-06 — idle life (breathing, slow head turn/tilt, an occasional small twitch) + two expressions as morph
 //   targets that warp the picture itself: 'dread' (grin corners sag, inner brows rise, sockets widen) and 'pain' (sockets squeeze,
 //   brows drop, the grin stretches into a grimace, the nose wrinkles) — play.js sets them through setExpr() around a shock
@@ -42,6 +44,16 @@ export const FACE = {
       [0.50, 0.70, 0.18, 0.05, 0, 0.012, 0],                                                   // the grin flattens
       [0.40, 0.31, 0.07, 0.05, 0.004, -0.022, 0], [0.62, 0.31, 0.07, 0.05, -0.004, -0.022, 0], // inner brows rise
       ['pull', 0.30, 0.42, 0.11, 0.08, -0.18, -0.22], ['pull', 0.72, 0.42, 0.11, 0.08, -0.18, -0.22],   // sockets widen
+    ],
+    // v1.12.0 panting (user "생명력 50%이하면 헐떡거리는 걸(웃는표정아님)로"): the grin is pulled flat and down, the mouth hangs
+    //   open (upper lip up, lower lip + chin down), inner brows up a little (tired) — animated open/close by setHealth()
+    pant: [   // (v1.12.0 checked on the image: grin corners at u 0.15 / 0.85, v 0.63 — they must come well down to stop reading as a smile)
+      [0.15, 0.64, 0.10, 0.09, 0.04, 0.12, 0], [0.85, 0.64, 0.10, 0.09, -0.04, 0.12, 0],     // grin corners down + in
+      [0.30, 0.68, 0.10, 0.07, 0.015, 0.06, 0], [0.70, 0.68, 0.10, 0.07, -0.015, 0.06, 0],  // the rest of the grin curve down
+      ['pull', 0.50, 0.72, 0.30, 0.10, 0.25, 0],                                              // the mouth narrows (a gasp, not a grin)
+      [0.50, 0.64, 0.12, 0.03, 0, -0.015, 0.003],                                             // upper lip up
+      [0.50, 0.84, 0.22, 0.08, 0, 0.05, -0.006], [0.50, 0.95, 0.25, 0.08, 0, 0.035, 0],      // jaw + chin drop (mouth hangs open)
+      [0.40, 0.31, 0.07, 0.05, 0.003, -0.012, 0], [0.62, 0.31, 0.07, 0.05, -0.003, -0.012, 0], // inner brows up (tired)
     ],
     pain: [
       ['pull', 0.30, 0.42, 0.12, 0.09, 0.15, 0.55], ['pull', 0.72, 0.42, 0.12, 0.09, 0.15, 0.55],     // eyes squeezed shut-ish
@@ -94,7 +106,8 @@ export function buildFloatingFace(imgs, makeTex, log, cfg = FACE) {
   const want = Object.fromEntries(exprNames.map(n => [n, 0])), cur = { ...want }, idx = Object.fromEntries(exprNames.map((n, i) => [n, i]));
   for (const mm of [front, back]) mm.morphTargetInfluences = exprNames.map(() => 0);
   const baseCol = front.material.color.clone(), painCol = new THREE.Color('#9a7c74');
-  let lastT = null, twitchAt = 3, twitch = 0, tw = [0, 0], away = 0, awayWant = 0;   // v1.11.0 away: 0 = facing me · 1 = turned round (경보)
+  let lastT = null, twitchAt = 3, twitch = 0, tw = [0, 0], away = 0, awayWant = 0;
+  let hp = 1, look = [0, 0], lookWant = [0, 0];   // v1.12.0 health fraction · look yaw / pitch (rad, + = toward +x / down)   // v1.11.0 away: 0 = facing me · 1 = turned round (경보)
   g.userData.inner = inner;
   const L = new THREE.PointLight(cfg.light.color, cfg.light.intensity, cfg.light.range, 2); L.position.set(...cfg.light.at); L.name = 'opponent_face_light'; g.add(L);
   log('BUILD', { step: 'opponent_face', size_m: `${cfg.width}x${cfg.height}x${cfg.depth}`, verts: p.count, relief_bumps: cfg.bumps.length, alpha: imgs.alpha ? 'image' : 'none', tone: 'source tones, scars painted', self_light: cfg.self ?? 0 });
@@ -106,20 +119,35 @@ export function buildFloatingFace(imgs, makeTex, log, cfg = FACE) {
     /** v1.11.0 경보 스위치: the face turns round to look behind (true) and comes back (false), eased ~0.6 s */
     lookAway(on) { awayWant = on ? 1 : 0; log('FACE', { step: 'look_away', on: !!on, turn_deg: on ? 155 : 0 }); },
     get away() { return away; },
+    /** v1.12.0 health 0..1 → >50 % calm · ≤50 % panting (no grin) · ≤25 % pain face + hard, fast panting */
+    setHealth(f) { const was = hp > 0.5 ? 'calm' : hp > 0.25 ? 'panting' : 'pain_panting'; hp = THREE.MathUtils.clamp(f, 0, 1);
+      const now = hp > 0.5 ? 'calm' : hp > 0.25 ? 'panting' : 'pain_panting'; if (now !== was) log('FACE', { step: 'health_face', hp: +hp.toFixed(2), face: now }); },
+    get healthFace() { return hp > 0.5 ? 'calm' : hp > 0.25 ? 'panting' : 'pain_panting'; },
+    /** v1.12.0 turn toward a world point (an item it uses, an object it picks up) / back to me */
+    lookAt(p) { const lp = g.worldToLocal(p.clone()), h = Math.hypot(lp.x, lp.z) || 1e-3;
+      lookWant = [THREE.MathUtils.clamp(Math.atan2(lp.x, lp.z), -0.5, 0.5), THREE.MathUtils.clamp(Math.atan2(-lp.y, h), -0.3, 0.3)];   // a glance: the flat face image reads badly past ~30° (checked in screenshots)
+      log('FACE', { step: 'look_at', yaw: +lookWant[0].toFixed(2), pitch: +lookWant[1].toFixed(2) }, 'DEBUG'); },
+    look(yaw, pitch) { lookWant = [yaw, pitch]; },
+    lookFront() { lookWant = [0, 0]; },
+    get lookNow() { return look.slice(); },
     get expr() { return { ...cur }; },
     update(t) {
       const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
       const I = cfg.idle || {}, rate = g.userData.exprRate || 4;
-      for (const k of exprNames) { cur[k] += THREE.MathUtils.clamp(want[k] - cur[k], -rate * dt, rate * dt); front.morphTargetInfluences[idx[k]] = back.morphTargetInfluences[idx[k]] = cur[k]; }
+      // v1.12.0 health overlay: panting opens/closes the mouth on the breath; at ≤25 % a held pain face on top
+      const panting = hp <= 0.5, hard = hp <= 0.25, bw = hard ? 9.5 : 6.5, breath = 0.5 + 0.5 * Math.sin(t * bw);
+      const extra = { pant: panting ? (hard ? 0.75 + 0.25 * breath : 0.6 + 0.4 * breath) : 0, pain: hard ? 0.55 : 0 };
+      for (const k of exprNames) { cur[k] += THREE.MathUtils.clamp(want[k] - cur[k], -rate * dt, rate * dt); front.morphTargetInfluences[idx[k]] = back.morphTargetInfluences[idx[k]] = Math.max(cur[k], extra[k] || 0); }
+      for (let i = 0; i < 2; i++) look[i] += THREE.MathUtils.clamp(lookWant[i] - look[i], -2.4 * dt, 2.4 * dt);
       // idle life: breathing (scale), slow drifting head turn / nod / tilt, and now and then a small twitch
       if (t >= twitchAt) { twitch = 1; tw = [(Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2]; twitchAt = t + 3 + Math.random() * 5; }
       twitch = Math.max(0, twitch - dt * 5);
-      const br = 1 + Math.sin(t * 1.6) * (I.breathe || 0), tk = twitch * twitch * (I.twitch || 0), pain = cur.pain || 0;
+      const br = panting ? 1 + (breath - 0.5) * (hard ? 0.07 : 0.045) : 1 + Math.sin(t * 1.6) * (I.breathe || 0), tk = twitch * twitch * (I.twitch || 0), pain = Math.max(cur.pain || 0, extra.pain);   // v1.12.0 heaving breath when hurt
       inner.scale.set(br, br, 1 + (br - 1) * 2);
-      inner.position.y = Math.sin(t * 0.9) * cfg.bob;
+      inner.position.y = Math.sin(t * 0.9) * cfg.bob + (panting ? (breath - 0.5) * (hard ? 0.022 : 0.014) : 0);
       away += THREE.MathUtils.clamp(awayWant - away, -1.8 * dt, 1.8 * dt); const aw = away * away * (3 - 2 * away);
-      inner.rotation.y = Math.sin(t * 0.31) * (I.yaw || 0) + Math.sin(t * 0.83) * (I.yaw || 0) * 0.3 + tw[0] * tk + aw * 2.7;   // + the turn round
-      inner.rotation.x = Math.sin(t * 0.47 + 1) * (I.pitch || 0) + tw[1] * tk * 0.6 - (cur.dread || 0) * 0.08;   // dread: the chin drops a little
+      inner.rotation.y = Math.sin(t * 0.31) * (I.yaw || 0) + Math.sin(t * 0.83) * (I.yaw || 0) * 0.3 + tw[0] * tk + aw * 2.7 + look[0];   // + the turn round + v1.12.0 look
+      inner.rotation.x = Math.sin(t * 0.47 + 1) * (I.pitch || 0) + tw[1] * tk * 0.6 - (cur.dread || 0) * 0.08 + look[1] + (panting ? (breath - 0.5) * 0.05 : 0);   // dread: the chin drops a little · look pitch · the head heaves
       inner.rotation.z = Math.sin(t * 0.53) * (I.roll || 0) + (Math.random() - 0.5) * 0.06 * pain;            // pain: a shiver on top of the head jolt
       front.material.color.copy(baseCol).lerp(painCol, pain * 0.6);
     } };

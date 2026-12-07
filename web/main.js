@@ -1,4 +1,5 @@
-// VERSION: v1.11.0 — 2026-12-07 — game gets outline({ blue, yellow, red }) from the post pass (breathing outlines instead of line frames)
+// VERSION: v1.12.0 — 2026-12-07 — opponent helmet sits lower (rest y face+0.22h → +0.13h) · actors.seatEye for the object scenes
+// v1.11.0 — 2026-12-07 — game gets outline({ blue, yellow, red }) from the post pass (breathing outlines instead of line frames)
 // v1.10.0 — 2026-12-06 — __gm.stepDt test hook (fixed game step per frame) + __gm.face; taser aim view lives in play.js
 // v1.9.0 — 2026-12-06 — shock staging: hud.black(v, core, blur) cut-to-black layer (#black) + canvas blur while my sight returns; the face goes to play.js (expressions)
 // v1.8.0 — 2026-12-06 — clipping on (table slot), game camera focus blend (play.js focus), helmet sized from the bigger face
@@ -47,7 +48,7 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.11.0';
+export const VERSION = 'v1.12.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -269,7 +270,7 @@ async function main() {
     helmets[0] = makeHelmet('player', himg, texOf, { rest: [SEAT.eye[0], SEAT.eye[1] - 0.005, SEAT.eye[2] - 0.04],   // v1.9.0 rim at eye level: rim band + straps frame the top of my view while it is on
       lift: 0.8, ceiling: ceil, r: 0.2, spark: 0.25, front: -1, faceDepth: 0.12, faceArcs: false }, log);   // sparks right at my eye: small
     const fp = oppFace?.ok ? oppFace.group.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, 1.55, -1.1);
-    helmets[1] = makeHelmet('opponent', himg, texOf, { rest: [fp.x, fp.y + FACE.height * 0.22, fp.z - 0.03], lift: 0.8, ceiling: ceil, r: FACE.width * 0.61, front: 1, faceDepth: FACE.depth + 0.04 }, log);   // v1.8.0 sized from the (bigger) face
+    helmets[1] = makeHelmet('opponent', himg, texOf, { rest: [fp.x, fp.y + FACE.height * 0.13, fp.z - 0.03], lift: 0.8, ceiling: ceil, r: FACE.width * 0.61, front: 1, faceDepth: FACE.depth + 0.04 }, log);   // v1.8.0 sized from the (bigger) face · v1.12.0 "전기 모자 위치 좀 더 내리기": rest 0.22 → 0.13 of the face height (−0.067 m)
     for (const h of helmets) scene.add(h.root);
   } catch (e) { log('BUILD', { step: 'shock_helmet', result: 'failed', error: e.message, next: 'zaps play without helmets' }, 'WARNING'); }
   // v1.6.0 big TV on the left wall showing camera B's feed (tv.js)
@@ -345,7 +346,7 @@ async function main() {
   let gameMode = (() => { try { return localStorage.getItem('gm_mode') === 'rps' ? 'rps' : 'dice'; } catch (_) { return 'dice'; } })();
   let hlFn = () => {}, olFn = () => {};   // set once the post pass exists (v1.3.0 blue hover glow · v1.11.0 outlines blue/yellow/red)
   const game = makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, lineKit, mode: gameMode, setDark: (k) => { dark = k; }, highlight: (l) => hlFn(l), outline: (g) => olFn(g),
-    actors: { hands: handsActor, opp: oppActor, scene, helmets, face: oppFace?.ok ? oppFace : null } });
+    actors: { hands: handsActor, opp: oppActor, scene, helmets, face: oppFace?.ok ? oppFace : null, seatEye: SEAT.eye.slice() } });
   // v1.4.0 automatic view (user 2026-12-06 "아이템이나 물건 선택할 수 있을 때 자동으로 테이블 전체 시점으로 변경되도록 하고 그 외 나머지는
   //   원래 시점으로"): the whole-table view while game.choosing (a usable item/object/dial frame is on, a target is being picked, or
   //   the judge question), the seat view otherwise. Changes only on a state edge held 0.35 s, so a drag in between is kept.

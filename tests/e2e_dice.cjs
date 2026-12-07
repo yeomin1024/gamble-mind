@@ -1,4 +1,5 @@
-// VERSION: v1.7.0 — 2026-12-06 — same 404 rule as e2e_play (pending ChatGPT images only)
+// VERSION: v1.12.0 — 2026-12-07 — result zoom on the dice
+//  v1.7.0 — 2026-12-06 — same 404 rule as e2e_play (pending ChatGPT images only)
 // v1.5.0 — 2026-12-06 — cheat wait 20 → 45 s: the hand now picks the object up and puts it back before the peek (≈3 s at 60 fps,
 //   7 s in headless at 4 fps)
 // v1.4.0 — 2026-12-06 — waits for the 합선기 hand scene before rolling; automatic view off (stable click positions)
@@ -69,6 +70,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok(!(await p.isHidden('#match-over')), 'match ended with result overlay');
   ok(cheated, 'cheated at least once');
   { const pend = logs.filter(l => /pending_chatgpt=/.test(l)).map(l => (l.match(/pending_chatgpt=(\S+)/) || [])[1] || '').join(','); const bad = nf.filter(u => !(/^\/assets\/textures\/[\w-]+\.jpg$/.test(u) && pend.includes(u.split('/').pop().replace('.jpg', '')))); ok(bad.length === 0, `404 only for images pending ChatGPT (${nf.length} pending 404s) ${bad.slice(0, 3).join(' ')}`); }
+  ok(logs.some(l => /step=result_zoom what=dice at=/.test(l)) && logs.some(l => /step=result_zoom what=dice view=back/.test(l)), 'v1.12.0 result: view zooms on the dice, then back');
   ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
   fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n'));
   console.log(`[TEST] e2e_dice pass=${pass} fail=${fail} rounds=${rounds}`);

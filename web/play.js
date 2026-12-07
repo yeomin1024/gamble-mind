@@ -1,4 +1,9 @@
-// VERSION: v1.11.0 — 2026-12-07 — (user 2026-12-07) what can be chosen = a slowly breathing BLUE outline on the thing itself
+// VERSION: v1.12.0 — 2026-12-07 — (user 2026-12-07) board object scenes for both seats without hands: 술잔 to the mouth + tipped
+//   (my view tilts up / the opponent lifts its chin) · 술병 pours an amber stream into its board's glass · 라이터 to the face, flame,
+//   smoke · 담뱃갑 a cigarette slides out and back · 수첩 opened, 3 pages turned · 시계 (new 6th cell) lifted and looked at ·
+//   marbled notebook cover image · my sticker object shows 「!」 · result zoom on the played cards / dice, then back · the
+//   opponent's face looks at the item it uses · opponent face health (≤50 % panting, ≤25 % pain + panting)
+// v1.11.0 — 2026-12-07 — (user 2026-12-07) what can be chosen = a slowly breathing BLUE outline on the thing itself
 //   (items, board objects, my cards, cup, dial — the line frames are hidden) · in use = a breathing YELLOW outline + "USE" label
 //   (was a yellow line + ACTIVE) · 합선기 chosen card = RED outline · hover = the thing rises 2.2 cm in place (no glow) · 테이저건:
 //   no light is added at the shot any more (the shader recompile froze the flight), slower bigger round with a trail · 돋보기 and
@@ -71,7 +76,7 @@ import { log } from './log.js';
 import { GambleMatch, AiBrain, Phase, RULES, CARD_NAMES, CARD_KEYS, WHY_TEXT, DICE, MODE_NAMES } from './rules.js';
 import { CUP, DIE_SIZE } from './dice.js';
 
-const SPOT_KO = { glass: '술잔', bottle: '술병', cigarette_pack: '담뱃갑', lighter: '라이터', notebook: '수첩' };
+const SPOT_KO = { glass: '술잔', bottle: '술병', cigarette_pack: '담뱃갑', lighter: '라이터', notebook: '수첩', clock: '시계' };   // v1.12.0 + 시계
 const ITEM_INFO = {
   device_detector: ['탐지기', '밝혀내기 — 내가 먼저 내고 진 판마다(계속 쓸 수 있음), 상대 나무판 물건 하나를 골라 검사합니다. 진짜 속임수면 그 판은 무효(같은 판 다시)이고 상대는 그 뒤로 그 포인트로 속임수를 못 씁니다.'],
   magnifier: ['돋보기', '집중조사 — 내가 먼저 낼 때(카드 고르기 전) 상대 나무판 한 칸을 지켜봅니다. 그 칸에 「!」가 뜨면 진짜 속임수인지 딴짓인지 바로 압니다.'],
@@ -135,6 +140,14 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     dashes.push(D); return D;
   };
   let itemOutlinesHidden = 0, notebookTinted = 0;
+  let nbArt = null;   // v1.12.0 one shared material for both board notebooks' marbled cover
+  function notebookArt() {
+    if (nbArt) return nbArt;
+    const t = new THREE.TextureLoader().load('assets/textures/prop_notebook_cover_marble.jpg', () => log('TEXTURE', { step: 'notebook_cover', file: 'prop_notebook_cover_marble.jpg', loaded: true }),
+      undefined, () => log('TEXTURE', { step: 'notebook_cover', file: 'prop_notebook_cover_marble.jpg', loaded: false, next: 'check assets/textures' }, 'WARNING'));
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    return (nbArt = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, metalness: 0, name: 'notebook_cover_marble' }));
+  }
   // v1.6.0 spots by prop (arrangement.spots): the two boards hold different cells now, the cheat place index is the object's
   const spotProps = arrangement.spots || Object.values(arrangement.board.cells).filter(Boolean);
   const spotNames = spotProps.map(p => SPOT_KO[p] || p);
@@ -164,8 +177,13 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       mm.rotation.x = -Math.PI / 2;   // drawn upright for the player (opponent cells hold the player's own notes)
       mm.position.set(s.position[0], s.base_y + 0.0022, s.position[2]); mm.name = s.id + '_mark'; mm.renderOrder = 2; table.add(mm);
       c.canvas = cv; c.tex = tex; c.markMesh = mm; c.frame = makeFrame(s, s.base_y, w, d); c.found = null; c.gone = false;
-      // v1.4.0 "수첩 나무판이랑 구분되도록": the board notebook gets an oxblood-red cover + brighter paper (was brown leather on brown wood)
-      for (const o of ms) if (/_notebook_cover$/.test(o.name)) { o.material = o.material.clone(); o.material.color.set('#c2362a'); o.material.name = 'leather_worn_red'; notebookTinted++; }
+      // v1.12.0 (user "수첩 다른 텍스처 이미지로 변경(나무판이랑 구분안됨)"): the v1.4.0 oxblood-red leather still read as the dark wood
+      //   under the room light → a black-and-white marbled composition-book cover (assets/textures/prop_notebook_cover_marble.jpg:
+      //   black spine strip, cream label) on top of a near-black cover board, cream paper edges
+      for (const o of ms) if (/_notebook_cover$/.test(o.name)) {
+          o.material = new THREE.MeshStandardMaterial({ color: '#1a1a1c', roughness: 0.8, metalness: 0, name: 'notebook_cover_board' });
+          o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, art = new THREE.Mesh(new THREE.PlaneGeometry(b.max.x - b.min.x - 0.002, b.max.z - b.min.z - 0.002), notebookArt());
+          art.rotation.x = -Math.PI / 2; art.position.set((b.min.x + b.max.x) / 2, b.max.y + 0.0005, (b.min.z + b.max.z) / 2); art.name = o.name + '_art'; art.receiveShadow = true; o.add(art); notebookTinted++; }
         else if (/_notebook_paper$/.test(o.name)) { o.material = o.material.clone(); o.material.color.set('#fff4dc'); o.material.emissive?.set('#2a2418'); }
       // '!' sprite over the object
       c.bang = makeBang(); const bb = new THREE.Box3(); for (const m of ms) bb.expandByObject(m);
@@ -309,12 +327,14 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   const dialFrame = (() => { const bb = new THREE.Box3(); for (const o of dialMeshes) bb.expandByObject(o); const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
     const lc = table.worldToLocal(c.clone()); return makeFrame({ id: 'stake_dial', position: [lc.x, 0, lc.z] }, table.worldToLocal(new THREE.Vector3(0, bb.min.y, 0)).y + 0.002, sz.x + 0.05, sz.z + 0.05); })();
   for (const n of ['stock_screen', 'life_screen']) for (const m of meshesOf(n)) { hitList.push(m); hitInfo.set(m, { kind: n }); }
-  log('GAME', { step: 'map', notebook_cover: notebookTinted ? 'red (' + notebookTinted + ')' : 'not found', dial_meshes: dialMeshes.length, item_outline_meshes_hidden: itemOutlinesHidden, flash_frames: frames.length, engraving: 'my point only', items: items.length, cells: cells.length, spots: spotNames.join('/'), card_meshes: racks.map(r => r.cards.flat().length).join('/'), hit_meshes: hitList.length });
+  log('GAME', { step: 'map', notebook_cover: notebookTinted ? 'marbled (' + notebookTinted + ')' : 'not found', dial_meshes: dialMeshes.length, item_outline_meshes_hidden: itemOutlinesHidden, flash_frames: frames.length, engraving: 'my point only', items: items.length, cells: cells.length, spots: spotNames.join('/'), card_meshes: racks.map(r => r.cards.flat().length).join('/'), hit_meshes: hitList.length });
 
   // ---------- small timeline (the engine waits while anything here runs) ----------
   let now = 0; const tweens = [], timers = [];
-  const sleep = (s) => new Promise(r => timers.push({ at: now + s, r }));
-  const tween = (dur, fn, ease = (k) => k * k * (3 - 2 * k)) => new Promise(r => { const t0 = now; tweens.push({ t0, dur, fn, ease, r }); fn(0); });
+  const sleep = (s) => new Promise(r => timers.push({ at: now + (s > 0 ? s : 0), r }));   // v1.12.0 NaN / negative = next frame (never a wait for ever)
+  const tween = (dur, fn, ease = (k) => k * k * (3 - 2 * k)) => new Promise(r => { const t0 = now;
+    if (!(dur > 0)) log('GAME', { step: 'tween_bad_duration', dur: String(dur), at: (new Error().stack || '').split('\n')[2]?.trim() }, 'WARNING');
+    tweens.push({ t0, dur, fn, ease, r }); try { fn(0); } catch (e) { log('GAME', { step: 'tween_error', error: e.message, when: 'start' }, 'ERROR'); } });
   // presentation queue: one step at a time; a new match bumps `gen` so steps of the old match are dropped
   let busy = 0, gen = 0, queue = Promise.resolve();
   const enqueue = (f) => { const g0 = gen; busy++; queue = queue.then(async () => { try { if (g0 === gen) await f(); } catch (e) { log('GAME', { step: 'present', error: e.message, stack: (e.stack || '').split('\n')[1] }, 'ERROR'); } finally { if (g0 === gen) busy--; } }); };
@@ -446,6 +466,16 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   let focus = null;
   const focusOn = (pos, target, fov, why) => { focus = { pos: pos.toArray(), target: target.toArray(), fov, why }; };
   const focusOff = () => { focus = null; };
+  // v1.12.0 (user "결과 확인 시 결과 카드 쪽으로 시점 확대후 테이블 시점으로"): at the reveal the view closes in on the result (both played
+  //   cards / both dice), from my side and above, then goes back to the table view
+  function resultZoom(pts, what) {
+    if (!pts.length) return false;
+    const M = pts.reduce((a, p) => a.add(p), V3(0, 0, 0)).multiplyScalar(1 / pts.length), span = pts.length > 1 ? pts[0].distanceTo(pts[pts.length - 1]) : 0.2;
+    const back = Math.max(0.45, span * 0.9);
+    focusOn(M.clone().add(V3(0, back * 1.05, back * 0.85)), M, 46, 'result: ' + what);
+    log('GAME', { step: 'result_zoom', what, at: M.toArray().map(v => +v.toFixed(2)).join(','), span_m: +span.toFixed(2) });
+    return true;
+  }
   // v1.10.0 테이저건 (user "테이저건 세워서 상대 조준해서 쏘고 하얀줄기 같은거 삭제하고 작은 물체(전기충격)가 발사되도록 하라니까"):
   //   the gun is raised upright like a pistol (grip down, barrel level) in front of the shooter, aims at the target, recoils, and
   //   ONE small electric round flies out — a dark slug with a crackling blue tip, no wires — and bursts on the target
@@ -642,7 +672,14 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       }
     }
   }
+  // v1.12.0 (user "상대는 아이템 사용시 그쪽 방향 쳐다보기"): the face turns toward the item first, back to me after the scene
+  //   (not for 합선기 — its use stays hidden from me; the taser turns back to me before it aims)
   async function oppScene(skill, it, ev) {
+    const look = FACE && it && !it.gone && skill !== 'swap';
+    if (look) { const p = boxOf(it.meshes).getCenter(V3(0, 0, 0)); FACE.lookAt(p); log('GAME', { step: 'opp_look_item', item: it.prop, at: p.toArray().map(v => +v.toFixed(2)).join(',') }); await sleep(0.45); if (skill === 'bluff_limit') FACE.lookFront(); }
+    try { return await oppSceneRun(skill, it, ev); } finally { if (look) FACE.lookFront(); }
+  }
+  async function oppSceneRun(skill, it, ev) {
     log('GAME', { step: 'item_scene', seat: 'opponent', item: it?.prop || skill });
     if (skill === 'detector') {   // the opponent's polygraph comes to MY hand; my open hand rests on its plate
       if (!it) return; const car = carry(it.meshes, it.prop), side = 'R', r0 = car.g.quaternion.clone();
@@ -670,40 +707,158 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     if (t) await t.done();
   }
   // ---- board objects: 딴짓 / 속임수 (same motion; the peek follows for a real cheat) ----
+  // v1.12.0 (user 2026-12-07 "술잔: 얼굴 살짝 들어올리며 마시는 느낌으로 / 술병: 술잔에 따르는 행동 / 라이터: 얼굴쪽으로 가져가서 불피우고
+  //   연기나는 연출 / 담배갑: 담배갑에서 담배 꺼내는 연출 / 수첩: 수첩 넘겨서 보기 / 시계: 들어서 그냥 보기"): the hands are not drawn
+  //   (v1.7.0), so the thing itself moves along a path made for whoever uses it — me: in front of my eye (the view tilts up a little
+  //   for the sip), the opponent: in front of its face (it looks at the thing, lifts its chin to drink). Same scene for both seats,
+  //   the thing always ends on its exact spot (carrier release). Effects are built once (no light is added — no shader recompile).
+  const MY_EYE = actors.seatEye ? V3(...actors.seatEye) : V3(0, 2.18, 1.97);
+  const OBJ_MOTION = { glass: 'to the mouth, tipped, chin up', bottle: 'pours into the glass', lighter: 'to the face, flame, smoke',
+    cigarette_pack: 'a cigarette slides out', notebook: 'opened, pages turned', clock: 'lifted and looked at' };
+  function viewerOf(seat) {
+    if (seat === 0) { const E = MY_EYE.clone(); return { E, toward: V3(0, 0, 1), mouth: E.clone().add(V3(0.02, -0.24, -0.36)), front: E.clone().add(V3(0, -0.42, -0.62)), sip: E.clone().add(V3(0.06, -0.36, -0.36)) }; }   // sip: the glass rises along the bottom edge of my view
+    const F = FACE ? FACE.group.getWorldPosition(V3(0, 0, 0)) : V3(0, 1.56, -1.05);   // the face is ~0.74 m tall: mouth ≈ 0.17 below its centre
+    const mouth = F.clone().add(V3(0, -0.17, 0.4));
+    return { E: F, toward: V3(0, 0, -1), mouth, front: F.clone().add(V3(0, -0.33, 0.55)), sip: mouth.clone().add(V3(0, -0.1, 0.07)) };
+  }
+  /** rotation that tips a thing's up axis toward `dir` (horizontal) by `deg` */
+  const tiltQ = (dir, deg) => new THREE.Quaternion().setFromAxisAngle(UP.clone().cross(dir).normalize(), THREE.MathUtils.degToRad(deg));
+  const boxOf = (ms) => { const b = new THREE.Box3(); for (const o of ms) if (o.visible) b.expandByObject(o); return b; };
+  const PFX = (() => {
+    const flame = glow('#ff9a2a', 0.06), core = glow('#fff3c8', 0.024); flame.visible = core.visible = false; SC.add(flame, core);
+    const sc = document.createElement('canvas'); sc.width = sc.height = 64; const x = sc.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+    gr.addColorStop(0, 'rgba(225,221,214,0.95)'); gr.addColorStop(0.5, 'rgba(190,186,180,0.45)'); gr.addColorStop(1, 'rgba(160,156,150,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    const st = new THREE.CanvasTexture(sc);
+    const smoke = Array.from({ length: 10 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: st, transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; s.renderOrder = 5; SC.add(s); return s; });
+    const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0046, 1, 10, 1, true), new THREE.MeshStandardMaterial({ color: '#e8a050', emissive: '#6a3208', roughness: 0.1, transparent: true, opacity: 0.85, depthWrite: false, name: 'pour_stream' }));
+    stream.name = 'pour_stream'; stream.visible = false; SC.add(stream);
+    const cig = new THREE.Group(); cig.name = 'cigarette';
+    const cp = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, 0.058, 12).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.8, name: 'cigarette_paper' }));
+    const cf = new THREE.Mesh(new THREE.CylinderGeometry(0.0043, 0.0043, 0.022, 12).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#d0843a', roughness: 0.75, name: 'cigarette_filter' }));
+    cp.position.z = 0.011; cf.position.z = -0.029; cig.add(cp, cf); cig.visible = false; SC.add(cig);   // filter end = local −z
+    const pc = document.createElement('canvas'); pc.width = 128; pc.height = 192; const px = pc.getContext('2d');
+    px.fillStyle = '#f6efdc'; px.fillRect(0, 0, 128, 192); px.strokeStyle = 'rgba(70,90,140,0.55)'; px.lineWidth = 1.5;
+    for (let y = 26; y < 192; y += 12) { px.beginPath(); px.moveTo(8, y); px.lineTo(120, y); px.stroke(); }
+    px.strokeStyle = 'rgba(30,30,40,0.7)'; px.lineWidth = 1.2; for (let y = 38; y < 150; y += 24) { px.beginPath(); px.moveTo(14, y); px.bezierCurveTo(40, y - 6, 70, y + 5, 30 + (y % 50) * 1.6, y - 2); px.stroke(); }   // scribbles
+    const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace;
+    const pageMat = new THREE.MeshStandardMaterial({ map: pt, roughness: 0.9, side: THREE.DoubleSide, name: 'notebook_page' });
+    log('BUILD', { step: 'object_fx', flame: 'glow sprites', smoke: smoke.length, stream: 'amber tube', cigarette: 'paper + filter', pages: 'ruled canvas', lights_added: 0 });
+    return { flame, core, smoke, stream, cig, pageMat };
+  })();
+  async function smokePuff(at, sec = 1.9, n = 9, o = {}) {   // o: { size (×), drift (world x per unit rise), tint }
+    const list = PFX.smoke.slice(0, n), t0 = now, sz = o.size || 1, dr = o.drift || 0;
+    for (const s of list) s.material.color.set(o.tint || '#ffffff');
+    list.forEach((s, i) => { s.userData.d = i * 0.12; s.userData.dx = (Math.random() - 0.5) * 0.07; s.userData.dz = (Math.random() - 0.5) * 0.07; });
+    await tween(sec, () => { const t = now - t0; for (const s of list) { const a = (t - s.userData.d) / (sec - 0.9); if (a < 0 || a > 1) { s.visible = false; continue; }
+      s.visible = true; s.position.copy(at).add(V3(s.userData.dx * a * 2 + dr * a * 0.26, a * 0.26 * sz, s.userData.dz * a * 2)); s.scale.setScalar((0.035 + a * 0.16) * sz); s.material.opacity = 0.6 * Math.sin(a * Math.PI); } }, k => k);
+    for (const s of list) s.visible = false;
+  }
   async function objectScene(seat, spot) {
     const c = cellAt(seat, spot); if (!c || !c.meshes.length || c.gone) return;
-    const prop = c.slot.prop;
-    if (seat === 1) {   // the opponent picks up its own object, turns it a little, puts it back
-      const car = carry(c.meshes, prop), side = sideOf(1, car.base.x);
-      if (!OP) { await tween(0.55, k => { car.g.position.y = car.base.y + Math.sin(k * Math.PI) * 0.05; }); car.release(); return; }
-      await grab(OP, side, car, 'opp'); const o = car.pickOrient;
-      await Promise.all([oppHandTo(side, OP.arms[side].target.clone().add(V3(0, 0.12, 0.05)), 0.35), setHand(OP, side, { orient: { ...o, roll: o.roll + 25 } }, 0.35)]);
-      await sleep(0.15); await release(OP, side, car); return;
-    }
-    if (!HA) return;
-    const car = carry(c.meshes, prop), side = 'R';
-    log('GAME', { step: 'object_scene', object: prop, spot: SN(spot) });
-    await pickUp(side, car);
-    const o = car.pickOrient, turn = (add, dur) => setHand(HA, side, { orient: { roll: o.roll + (add.roll || 0), pitch: o.pitch + (add.pitch || 0), yaw: o.yaw + (add.yaw || 0) } }, dur);
-    switch (prop) {
-      case 'glass':   // a sip: to the mouth, the wrist tips the glass toward me
-        await gripTo(HA, side, MOUTH, o, 0.6); await turn({ pitch: 40 }, 0.4); await sleep(0.45); await turn({}, 0.35); break;
-      case 'bottle':   // shake (the wrist rolls back and forth), then a short pour tilt
-        await showHeld(car, side, {}, V3(0, 0.05, 0)); for (let i = 0; i < 3; i++) { await turn({ roll: -25 }, 0.12); await turn({ roll: 20 }, 0.12); }
-        await turn({ pitch: -40 }, 0.3); await sleep(0.3); break;
-      case 'lighter': {   // the thumb flicks the wheel: a flame
-        await showHeld(car, side, {}); const base = HA.ctl.poses[car.spec.pose] || HA.ctl.poses.grip, flick = JSON.parse(JSON.stringify(base)); flick.thumb = [0, 10, 0, -25];
-        await setHand(HA, side, { pose: flick }, 0.12); await setHand(HA, side, { pose: base }, 0.1);
-        const f = glow('#ffa23a', 0.07); SC.add(f);
-        const t0 = now; await tween(0.9, () => { f.position.copy(car.top()).add(V3(0, 0.03, 0)); f.scale.setScalar(0.06 + Math.sin((now - t0) * 30) * 0.01); }, k => k); SC.remove(f); break;
+    const prop = c.slot.prop, opp = seat === 1, V = viewerOf(seat), car = carry(c.meshes, prop), base = car.base.clone(), q0 = new THREE.Quaternion();
+    const up = (h) => base.clone().add(V3(0, h, 0)), extra = [];
+    log('GAME', { step: 'object_scene', seat: opp ? 'opponent' : 'me', object: prop, spot: SN(spot), motion: OBJ_MOTION[prop] || 'lifted' });
+    if (opp) FACE?.lookAt(car.top());
+    try {
+      await carTo(car, up(0.05), 0.2);
+      switch (prop) {
+        case 'glass': {   // to the mouth, the rim tips toward the drinker; I look up a little, the opponent lifts its chin
+          const p = V.sip.clone();
+          if (opp) FACE?.lookAt(p);
+          await carTo(car, p, 0.55);
+          if (opp) FACE?.look(0, -0.32); else focusOn(MY_EYE, MY_EYE.clone().add(V3(0, -0.55, -2.4)), 76, 'a sip: the view tilts up a little');
+          await carTo(car, p.clone().add(V3(0, 0.05, 0)).addScaledVector(V.toward, 0.03), 0.45, tiltQ(V.toward, opp ? 62 : 72));
+          await sleep(0.6);
+          await carTo(car, p, 0.4, q0);
+          if (opp) FACE?.lookFront(); else focusOff();
+          log('GAME', { step: 'object_glass', seat: opp ? 'opponent' : 'me', tip_deg: 62, view: opp ? 'chin up 0.32 rad' : 'my view tilts up' });
+          break;
+        }
+        case 'bottle': {   // to the side of its own board's glass, the cork comes off, tipped over the rim, an amber stream into the glass
+          const gc = cellAt(seat, spotProps.indexOf('glass'));
+          const gb = gc && !gc.gone && gc.meshes.length ? boxOf(gc.meshes) : null;
+          if (!gb || gb.isEmpty()) { await carTo(car, V.front, 0.5); for (let i = 0; i < 3; i++) await carTo(car, V.front.clone().add(V3(0.015 * (i % 2 ? 1 : -1), 0, 0)), 0.1); log('GAME', { step: 'object_bottle', pour: 'no glass on the board — shaken' }); break; }
+          const g0 = gb.getCenter(V3(0, 0, 0)), rim = V3(g0.x, gb.max.y, g0.z), d = rim.clone().sub(base).setY(0).normalize();
+          const q = tiltQ(d, 112), neck = rim.clone().add(V3(0, 0.06, 0)).addScaledVector(d, -0.012);
+          const pivot = neck.clone().sub(V3(0, car.h, 0).applyQuaternion(q));
+          const cap = car.g.children.find(o => /_bottle_cap$/.test(o.name));
+          if (opp) FACE?.lookAt(rim);
+          await carTo(car, rim.clone().addScaledVector(d, -0.14).setY(gb.max.y + 0.03), 0.5);
+          if (cap) { cap.userData.vis = cap.visible; cap.visible = false; }
+          await carTo(car, pivot, 0.6, q);
+          const st = PFX.stream, lvl = V3(rim.x, gb.min.y + 0.03, rim.z), t0 = now;
+          st.visible = true;
+          await tween(1.0, () => { const tip = pivot.clone().add(V3(0, car.h, 0).applyQuaternion(car.g.quaternion)), L = Math.max(0.02, tip.y - lvl.y);
+            st.position.set((tip.x + lvl.x) / 2, (tip.y + lvl.y) / 2, (tip.z + lvl.z) / 2); st.scale.set(1 + Math.sin((now - t0) * 40) * 0.15, L, 1); }, k => k);
+          st.visible = false;
+          await carTo(car, rim.clone().addScaledVector(d, -0.14).setY(gb.max.y + 0.03), 0.5, q0);
+          if (cap) cap.visible = cap.userData.vis !== false;
+          log('GAME', { step: 'object_bottle', seat: opp ? 'opponent' : 'me', pour: 'into the glass', tip_deg: 112, stream_s: 1.0 });
+          break;
+        }
+        case 'lighter': {   // to the face, the wheel is struck (a hop), a flame, then smoke drifts up from the mouth
+          const p = opp ? V.mouth.clone().addScaledVector(V.toward, -0.09).add(V3(-0.03, -car.h * 0.85, 0)) : MY_EYE.clone().add(V3(0.08, -0.2 - car.h, -0.3));   // me: just under my view, the flame at the bottom of it
+          if (opp) FACE?.lookAt(V.mouth.clone().add(V3(0, -0.05, 0)));
+          await carTo(car, p, 0.6);
+          await carTo(car, p.clone().add(V3(0, -0.012, 0)), 0.07); await carTo(car, p, 0.07);
+          const fl = PFX.flame, co = PFX.core; fl.visible = co.visible = true; const t0 = now;
+          await tween(1.0, () => { const top = car.top().add(V3(0, 0.02, 0)), w = 1 + Math.sin((now - t0) * 31) * 0.12 + Math.sin((now - t0) * 17) * 0.08;
+            fl.position.copy(top).add(V3(0, 0.012, 0)); fl.scale.set(0.045 * w, 0.075 * w, 1); co.position.copy(top); co.scale.setScalar(0.022 * w); }, k => k);
+          fl.visible = co.visible = false;
+          const puff = opp ? smokePuff(V.mouth.clone().addScaledVector(V.toward, -0.06), 2.2, 9, { size: 1.9, drift: 0.9, tint: '#8f8a84' })   // grey on the white face would vanish: bigger, darker, drifting to the side
+            : smokePuff(MY_EYE.clone().add(V3(0.03, -0.24, -0.3)));
+          await carTo(car, up(0.05), 0.6); await puff;
+          log('GAME', { step: 'object_lighter', seat: opp ? 'opponent' : 'me', flame_s: 1.0, smoke_puffs: 9 });
+          break;
+        }
+        case 'cigarette_pack': {   // stood up in front of the face, a cigarette slides out of the top (filter first) and back in
+          const cig = PFX.cig, away = V.toward.clone().negate(), mid = V3(0, car.h / 2, 0);
+          car.g.add(cig); cig.position.copy(mid); cig.quaternion.setFromUnitVectors(V3(0, 0, -1), away); cig.visible = true; extra.push(cig);
+          const p = V.front.clone().add(V3(opp ? 0.04 : -0.05, 0, 0));
+          if (opp) FACE?.lookAt(p);
+          await carTo(car, p, 0.55, tiltQ(V.toward, 78));
+          await tween(0.45, k => cig.position.copy(mid).addScaledVector(away, 0.06 * k));
+          await tween(0.35, k => cig.position.copy(mid).addScaledVector(away, 0.06 + 0.05 * k));
+          await sleep(0.45);
+          await tween(0.45, k => cig.position.copy(mid).addScaledVector(away, 0.11 * (1 - k)));
+          log('GAME', { step: 'object_cigarette_pack', seat: opp ? 'opponent' : 'me', cigarette: 'slid out 11 cm, back in' });
+          break;
+        }
+        case 'notebook': {   // held up toward the reader, the cover opens over the spine (reader's left), three pages turn, closed again
+          const cover = car.g.children.find(o => /_notebook_cover$/.test(o.name)), paper = car.g.children.find(o => /_notebook_paper$/.test(o.name));
+          if (!cover || !paper) { await carTo(car, V.front, 0.5); await sleep(0.8); break; }
+          const cb = boxOf([cover]).translate(base.clone().negate().sub(V3(0, 0.05, 0))), pb = boxOf([paper]).translate(base.clone().negate().sub(V3(0, 0.05, 0)));
+          const sgn = opp ? -1 : 1, spineX = opp ? cb.max.x : cb.min.x, w = cb.max.x - cb.min.x, d = cb.max.z - cb.min.z, cz = (cb.min.z + cb.max.z) / 2;
+          const piv = new THREE.Group(); piv.position.set(spineX, cb.min.y, cz); car.g.add(piv); piv.attach(cover); extra.push(piv);
+          const pages = [0, 1, 2].map(i => { const pv = new THREE.Group(); pv.position.set(spineX, pb.max.y + 0.0004 * (i + 1), cz); car.g.add(pv);
+            const pg = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.008, d - 0.008), PFX.pageMat); pg.rotation.x = -Math.PI / 2; pg.position.x = sgn * (w / 2 - 0.002); pv.add(pg); extra.push(pv); return pv; });
+          const p = V.front.clone().add(V3(0, 0.02, 0));
+          if (opp) FACE?.lookAt(p);
+          await carTo(car, p, 0.55, tiltQ(V.toward, 58));
+          await tween(0.5, k => { piv.rotation.z = sgn * k * 3.02; });
+          for (const [i, pv] of pages.entries()) { await tween(0.32, k => { pv.rotation.z = sgn * k * (2.9 - i * 0.06); }); await sleep(0.12); }
+          await sleep(0.35);
+          await tween(0.45, k => { piv.rotation.z = sgn * (1 - k) * 3.02; for (const [i, pv] of pages.entries()) pv.rotation.z = sgn * (1 - k) * (2.9 - i * 0.06); });
+          car.g.attach(cover);
+          log('GAME', { step: 'object_notebook', seat: opp ? 'opponent' : 'me', cover: 'opened', pages_turned: pages.length, spine: opp ? '+x' : '−x' });
+          break;
+        }
+        case 'clock': {   // lifted and simply looked at: the dial tilts up toward the reader
+          const p = V.front.clone();
+          if (opp) FACE?.lookAt(p);
+          await carTo(car, p, 0.55, tiltQ(V.toward.clone().negate(), 28));
+          await sleep(1.1);
+          log('GAME', { step: 'object_clock', seat: opp ? 'opponent' : 'me', look_s: 1.1 });
+          break;
+        }
+        default: await carTo(car, V.front, 0.5); await sleep(0.5);
       }
-      case 'cigarette_pack':   // tap the pack: three short dips of the wrist
-        await showHeld(car, side, { pitch: 20 }); for (let i = 0; i < 3; i++) { await turn({ pitch: 35 }, 0.08); await turn({ pitch: 15 }, 0.1); } break;
-      case 'notebook':   // turn it over (palm up) and back
-        await showHeld(car, side, {}, V3(0, 0.03, 0)); await turn({ roll: 150 }, 0.5); await sleep(0.3); await turn({}, 0.45); break;
-      default: await showHeld(car, side, {}); await sleep(0.3);
+      if (opp) FACE?.lookAt(base);
+      await carTo(car, up(0.05), 0.5, q0); await carTo(car, base, 0.15);
+    } finally {
+      for (const e of extra) { if (e === PFX.cig) { SC.add(e); e.visible = false; } else { e.parent?.remove(e); } }
+      car.release(); if (opp) FACE?.lookFront();
     }
-    await putBack(side, car);
   }
   // used items stay out (moving dashed frame) until the turn ends, then sink into the table
   function markUsed(it, hidden = false) { if (!it || it.used) return; it.used = true; it.hiddenUse = hidden; log('GAME', { step: 'item_in_use', seat: it.seat === 0 ? 'me' : 'opponent', item: it.prop, frame: hidden ? 'hidden from the other seat' : 'solid blinking line + ACTIVE below' }); }
@@ -773,6 +928,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   }
   const syncScreens = () => {
     screens.setState({ stock: [m.hands[1], m.hands[0]], life: [m.hp[1], m.hp[0]], max: m.cfg.hp, lostAt: [lostAt[1], lostAt[0]] });
+    FACE?.setHealth?.(m.hp[1] / m.cfg.hp);   // v1.12.0 ≤50 % panting · ≤25 % pain + hard panting
     stake.set(m.dial); W.setDial(m.dial);
     syncCards();
   };
@@ -895,6 +1051,9 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
           if (skill === 'sticker') drawCells();
           await itemScene(skill, ev.seat, { ...ev, onDown: wipe, onStick: drawCells });
           wipe(); if (skill === 'block') setBlocker(it, true);   // also without the hands model
+          // v1.12.0 (user "탐지차단 스티커 사용한 물건에 딴짓처럼 느낌표 표시"): my stuck object shows the same 「!」 as a 딴짓. Not for the
+          //   opponent's sticker: the AI always sticks it on its real point, so a 「!」 there would hand me its point.
+          if (skill === 'sticker' && me) { const sc = cellAt(0, ev.spot); if (sc) { sc.bang.visible = true; sc.bang.userData.t0 = now; log('GAME', { step: 'sticker_bang', spot: SN(ev.spot), bang: 'shown like a 딴짓' }); } }
           if (skill === 'sticker') it.spent = true;   // v1.8.0 the sticker stays on the table (no ACTIVE, no sinking) — used up all the same
           else markUsed(it, skill === 'swap' && !me);
           drawCells();
@@ -927,19 +1086,23 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       case 'reveal': if (gameMode === 'dice') { enqueue(async () => {
         await sleep(0.4);
         if (ev.swapped) await lightsOutDice(m.first, ev.dice[m.first]);
+        const zoom = resultZoom(cups.map(c => c.holder.getWorldPosition(V3(0, 0, 0))), 'dice'); if (zoom) await sleep(0.45);
         await liftCups();
         screens.setState({ dice: [ev.dice[1], ev.dice[0]] }); disp = 'dice';   // [opponent, me] — shown until the next round starts
         const r = ev.result, me = r > 0 ? '이겼습니다' : r < 0 ? '졌습니다' : '비겼습니다';
         N(`공개 — 나 ${ev.dice[0].join('·')} (합 ${ev.sums[0]}) : 상대 ${ev.dice[1].join('·')} (합 ${ev.sums[1]}) → ${me}`, r > 0 ? 'good' : r < 0 ? 'bad' : 'info');
         log('GAME', { step: 'dice_reveal', me: ev.dice[0].join('·'), opp: ev.dice[1].join('·'), result: r, swapped: ev.swapped, display: 'on' });
+        if (zoom) { await sleep(1.3); focusOff(); log('GAME', { step: 'result_zoom', what: 'dice', view: 'back to the table view' }); }
         await sleep(0.5);
       }); break; }
       enqueue(async () => {
         await sleep(0.4);
         if (ev.swapped) await lightsOutSwap(m.first, ev.cards[m.first]);
+        const zoom = resultZoom(played.filter(Boolean).map(p => p.g.getWorldPosition(V3(0, 0, 0))), 'cards'); if (zoom) await sleep(0.55);
         await Promise.all(played.map(p => p && tween(0.55, k => { p.setAngle(Math.PI / 2 - k * Math.PI); p.g.position.y = top + 0.006 + Math.sin(k * Math.PI) * 0.1; })));
         const r = ev.result, me = r > 0 ? '이겼습니다' : r < 0 ? '졌습니다' : '비겼습니다';
         N(`공개 — 나 ${CARD_NAMES[ev.cards[0]]} : 상대 ${CARD_NAMES[ev.cards[1]]} → ${me}`, r > 0 ? 'good' : r < 0 ? 'bad' : 'info');
+        if (zoom) { await sleep(1.3); focusOff(); log('GAME', { step: 'result_zoom', what: 'cards', view: 'back to the table view' }); await sleep(0.5); }
         await sleep(0.3);
       }); break;
       case 'judge_ask': enqueue(async () => {
@@ -1290,7 +1453,12 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   // ---------- per frame ----------
   function update(t, dt) {
     now = t;
-    for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i], k = Math.min(1, (now - w.t0) / w.dur); w.fn(w.ease(k)); if (k >= 1) { tweens.splice(i, 1); w.r(); } }
+    // v1.12.0 a tween can never hold the presenter: a bad duration (NaN / ≤0) ends it at once, an update that throws is logged and
+    //   ends it (v1.11.0 e2e: the presenter queue stalled for good in an opponent item scene, busy=4 with 2 tweens left)
+    for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i], k = w.dur > 0 ? Math.min(1, (now - w.t0) / w.dur) : 1;
+      let done = !(k < 1);
+      try { w.fn(w.ease(done ? 1 : k)); } catch (e) { done = true; log('GAME', { step: 'tween_error', error: e.message, at: (e.stack || '').split('\n')[1]?.trim() }, 'ERROR'); }
+      if (done) { tweens.splice(i, 1); w.r(); } }
     for (let i = timers.length - 1; i >= 0; i--) if (now >= timers[i].at) { timers[i].r(); timers.splice(i, 1); }
     if (m && !busy) { m.tick(dt); pump(); }
     for (const c of cells) if (c.bang.visible) { const a = now - (c.bang.userData.t0 || 0); c.bang.position.y = c.bang.userData.y0 + Math.sin(now * 3 + c.spot) * 0.008; c.bang.scale.setScalar(Math.min(1, a * 5) * 0.085); }

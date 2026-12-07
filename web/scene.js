@@ -1,4 +1,5 @@
-// VERSION: v1.6.0 — 2026-12-06 — shock dial knob scaled 0.76 about the dial centre (it covered its bezel and ticks)
+// VERSION: v1.12.0 — 2026-12-07 — BUILD.clock (시계, the 6th board cell)
+// v1.6.0 — 2026-12-06 — shock dial knob scaled 0.76 about the dial centre (it covered its bezel and ticks)
 // v0.8.0 — 2026-12-05 — no tag/badge cloning (removed), stake face z-fight fix (flicker), returns slots + table for play.js
 // v0.7.0 — 2026-12-05 — table re-arrangement + board (arrange.js), new code-built items, wall fan rebuilt
 // v0.6.3 — bottle glass reads as brown glass (opacity), bottle label, tumbler grime mask
@@ -17,7 +18,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { buildDecor } from './decor.js';
-import { buildShortCircuiter, buildTaser, buildRemote, buildBlockSticker, buildHandPolygraph } from './items.js';
+import { buildShortCircuiter, buildTaser, buildRemote, buildBlockSticker, buildHandPolygraph, buildClock } from './items.js';
 import { applyArrangement, ARR_SLOT_RE } from './arrange.js';
 import { buildCCTV } from './cctv.js';
 import { log } from './log.js';
@@ -274,6 +275,8 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
     block_sticker: [buildBlockSticker, () => ({
       backing: triFromEmbedded(glbMat.paper, [0.1, 0.1, 0.1], 0.9, 0),
       sticker: L.blockSticker || standIn(triFromEmbedded(glbMat.iron, tiny, 0.4, 0.6, '#c8c8c4'), 'prop_block_sticker') }), ['blockSticker']],
+    // v1.12.0 시계 on the 6th board cell: red enamel (the table's red paint image, its own tint) + the iron image as chrome
+    clock: [buildClock, () => ({ body: triFromEmbedded(glbMat.red, tiny, 0.45, 0.15, '#c8321f'), chrome: triFromEmbedded(glbMat.iron, tiny, 0.2, 0.95, '#d8d8d4') }), []],
     polygraph: [buildHandPolygraph, () => ({
       case: triFromEmbedded(glbMat.prop_blackened_steel, [0.12, 0.12, 0.12], 0.75, 0.45), rim: steel, dark: cable,
       plate: L.handPlate || standIn(triFromEmbedded(glbMat.prop_blackened_steel, tiny, 0.7, 0.4, '#8a8580'), 'prop_polygraph_hand_plate'),

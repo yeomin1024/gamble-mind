@@ -1,4 +1,6 @@
-// VERSION: v1.11.0 — 2026-12-07 — outlines (blue usable / yellow in use / red chosen) instead of line frames, hover lift, magnifier +
+// VERSION: v1.12.0 — 2026-12-07 — clock on both boards, marbled notebook, object scenes without hands, result zoom, opponent
+//   health face + looks at the items it uses
+// v1.11.0 — 2026-12-07 — outlines (blue usable / yellow in use / red chosen) instead of line frames, hover lift, magnifier +
 //   합선기 stay in place, two-step 경보 스위치 (arm → opponent looks away → off), taser limit counts every action
 // v1.10.0 — 2026-12-06 — taser = raised gun + one electric round (taser_shot wires=0); card slot hidden from the opponent eye (card_hide_check=0)
 // VERSION: v1.9.0 — 2026-12-06 — shock staging checks (dread → helmet → blackout → pain → smoke/recover); the click aims again after the view settles
@@ -143,6 +145,13 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok(!logs.some(l => /step=shock_stage seat=opponent/.test(l)) || logs.some(l => /step=expression dread=1/.test(l)) && logs.some(l => /step=expression dread=0\.4 pain=1/.test(l)), 'opponent shock: dread face, then pain face');
   ok(!logs.some(l => /step=shock_stage seat=me/.test(l)) || logs.some(l => /step=shock_recover seat=me/.test(l)), 'my shock: sight comes back slowly');
   ok(await p.evaluate(() => { const b = document.getElementById('black'); return !b || +getComputedStyle(b).opacity < 0.05; }), 'no black layer left over');
+  // v1.12.0
+  ok(logs.filter(l => /\[ITEM\].*prop=clock source=code/.test(l)).length === 2, 'clock (시계) built on both boards');
+  ok(logs.some(l => /notebook_cover=marbled \(2\)/.test(l)), 'notebook: marbled cover on both boards');
+  ok(logs.some(l => /step=object_scene seat=me /.test(l)) && !logs.some(l => /step=present error=/.test(l)), 'board object scene ran (no hands) without errors');
+  ok(logs.some(l => /step=result_zoom what=cards at=/.test(l)) && logs.some(l => /step=result_zoom what=cards view=back/.test(l)), 'result: view zooms on the cards, then back');
+  ok(!logs.some(l => /step=item_scene seat=opponent item=(?!short_circuiter)/.test(l)) || logs.some(l => /step=opp_look_item/.test(l)), 'opponent looks at the item it uses');
+  ok(end.hp[1] > 2 || logs.some(l => /step=health_face hp=0\.\d+ face=(panting|pain_panting)/.test(l)), `opponent face: panting at ≤50 % (hp ${end.hp[1]})`);
   ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
   console.log(`[TEST] e2e_play pass=${pass} fail=${fail} rounds=${rounds}`);
   fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n'));

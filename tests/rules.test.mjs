@@ -1,4 +1,5 @@
-// VERSION: v1.11.0 — 2026-12-07 — taser = 2 turns, 2 actions in total (속임수·딴짓·items) · two-step 경보 스위치 (arm / unseen cheat / off)
+// VERSION: v1.12.0 — 2026-12-07 — SPOTS has 6 places (+ 시계)
+// v1.11.0 — 2026-12-07 — taser = 2 turns, 2 actions in total (속임수·딴짓·items) · two-step 경보 스위치 (arm / unseen cheat / off)
 // v0.10.0 — 2026-12-06 — + 1회용 속임수 (oneshot) tests
 // v0.9.0 — 2026-12-06 — + 블라인드 다이스 mode tests and dice sims
 // v0.8.0 — 2026-12-05 — rule tests for web/rules.js (3D room rules on top of the web game v0.26.1 engine)
@@ -8,7 +9,7 @@ import { GambleMatch, AiBrain, Phase, RULES } from '../web/rules.js';
 setLogLevel('ERROR');
 let pass = 0, fail = 0;
 const ok = (c, name) => { if (c) pass++; else { fail++; console.log('FAIL', name); } };
-const SPOTS = ['술잔', '술병', '담뱃갑', '라이터', '수첩'];
+const SPOTS = ['술잔', '술병', '담뱃갑', '라이터', '수첩', '시계'];   // v1.12.0 + 시계 (6 cheat places, as data/table_arrangement.json spots)
 const inert = () => { const b = new AiBrain('mid'); b.tools = 0; b.cheat = 0; b.bluff = 0; b.attention = 0; b.detector = 0; b.expose = 0; b.dial = 0; return b; };
 function mk(seed, { humanFirst = true, p0 = 0, p1 = 1, mode = 'rps' } = {}) {
   const m = new GambleMatch(); m.setup(seed, null, inert(), { spot_names: SPOTS, mode });

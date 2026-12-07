@@ -1,4 +1,5 @@
-// VERSION: v1.8.0 — 2026-12-06 — polygraph signal lamp (lamp / lamp_base / lamp_cage)
+// VERSION: v1.12.0 — 2026-12-07 — 시계 (buildClock): twin-bell alarm clock for the 6th board cell (canvas dial, chrome bells, red body)
+// v1.8.0 — 2026-12-06 — polygraph signal lamp (lamp / lamp_base / lamp_cage)
 // v1.6.0 — 2026-12-06 — taser rebuilt (extruded pistol profile, UV-mapped casing image, cartridge face image, details)
 // v0.7.0 — 2026-12-05 — taser, remote, detection-block sticker, hand-rest polygraph (code-built); base height arg
 // v0.5.0 — 합선기 (short_circuiter) table item, built in code for the web viewer
@@ -170,5 +171,49 @@ export function buildHandPolygraph(slot, dims, mats, baseY = 0.853) {
   lamp.castShadow = false;
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4;   // wire cage
     add('lamp_cage', new THREE.TorusGeometry(0.0175, 0.0012, 4, 16, Math.PI), mats.rim, [lx, h + 0.008, lz], [0, a, 0]); }
+  return g;
+}
+
+// 시계 (v1.12.0 — user 2026-12-07 "남은 물건에 자리에 시계 물건 추가"): a twin-bell wind-up alarm clock standing on two legs, dial toward the
+// owner's chair. Red enamel body, chrome bezel / bells / hammer / handle, cream dial drawn here on a canvas (numerals 1–12, minute ticks,
+// black hands at 10:10, red alarm hand) — no new image file. Height ≈ 0.12 m, so it does not hide the low objects behind it.
+function clockDialTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), C = 256;
+  x.fillStyle = '#efe6cf'; x.beginPath(); x.arc(C, C, 250, 0, Math.PI * 2); x.fill();
+  const rg = x.createRadialGradient(C, C, 120, C, C, 256); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(60,40,10,0.35)'); x.fillStyle = rg; x.fill();   // aged edge
+  x.strokeStyle = '#1b1712'; for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, r0 = i % 5 ? 222 : 206; x.lineWidth = i % 5 ? 3 : 7;
+    x.beginPath(); x.moveTo(C + Math.sin(a) * r0, C - Math.cos(a) * r0); x.lineTo(C + Math.sin(a) * 238, C - Math.cos(a) * 238); x.stroke(); }
+  x.fillStyle = '#1b1712'; x.font = '700 52px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (let h = 1; h <= 12; h++) { const a = h / 12 * Math.PI * 2; x.fillText(String(h), C + Math.sin(a) * 170, C - Math.cos(a) * 170 + 2); }
+  const hand = (a, len, w, col) => { x.strokeStyle = col; x.lineWidth = w; x.lineCap = 'round'; x.beginPath(); x.moveTo(C - Math.sin(a) * 24, C + Math.cos(a) * 24); x.lineTo(C + Math.sin(a) * len, C - Math.cos(a) * len); x.stroke(); };
+  hand((7 / 12) * Math.PI * 2, 120, 6, '#c0281c');                 // alarm hand (7 o'clock)
+  hand((10 + 10 / 60) / 12 * Math.PI * 2, 120, 14, '#111');       // hour 10:10
+  hand((10 / 60) * Math.PI * 2, 185, 9, '#111');                   // minute
+  x.fillStyle = '#111'; x.beginPath(); x.arc(C, C, 16, 0, Math.PI * 2); x.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+export function buildClock(slot, dims, mats, baseY = 0.853) {
+  const id = `${slot.id}_clock`;
+  const g = new THREE.Group(); g.name = id;
+  g.position.set(slot.position[0], baseY, slot.position[2]); g.rotation.y = facesOwner(slot) + 0.18;
+  const add = adder(g, id), R = 0.042, D = 0.032, legH = 0.014, cy = legH + R;
+  add('body', new THREE.CylinderGeometry(R, R, D, 40).rotateX(Math.PI / 2), mats.body, [0, cy, 0]);
+  add('back', new THREE.CylinderGeometry(R * 0.86, R * 0.92, 0.008, 32).rotateX(Math.PI / 2), mats.chrome, [0, cy, -D / 2 - 0.003]);
+  add('bezel', new THREE.TorusGeometry(R - 0.002, 0.0042, 10, 40), mats.chrome, [0, cy, D / 2]);
+  const dialMat = new THREE.MeshStandardMaterial({ map: clockDialTex(), roughness: 0.55, metalness: 0, name: 'clock_dial' });
+  add('dial', new THREE.CircleGeometry(R - 0.005, 40), dialMat, [0, cy, D / 2 + 0.0008]).castShadow = false;
+  const glassMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.05, metalness: 0, transparent: true, opacity: 0.12, depthWrite: false, name: 'clock_glass' });
+  add('glass', new THREE.SphereGeometry(R - 0.004, 32, 12, 0, Math.PI * 2, 0, 0.42).rotateX(Math.PI / 2), glassMat, [0, cy, D / 2 - 0.014]).castShadow = false;
+  for (const sx of [-1, 1]) {   // bells (open side down), legs
+    const a = sx * 0.62, bx = Math.sin(a) * (R + 0.006), by = cy + Math.cos(a) * (R + 0.006);
+    add('bell', new THREE.SphereGeometry(0.021, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mats.chrome, [bx, by, 0], [0, 0, -a]);
+    add('bell_post', new THREE.CylinderGeometry(0.0025, 0.0025, 0.012, 8), mats.chrome, [Math.sin(a) * (R - 0.002), cy + Math.cos(a) * (R - 0.002), 0], [0, 0, -a]);
+    add('leg', new THREE.CylinderGeometry(0.0035, 0.005, 0.022, 10), mats.chrome, [sx * R * 0.55, legH * 0.55, 0], [0, 0, sx * 0.45]);
+    add('foot', new THREE.SphereGeometry(0.0055, 10, 8), mats.chrome, [sx * R * 0.62, 0.005, 0]);
+  }
+  add('hammer', new THREE.CylinderGeometry(0.0022, 0.0022, 0.03, 8), mats.chrome, [0, cy + R + 0.012, 0]);
+  add('hammer_head', new THREE.SphereGeometry(0.0045, 10, 8), mats.chrome, [0, cy + R + 0.027, 0]);
+  add('handle', new THREE.TorusGeometry(0.016, 0.0025, 8, 20, Math.PI), mats.chrome, [0, cy + R + 0.004, -0.004]);
+  add('key', new THREE.BoxGeometry(0.022, 0.012, 0.003), mats.chrome, [0, cy, -D / 2 - 0.012]);
   return g;
 }
