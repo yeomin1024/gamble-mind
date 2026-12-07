@@ -7,7 +7,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 L = json.loads((ROOT / "layout.json").read_text())
 W, D, H = (L["room"][key] for key in ("width", "depth", "height"))
-SCALE = 105
+SCALE = 88
+EXIT = L["exit"]
+DOOR = EXIT["door"]
+OPEN_LEFT, OPEN_RIGHT = EXIT["opening_x"]
+HALL = EXIT["corridor_depth"]
 INK = "#e6edf0"
 DIM = "#76aeb8"
 GOLD = "#f1af68"
@@ -68,11 +72,20 @@ for half in range(1,int(W*2)+1):
 for half in range(1,int(D*2)+1):
     _,y=px(0,half/2)
     line(left,y,right,y,"#223644")
-line(left,top,right,top,INK,3)
+lx, _ = px(OPEN_LEFT,D)
+rx, _ = px(OPEN_RIGHT,D)
+_, hall_end = px(0,D+HALL)
+line(left,top,lx,top,INK,3)
+line(rx,top,right,top,INK,3)
+line(lx,top,lx,hall_end,INK,3)
+line(rx,top,rx,hall_end,INK,3)
+line(lx,hall_end,rx,hall_end,DIM,2)
+label((lx+rx)/2,(top+hall_end)/2-4,"EXIT",13,GOLD,"middle")
+label((lx+rx)/2,(top+hall_end)/2+15,"CORRIDOR",11,INK,"middle")
+dim_x(lx,rx,hall_end-14,f"{OPEN_RIGHT-OPEN_LEFT:.2f} m")
 line(left,top,left,bottom,INK,3)
 line(right,top,right,bottom,INK,3)
-line(left,bottom,left+.34*SCALE,bottom,INK,3)
-line(right-.30*SCALE,bottom,right,bottom,INK,3)
+line(left,bottom,right,bottom,INK,3)
 dim_y(129,top,bottom,f"{D:.2f} m")
 dim_x(left,right,924,f"{W:.2f} m")
 
@@ -89,20 +102,20 @@ x,y=bench["center_xy"]
 plan_box(x,y,bench["width"],bench["length"],GOLD,"#48362b")
 tx,ty=px(x,y)
 label(tx,ty,"BENCH",12,GOLD,"middle")
-for name, color in (("fixed",GOLD),("rear",DIM),("gate",GOLD)):
-    panel=L["ironwork"][name]
-    if name=="gate":
-        start=panel["hinge_xy"]
-        a=radians(panel["angle_from_hinge_deg"])
-        endpoint=(start[0]+panel["width"]*cos(a),start[1]+panel["width"]*sin(a))
-    else:
-        start,endpoint=panel["start_xy"],panel["end_xy"]
-    u,v=px(*start)
-    uu,vv=px(*endpoint)
-    line(u,v,uu,vv,color,4)
-    if name=="gate":
-        circle(u,v,6,GOLD)
-        label(uu-6,vv-8,"OPEN LEAF",11,GOLD,"end")
+start = (OPEN_RIGHT-.025,D-.032)
+a = radians(DOOR["angle_from_hinge_deg"])
+end = (start[0]+DOOR["width"]*cos(a),start[1]+DOOR["width"]*sin(a))
+u,v=px(*start)
+uu,vv=px(*end)
+line(u,v,uu,vv,GOLD,4)
+line(u,v,u-DOOR["width"]*SCALE,v,GOLD,1,True)
+for i in range(14):
+    a0 = radians(180+(DOOR["angle_from_hinge_deg"]-180)*i/14)
+    a1 = radians(180+(DOOR["angle_from_hinge_deg"]-180)*(i+1)/14)
+    r=DOOR["width"]*SCALE
+    line(u+r*cos(a0),v-r*sin(a0),u+r*cos(a1),v-r*sin(a1),GOLD)
+circle(u,v,5,GOLD)
+label(uu+5,vv+16,"BARRED EXIT DOOR",12,GOLD)
 
 for lt in L["lights"]:
     tx,ty=px(*lt["position"][:2])
@@ -122,11 +135,11 @@ cx,cy=px(*cam["position"][:2])
 ax,ay=px(*cam["look_at"][:2])
 line(cx,cy,ax,ay,COOL,1,True)
 circle(cx,cy,6,COOL)
-label(cx,cy+27,"REFERENCE CAMERA",12,COOL,"middle")
-label(176,1016,"Origin at inside left corner of entrance",14,DIM)
+label(cx,cy+27,"REFERENCE CAMERA / FRONT WALL CUTAWAY",12,COOL,"middle")
+label(176,1016,"Origin at inside southwest floor corner",14,DIM)
 label(176,1046,"+X right    +Y toward rear    +Z up",14,DIM)
 
-label(616,139,"B   LONGITUDINAL SECTION / WEST WALL",19)
+label(616,139,"B   LONGITUDINAL SECTION / WEST WALL + EXIT PROFILE",19)
 def sx(y,z):
     return 676+y*SCALE, 501-z*SCALE
 
@@ -134,7 +147,13 @@ x0,y0=sx(0,0)
 x1,y1=sx(D,H)
 line(x0,y0,x1,y0,INK,3)
 line(x0,y1,x1,y1,INK,3)
-line(x1,y1,x1,y0,INK,3)
+x2,_=sx(D+HALL,0)
+_, lintel_y=sx(D, EXIT["clear_height"])
+line(x1,y1,x1,lintel_y,INK,3)
+line(x1,lintel_y,x2,lintel_y,DIM,2)
+line(x1,y0,x2,y0,DIM,2)
+line(x2,lintel_y,x2,y0,DIM,2)
+label(x1+18,lintel_y+22,"EXIT CORRIDOR",13,GOLD)
 dim_y(x0-19,y1,y0,f"{H:.2f} m")
 dim_x(x0,x1,y0+44,f"{D:.2f} m")
 for bed in L["beds"]:
@@ -160,11 +179,10 @@ for light in L["lights"]:
         line(tx,ty+5,tx-23,ty+50,color,1,True)
         line(tx,ty+5,tx+23,ty+50,color,1,True)
     else:
-        label(tx+11,ty-7,"WALL SCONCE (FAR SIDE)",12,GOLD)
-gate=L["ironwork"]["gate"]
-gx,gy=sx(gate["hinge_xy"][1],gate["bottom_z"])
-line(gx,gy,gx,gy-gate["height"]*SCALE,GOLD,2,True)
-label(gx+10,gy-140,f"GATE HINGE   {gate['height']:.2f} m LEAF",13,GOLD)
+        label(tx+11,ty+9,"WALL SCONCE (FAR SIDE)",12,GOLD)
+gx,gy=sx(D-.032,DOOR["bottom_z"])
+line(gx,gy,gx,gy-DOOR["height"]*SCALE,GOLD,2,True)
+label(gx+11,gy-130,f'HINGED LEAF  {DOOR["height"]:.2f} m',12,GOLD)
 
 label(616,617,"C   REFERENCE FRAME / 16:9",19)
 fx,fy,fw,fh=676,654,720,405
@@ -175,7 +193,7 @@ for i in (1,2):
 targets=[
     (.29,.75,.27,.84,"01  Near bed",COOL),
     (.44,.58,.38,.53,"02  Rear bed",COOL),
-    (.62,.63,.59,.71,"03  Open gate",GOLD),
+    (.62,.63,.59,.71,"03  Barred exit door",GOLD),
     (.84,.70,.83,.79,"04  Bench",GOLD),
     (.69,.34,.70,.30,"05  Amber sconce",GOLD),
     (.51,.11,.56,.13,"06  Cool ceiling strips",COOL),
@@ -189,6 +207,76 @@ for tx,ty,lx,ly,name,color in targets:
     line(x,y,a,b-5,color)
     label(a,b,name,13,color,"end" if a<x else "start")
 label(676,1092,"Approximate centers measured in the supplied frame. Compare silhouette and overlap before surface polish.",13,DIM)
-label(66,1137,"LAYOUT.JSON   /   BLENDER Z-UP   /   USE FRONT VIEW CAMERA MARKER FROM THE BLOCKOUT",14,DIM)
+label(66,1137,"LAYOUT.JSON   /   BLENDER Z-UP   /   FRONT WALL HIDDEN ONLY FOR THE REFERENCE RENDER",14,DIM)
 svg.append("</svg>")
 (ROOT/"blueprints"/"prison-cell-blueprint.svg").write_text("\n".join(svg)+"\n")
+
+svg[:] = ['<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="830" viewBox="0 0 1480 830">',
+          '<rect width="1480" height="830" fill="#111a23"/>']
+label(65,67,"PRISON CELL / BED FRAMES, DOOR AND BENCH",32)
+label(66,101,"Meters   •   Bed and door elevations are drawn to the same scale",16,DIM)
+label(65,153,"A   BED END ELEVATIONS",19)
+detail_scale, floor = 245, 518
+for bed, x in zip(L["beds"], (82,382)):
+    width = bed["width"]*detail_scale
+    radius = bed["frame_corner_radius"]*detail_scale
+    foot = floor-bed["foot_z"]*detail_scale
+    head = floor-bed["head_z"]*detail_scale
+    deck = floor-bed["deck_z"]*detail_scale
+    line(x-13,floor,x+width+13,floor,DIM)
+    for rail, color, weight in ((head,DIM,4),(foot,COOL,5)):
+        y0=rail+radius
+        end=x+width
+        svg.append(f'<path d="M {x} {floor-8} V {y0} Q {x} {rail} {x+radius} {rail} '
+                   f'H {end-radius} Q {end} {rail} {end} {y0} V {floor-8}" fill="none" '
+                   f'stroke="{color}" stroke-width="{weight}"/>')
+    line(x,deck+19,x+width,deck+19,COOL,3)
+    for i in range(1,5):
+        xx=x+width*i/5
+        line(xx,foot+4,xx,deck+19,COOL,2)
+    label(x+width/2,557,bed["id"].replace("_"," ").upper(),15,INK,"middle")
+    dim_x(x,x+width,594,f'{bed["width"]:.2f} m')
+    label(x+width/2,624,f'Foot {bed["foot_z"]:.3f} m   /   Head {bed["head_z"]:.3f} m',13,DIM,"middle")
+    label(x+width/2,649,f'Corner R {bed["frame_corner_radius"]:.3f} m',13,DIM,"middle")
+
+label(716,153,"B   BARRED DOOR ELEVATION",19)
+x, floor = 717, 742
+bw = DOOR["width"]*detail_scale
+bh = DOOR["height"]*detail_scale
+top = floor-(DOOR["bottom_z"]+DOOR["height"])*detail_scale
+rect(x,top,bw,bh,GOLD,"#191f24",4)
+line(x,top+bh*.64,x+bw,top+bh*.64,GOLD,4)
+for i in range(1,DOOR["bar_count"]+1):
+    xx=x+bw*i/(DOOR["bar_count"]+1)
+    line(xx,top,xx,top+bh,GOLD,2)
+rect(x+5,floor-1.12*detail_scale,21,38,GOLD,"#554031",2)
+dim_y(x-17,top,top+bh,f'{DOOR["height"]:.2f} m')
+dim_x(x,x+bw,778,f'{DOOR["width"]:.2f} m')
+label(x+9,top+bh-20,"SWINGS INTO CELL",12,GOLD)
+
+label(1060,153,"C   BENCH TOP",19)
+bench = L["bench"]
+bx, by = bench["center_xy"]
+table_scale = 225
+table_w, table_l = bench["width"], bench["length"]
+tx,ty=1096,277
+rect(tx,ty,table_w*table_scale,table_l*table_scale,GOLD,"#49372a",2)
+for i in range(1,4):
+    xx = tx+table_w*table_scale*i/4
+    line(xx,ty,xx,ty+table_l*table_scale,"#775943")
+for i,(key,label_text) in enumerate((
+    ("Bench_Mug","Dark mug"), ("Bench_Plate","Pale plate"), ("Bench_Can","Tall tin"),
+    ("Bench_Rags","Folded cloth"), ("Bench_Bowl","Dark bowl"), ("Bench_Tray","Shallow tray"),
+),1):
+    prop=next(p for p in L["props"] if p["id"]==key)
+    cx0,cy0,_=prop["center"]
+    u,v=tx+(cx0-bx+table_w/2)*table_scale,ty+(by+table_l/2-cy0)*table_scale
+    radius=table_scale*min(prop["size"][:2])/2
+    circle(u,v,radius,"#815e43" if key=="Bench_Rags" else "#d1b886" if key=="Bench_Plate" else "#38322a")
+    circle(u,v,9,"#121a22")
+    label(u,v+4,str(i),11,INK,"middle")
+    label(1266,ty+32+i*32,f"{i}  {label_text}",13,INK)
+label(tx,ty-15,"REAR",12,DIM)
+label(tx,ty+table_l*table_scale+24,"CAMERA SIDE",12,DIM)
+svg.append("</svg>")
+(ROOT/"blueprints"/"prison-cell-details.svg").write_text("\n".join(svg)+"\n")

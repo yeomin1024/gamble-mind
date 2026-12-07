@@ -48,12 +48,12 @@ def material(name, seed):
     if name == "left_plaster":
         run = noise(rng, 36, 4)
         edge = noise(rng, 9, 7) * .62 + medium * .23 + detail * .15
-        chip = field((edge - .55) * 20)
-        crust = field(1 - abs(edge - .55) * 90)
+        chip = field((edge - .61) * 16)
+        crust = field(1 - abs(edge - .61) * 90)
         plaster = palette(dirty * .85 + run * .2, [70, 67, 53], [164, 158, 134])
-        substrate = palette(dirty, [39, 36, 28], [91, 83, 65])
+        substrate = palette(dirty, [56, 53, 43], [112, 103, 84])
         color = plaster * (1 - chip[..., None]) + substrate * chip[..., None] + 12 * crust[..., None]
-        relief += .018 * (1 - chip) + .003 * crust
+        relief += .008 * (1 - chip) + .003 * crust
         rough = .82 + chip * .1
         ao -= .16 * chip + .12 * crust
     elif name == "floor_concrete":

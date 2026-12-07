@@ -83,6 +83,9 @@ MAT["ceiling"] = textured("floor_concrete", .4, tint=(.28, .32, .32))
 MAT["black"] = surface("Deep shadow and dark rubber", (.021, .019, .013))
 MAT["cool"] = surface("Cool frosted diffuser", (.68, .88, .94), .35, 3.5)
 MAT["warm"] = surface("Amber frosted bulb", (1, .41, .085), .36, 12.0)
+MAT["dark_rim"] = surface("Dark worn enamel rim", (.041, .036, .026), .52)
+MAT["bone"] = surface("Worn pale ceramic", (.40, .35, .25), .59)
+MAT["paper"] = surface("Stained brown paper and pasteboard", (.25, .19, .11))
 MAT["red"] = surface("Faded brown-red cloth", (.18, .047, .028), .92)
 
 
@@ -177,17 +180,14 @@ def ring_prop(name, center, size, material, profile):
     return finish(obj, name, material)
 
 
-def iron_panel(name, start, end, bottom, height, bar_count, bar_diameter):
-    p, q = Vector(start), Vector(end)
-    delta = q - p
-    rail_radius = .017 if name == "Gate" else .022
-    crossbar_fraction = .70 if name == "Fixed" else .30
-    for i, z in enumerate((bottom, bottom+height*crossbar_fraction, bottom+height)):
-        path(f"{name}_Rail_{i+1:02}", [(*p, z), (*q, z)], rail_radius, "rusted_iron")
-    for i in range(bar_count + 2):
-        x, y = p + delta * (i / (bar_count + 1))
-        radius = rail_radius if i in (0, bar_count+1) else bar_diameter / 2
-        path(f"{name}_Bar_{i:02}", [(x, y, bottom), (x, y, bottom+height)], radius, "rusted_iron")
+def bed_rail(name, left, right, y, height, corner):
+    """Straight uprights and level top, joined by two short quarter bends."""
+    top_left = [(left+corner+corner*cos(pi-i*pi/16), y,
+                 height-corner+corner*sin(pi-i*pi/16)) for i in range(9)]
+    top_right = [(right-corner+corner*cos(pi/2-i*pi/16), y,
+                  height-corner+corner*sin(pi/2-i*pi/16)) for i in range(9)]
+    points = [(left,y,.032), *top_left, *top_right, (right,y,.032)]
+    path(name, points, .014, "rusted_iron")
 
 
 def towel(name, center, size):
@@ -207,14 +207,54 @@ room = LAYOUT["room"]
 w, d, h, t = (room[k] for k in ("width", "depth", "height", "shell_thickness"))
 box("Slab", (w/2, d/2, -t/2), (w+2*t, d+2*t, t), "floor_concrete", .006)
 box("Ceiling", (w/2, d/2, h+t/2), (w+2*t, d+2*t, t), "ceiling", .006)
-box("West_Plaster", (-t/2, d/2, h/2), (t, d, h), "left_plaster", .006)
-box("East_Boarding", (w+t/2, d/2, h/2), (t, d, h), "right_wood", .006)
-box("North_Masonry", (w/2, d+t/2, h/2), (w+2*t, t, h), "rear_block", .009)
-box("Front_Return_Left", (.17, .02, h/2), (.34, .10, h), "ceiling", .004)
-box("Front_Return_Right", (w-.15, .02, h/2), (.30, .10, h), "ceiling", .004)
-for low, high in [(2.35, 3.12), (3.16, 4.0), (4.07, 5.03), (5.1, 6.0)]:
-    points = [(RNG.uniform(.025, .052), low+(high-low)*i/10, 2.20+RNG.uniform(-.04, .10)) for i in range(11)]
-    path("Raised spall edge", points, .031, "left_plaster", True)
+props = {p["id"]: p for p in LAYOUT["props"]}
+recess = props["Left_Recess"]
+_, ry, rz = recess["center"]
+rx, rw, rh = recess["size"]
+y0, y1 = ry-rw/2, ry+rw/2
+z0, z1 = rz-rh/2, rz+rh/2
+for name, ya, yb, za, zb in (
+    ("West_Front",0,y0,0,h), ("West_Rear",y1,d,0,h),
+    ("West_Niche_Sill",y0,y1,0,z0), ("West_Niche_Lintel",y0,y1,z1,h),
+):
+    box(name, (-t/2,(ya+yb)/2,(za+zb)/2), (t,yb-ya,zb-za), "left_plaster", .004)
+box("Niche_Back", (-rx-t/2,ry,rz), (t,rw,rh), "ceiling", .006)
+
+box("East_Boarding", (w+t/2, d/2, h/2), (t, d, h), "right_wood", .005)
+for i, y in enumerate((1.39,2.14,2.90,3.82,4.58,5.30),1):
+    box(f"East_Batten_{i:02}", (w-.022,y,1.54), (.049,.054,2.59), "right_wood", .006)
+box("East_Wall_Base", (w-.024,d/2,.12), (.055,d,.21), "ceiling")
+front_wall = box("South_Cell_Wall_Camera_Cutaway", (w/2,-t/2,h/2), (w+2*t,t,h), "left_plaster", .004)
+front_wall.visible_camera = False
+
+exit_spec = LAYOUT["exit"]
+door_left, door_right = exit_spec["opening_x"]
+door_height = exit_spec["clear_height"]
+hall_depth = exit_spec["corridor_depth"]
+for name, xa, xb, za, zb in (
+    ("North_West_Bay",0,door_left,0,h),
+    ("North_East_Return",door_right,w,0,h),
+    ("North_Door_Lintel",door_left,door_right,door_height,h),
+):
+    box(name, ((xa+xb)/2,d+t/2,(za+zb)/2), (xb-xa,t,zb-za), "rear_block", .006)
+hall_x = (door_left+door_right)/2
+hall_w = door_right-door_left
+hall_y = d+hall_depth/2
+for name, x in [("West",door_left-t/2), ("East",door_right+t/2)]:
+    box("Corridor_"+name, (x,hall_y,door_height/2), (t,hall_depth,door_height), "rear_block", .004)
+box("Corridor_Floor", (hall_x,hall_y,-t/2), (hall_w,hall_depth,t), "floor_concrete", .003)
+box("Corridor_Ceiling", (hall_x,hall_y,door_height+t/2), (hall_w,hall_depth,t), "ceiling", .003)
+box("Corridor_Back_Return", (hall_x,d+hall_depth+t/2,door_height/2),
+    (hall_w,t,door_height), "rear_block", .003)
+box("Exit_Threshold", (hall_x,d-.012,.018), (hall_w,.22,.036), "rear_block", .014)
+
+for j, (low, high) in enumerate(((1.68,2.56),(2.60,3.59),(3.63,4.51),(4.56,5.23)),1):
+    def spall(u, v):
+        y = low + u*(high-low)
+        lower = 2.22 + .12*(y/d) + .044*sin(y*39) + .025*sin(y*95)
+        height = (.10+.09*sin(pi*u)**2) * (.33+.67*sin(pi*u))
+        return (.014+.023*sin(pi*v)*sin(pi*u), y, lower+height*v)
+    mesh_grid(f"West_Raised_Plaster_Edge_{j}", 50, 5, spall, "left_plaster", .008, (high-low,.20))
 
 collection("02 Beds and cloth")
 for bed in LAYOUT["beds"]:
@@ -228,102 +268,198 @@ for bed in LAYOUT["beds"]:
     for offset, post_height, board in [(-1, bed["foot_z"], "Foot"), (1, bed["head_z"], "Head")]:
         yy = y + offset * length/2
         a, b = x-width/2, x+width/2
-        path(f"{name}_{board}_Hoop", [(a,yy,.03),(a,yy,post_height-.13),
-             (a+.10,yy,post_height),(x,yy,post_height-.05),(b-.10,yy,post_height),
-             (b,yy,post_height-.13),(b,yy,.03)], .017, "rusted_iron", True)
+        corner = bed["frame_corner_radius"]
+        bed_rail(f"{name}_{board}_Rectangular_Tube", a, b, yy, post_height, corner)
         for i in range(1, 5):
             xx = a + width*i/5
-            path(f"{name}_{board}_Spindle_{i}", [(xx, yy, deck-.07), (xx, yy, post_height-.061)], .008, "rusted_iron")
-        path(f"{name}_{board}_Crossbar", [(a,yy,deck-.096),(b,yy,deck-.096)], .014, "rusted_iron")
+            path(f"{name}_{board}_Straight_Spindle_{i}",
+                 [(xx,yy,deck-.075),(xx,yy,post_height-.012)], .007, "rusted_iron")
+        path(f"{name}_{board}_Lower_Crossbar", [(a,yy,deck-.078),(b,yy,deck-.078)], .011, "rusted_iron")
+        for xx in (a,b):
+            box(f"{name}_{board}_Foot", (xx,yy,.023), (.038,.039,.047), "rusted_iron", .006)
     for offset in [-1, 1]:
         xx = x + offset * width/2
         path(f"{name}_SideRail", [(xx,y-length/2,deck-.06),(xx,y+length/2,deck-.06)], .017, "rusted_iron")
-    box(f"{name}_Pillow", (x-.016, y+length*.36, top+.044), (width*.64, .38, .115), "linen_oatmeal", .052)
+    pillow = box(f"{name}_Pillow", (x-.036,y+length*.36,top+.035),
+                 (width*.68,.31,.092), "linen_oatmeal", .043)
+    pillow.rotation_euler.z = -.08 if name == "Bed_Front" else .05
 
     def blanket(u, v):
-        xx = x+(u-.5)*width*1.13+.017*sin(v*13+u*4)
-        yy = y+(v-.57)*length*.83+.037*sin(u*12+v*4)
-        fold = sin(v*30 + u*8 + 1.8*sin(u*5)) * .034
-        ridge = .075 * max(0, sin(v*12 + u*7)) ** 3 * sin(pi*v)
-        drape = max(0, (abs(u-.5)-.39)/.11) ** 1.6
-        return xx, yy, top+.039+fold+ridge-drape*.13
-    mesh_grid(f"{name}_Blanket", 66, 92, blanket, "linen_oatmeal", .006, (width, length))
+        near = name == "Bed_Front"
+        xx = x+(u-.5)*width*(1.16 if near else 1.08)+.033*sin(v*13+u*4)
+        yy = y+(v-.55)*length*(.88 if near else .79)+.045*sin(u*12+v*4)
+        fold = .019*sin(v*27+u*7+1.4*sin(u*8)) + .012*sin(u*29-v*15)
+        ridge = .052*max(0, sin(v*12+u*9+1.2*sin(v*17)))**4*sin(pi*v)
+        edge = max(0, (abs(u-.47)-.365)/.17)**1.4
+        drape = edge*(.09+.045*sin(v*16)**2)
+        return xx, yy, top+.033+fold+ridge-drape
+    mesh_grid(f"{name}_Blanket", 72, 100, blanket, "linen_oatmeal", .005, (width,length))
+    if name == "Bed_Front":
+        path(f"{name}_Blanket_Hem", [blanket(i/45, .014) for i in range(46)],
+             .005, "mattress_ticking")
 
-collection("03 Grilles")
-for key, panel in LAYOUT["ironwork"].items():
-    if key == "gate":
-        start = panel["hinge_xy"]
-        angle = radians(panel["angle_from_hinge_deg"])
-        end = [start[0]+panel["width"]*cos(angle), start[1]+panel["width"]*sin(angle)]
-    else:
-        start, end = panel["start_xy"], panel["end_xy"]
-    iron_panel(key.title(), start, end, panel["bottom_z"], panel["height"], panel["bar_count"], panel["bar_diameter"])
-    if key == "gate":
-        box("Gate_Latch", (*end, 1.05), (.10,.055,.13), "rusted_iron", .007)
+collection("03 Cell exit")
+gate = exit_spec["door"]
+frame_y = d-.032
+hinge_x = door_right-.025
+for side, xx in (("Latch",door_left-.012), ("Hinge",door_right+.012)):
+    box("Exit_Jamb_"+side, (xx,frame_y,door_height/2), (.038,.094,door_height), "rusted_iron", .006)
+box("Exit_Frame_Header", (hall_x,frame_y,door_height-.028), (hall_w,.094,.057), "rusted_iron", .006)
+pivot = bpy.data.objects.new("Exit_Door_Hinge", None)
+bpy.context.collection.objects.link(pivot)
+pivot.location = (hinge_x,frame_y,0)
+pivot.rotation_euler.z = radians(gate["angle_from_hinge_deg"])
+pivot["closed_angle_degrees"] = 180.0
+pivot["open_angle_degrees"] = gate["angle_from_hinge_deg"]
+width, bottom, height = (gate[k] for k in ("width","bottom_z","height"))
+for suffix, xx, zz, sx, sz in (
+    ("Hinge_Stile",.018,bottom+height/2,.036,height),
+    ("Latch_Stile",width-.019,bottom+height/2,.038,height),
+    ("Top_Rail",width/2,bottom+height-.018,width,.036),
+    ("Lower_Rail",width/2,bottom+.018,width,.036),
+    ("Mid_Rail",width/2,bottom+height*.36,width,.028),
+):
+    child = box("Exit_Door_"+suffix, (xx,0,zz), (sx,.044,sz), "rusted_iron", .005)
+    child.parent = pivot
+for i in range(1,gate["bar_count"]+1):
+    xx = width*i/(gate["bar_count"]+1)
+    child = path(f"Exit_Door_Bar_{i:02}", [(xx,0,bottom+.02),(xx,0,bottom+height-.02)],
+                 gate["bar_diameter"]/2, "rusted_iron")
+    child.parent = pivot
+latch = box("Exit_Door_Latch", (width-.047,.032,1.04), (.104,.057,.16), "rusted_iron", .008)
+latch.parent = pivot
+for z in (.35,1.77):
+    path("Exit_Hinge_Pin", [(hinge_x,frame_y,z-.077),(hinge_x,frame_y,z+.077)],
+         .024, "rusted_iron")
 
 collection("04 Bench and props")
 bench = LAYOUT["bench"]
 x, y = bench["center_xy"]
 bw, bl, bz = (bench[k] for k in ("width", "length", "top_z"))
-for i in range(4):
-    box(f"Bench_Board_{i+1}", (x-bw/2+bw*(i+.5)/4,y,bz-.038), (bw/4-.004,bl,.076), "bench_wood")
-# Independent leg positions leave the worn silhouette visible beneath the bench.
+left = 0
+for i, (fraction, shift) in enumerate(((.25,-.019),(.25,.012),(.27,.006),(.23,-.007)), 1):
+    plank = box(f"Bench_Board_{i}", (x-bw/2+bw*(left+fraction/2),y+shift,bz-.031),
+                (bw*fraction-.003,bl-.016*i,.062), "bench_wood", .009)
+    plank.rotation_euler.z = .006 * (-1)**i
+    left += fraction
 for xx in (-1, 1):
     for yy in (-1, 1):
-        box("Bench_Leg", (x+xx*(bw/2-.085), y+yy*(bl/2-.12), .40), (.095,.11,.80), "right_wood", .01)
-box("Bench_Lower_Shelf", (x,y,.22), (bw-.07,bl-.1,.043), "bench_wood")
-props = {p["id"]: p for p in LAYOUT["props"]}
-for name, material in (("Left_Recess","black"), ("Left_Hook_Strip","rusted_iron"),
-                       ("Left_Electrical_Box","chipped_enamel"), ("Right_Shelf","bench_wood")):
+        leg = box("Bench_Leg", (x+xx*(bw/2-.082),y+yy*(bl/2-.105),(bz-.067)/2),
+                  (.091,.107,bz-.067), "right_wood", .008)
+        leg.rotation_euler.y = xx*.026
+box("Bench_Apron_Front", (x,y-bl/2+.11,bz-.104), (bw-.03,.049,.115), "right_wood", .009)
+box("Bench_Apron_Aisle", (x-bw/2+.08,y,bz-.104), (.043,bl-.19,.108), "right_wood", .008)
+box("Bench_Lower_Shelf", (x+.028,y+.045,.235), (bw-.10,bl-.20,.039), "bench_wood")
+for name, material in (
+    ("Left_Hook_Strip","rusted_iron"), ("Left_Electrical_Box","chipped_enamel"),
+    ("Left_Service_Cover","rusted_iron"), ("Left_Paper_Flap","paper"),
+    ("Right_Shelf","bench_wood"), ("Right_Wall_Box","right_wood"),
+):
     p = props[name]
     box(name, p["center"], p["size"], material)
+p = props["Left_Electrical_Box"]
+ex, ey, ez = p["center"]
+for dz in (-.11,.11):
+    path("Electrical_Box_Fastener",[(ex+.058,ey-.077,ez+dz),(ex+.070,ey-.077,ez+dz)],
+         .009,"rusted_iron")
+path("Electrical_Conduit",[(.031,ey,ez+.13),(.031,ey,2.19)],.010,"rusted_iron")
 p = props["Left_Pipe"]
 x0, y0, z0 = p["center"]
-path("Left_Pipe", [(x0, y0+sign*p["size"][1]/2,z0) for sign in (-1,1)], .031, "rusted_iron")
-for yy in (.77, 2.07, 3.56, 4.45):
-    box("Pipe_Mount", (.05, yy, z0), (.12,.095,.093), "rusted_iron")
-for i in range(3):
-    yy = 2.04 + i*.077
-    path("Wall_Hook", [(.023,yy,1.66),(.071,yy,1.62),(.102,yy,1.52),(.122,yy,1.56)], .011, "rusted_iron", True)
+path("Left_Pipe",[(x0,y0-p["size"][1]/2,z0-.07),(x0,y0+.67,z0+.018),
+                  (x0,y0+p["size"][1]/2,z0+.06)],.012,"rusted_iron")
+p = props["Left_Hook_Strip"]
+_, hy, hz = p["center"]
+path("Left_Hook",[(.023,hy,hz),(.077,hy,hz-.010),(.102,hy,hz-.064),
+                  (.096,hy,hz-.091),(.083,hy,hz-.080)],.008,"rusted_iron")
+path("Left_Hook_Dangling_Loop",[(.078,hy-.067,hz-.02),(.084,hy+.015,hz-.09),
+                                (.068,hy+.025,hz-.337),(.055,hy-.012,hz-.366),
+                                (.054,hy-.062,hz-.127),(.078,hy-.067,hz-.02)],.0065,"dark_rim",True)
 p = props["Left_Recess"]
-x0, y0, z0 = p["center"]
-for yy in (y0-.275, y0+.275):
-    box("Recess_Upright", (x0+.017,yy,z0), (.043,.045,.72), "rusted_iron")
-for zz in (z0-.335, z0+.335):
-    box("Recess_Rail", (x0+.017,y0,zz), (.043,.56,.038), "rusted_iron")
-for name in ("Front_Towel", "Rear_Towel"):
+_, ry, rz = p["center"]
+_, rw, rh = p["size"]
+for yy in (ry-rw/2,ry+rw/2):
+    box("Niche_Frame_Upright",(-.009,yy,rz),(.055,.048,rh+.046),"rusted_iron",.006)
+for zz in (rz-rh/2,rz+rh/2):
+    box("Niche_Frame_Rail",(-.007,ry,zz),(.053,rw+.04,.049),"rusted_iron",.007)
+box("Niche_Shelf",(-.070,ry,rz-.13),(.147,rw-.035,.032),"bench_wood")
+for i, dy in enumerate((-.13,.04),1):
+    ring_prop(f"Niche_Tin_{i}",(-.072,ry+dy,rz-.07),(.087,.087,.09),"rusted_iron",
+              [(0,-.5),(.96,-.5),(1,.47),(.88,.5),(0,.5)])
+p = props["Front_Towel"]
+xx, yy, zz = p["center"]
+path("Front_Towel_Rail",[(.102,yy-.25,zz+.36),(.102,yy+.25,zz+.36)],.013,"rusted_iron")
+p = props["Rear_Towel"]
+xx, yy, zz = p["center"]
+path("Rear_Towel_Stand",[(xx+.024,yy,.025),(xx+.029,yy,zz+.64)],.013,"rusted_iron")
+path("Rear_Towel_Stand_Foot",[(xx-.15,yy-.10,.024),(xx+.19,yy+.10,.024)],.012,"rusted_iron")
+for name in ("Front_Towel","Rear_Towel","Right_Hanging_Cloth"):
     p = props[name]
-    towel(name, p["center"], p["size"])
+    towel(name,p["center"],p["size"])
+p = props["Right_Shelf"]
+xx, yy, zz = p["center"]
+ring_prop("Right_Shelf_Tin",(xx+.04,yy+.064,zz+.082),(.102,.105,.115),"dark_rim",
+          [(0,-.5),(.95,-.5),(1,.41),(.91,.5),(.84,.41),(.82,-.4),(0,-.4)])
+path("Right_Wall_Cable",[(3.011,2.49,2.61),(3.012,2.83,2.63),(3.011,3.49,2.44),
+                         (3.010,3.78,2.39)],.009,"rusted_iron",True)
 p = props["Rear_Shelf"]
 xx, yy, zz = p["center"]
 sx, sy, sz = p["size"]
-for z in (zz-sz/2, zz-.31, zz+.10, zz+sz/2):
-    box("Rear_Shelf_Slat", (xx,yy,z), (sx,sy,.045), "bench_wood")
+for level in range(4):
+    z = zz+sz*(level/3-.5)
+    box("Rear_Shelf_Slat", (xx,yy,z), (sx,sy,.034), "bench_wood")
 for xx0 in (xx-sx/2, xx+sx/2):
     for yy0 in (yy-sy/2, yy+sy/2):
         path("Rear_Shelf_Post", [(xx0,yy0,zz-sz/2),(xx0,yy0,zz+sz/2)], .017, "rusted_iron")
+box("Rear_Shelf_Paper_Stack",(xx-.12,yy-.04,zz-sz/2+.04),(.26,.19,.043),"paper",.006)
+ring_prop("Rear_Shelf_Bowl",(xx+.21,yy-.02,zz-sz/6+.062),(.19,.17,.09),"dark_rim",
+          [(0,-.48),(.54,-.48),(1,.42),(.90,.47),(.46,-.28),(0,-.28)])
 cup = [(0,-.5),(.80,-.5),(.92,-.42),(1,.46),(.88,.50),(.82,.43),(.69,-.33),(0,-.33)]
 plate = [(0,-.34),(.64,-.34),(.96,.12),(1,.39),(.89,.44),(.65,-.16),(0,-.16)]
-for name in ("Bench_Mug", "Bench_Can", "Bench_Plate", "Floor_Bucket"):
+tin = [(0,-.5),(.96,-.5),(1,-.40),(.94,-.35),(.94,.30),(1,.39),(.98,.48),
+       (.88,.49),(.85,.41),(.84,-.38),(0,-.38)]
+bowl = [(0,-.46),(.56,-.46),(.82,-.20),(1,.42),(.93,.45),(.75,-.13),(.48,-.29),(0,-.29)]
+for name, material, profile in (
+    ("Bench_Mug","dark_rim",cup), ("Bench_Can","chipped_enamel",tin),
+    ("Bench_Plate","bone",plate), ("Bench_Bowl","dark_rim",bowl),
+    ("Floor_Bucket","rusted_iron",cup),
+):
     p = props[name]
-    ring_prop(name, p["center"], p["size"], "rusted_iron" if name == "Bench_Can" else "chipped_enamel",
-              plate if name == "Bench_Plate" else cup)
+    ring_prop(name,p["center"],p["size"],material,profile)
 mug = props["Bench_Mug"]["center"]
-path("Mug_Handle", [(mug[0]+dx,mug[1],mug[2]+dz) for dx,dz in
-                    ((.04,.044),(.088,.037),(.09,-.015),(.05,-.043))], .009, "chipped_enamel", True)
+path("Mug_Handle",[(mug[0]+dx,mug[1],mug[2]+dz) for dx,dz in
+                   ((-.044,.05),(-.089,.032),(-.092,-.019),(-.048,-.051))],.010,"dark_rim",True)
+bucket = props["Floor_Bucket"]["center"]
+path("Floor_Bucket_Bail",[(bucket[0]-.14,bucket[1],.24),(bucket[0]-.11,bucket[1]-.10,.31),
+                         (bucket[0],bucket[1]-.145,.35),(bucket[0]+.11,bucket[1]-.10,.31),
+                         (bucket[0]+.14,bucket[1],.24)],.007,"rusted_iron",True)
+p = props["Bench_Tray"]
+x, y, z = p["center"]
+sx, sy, sz = p["size"]
+box("Bench_Tray_Base",(x,y,z-.012),(sx,sy,.025),"bench_wood",.010)
+for i in (-1,1):
+    box("Bench_Tray_Lip",(x+i*(sx/2-.01),y,z+.01),(.017,sy,sz),"rusted_iron",.004)
+    box("Bench_Tray_Lip",(x,y+i*(sy/2-.01),z+.01),(sx,.016,sz),"rusted_iron",.004)
 p = props["Bench_Rags"]
 x, y, z = p["center"]
 sx, sy, sz = p["size"]
-mesh_grid("Bench_Rags", 30, 34, lambda u,v: (x+(u-.5)*sx, y+(v-.5)*sy+.025*sin(u*7),z+sin(u*16+v*11)*.026),
-          "red", .006, (sx,sy))
+for i, material in enumerate(("red","linen_oatmeal"),1):
+    def rag(u,v):
+        return (x+(u-.5)*sx+.025*i, y+(v-.5)*sy+.025*sin(u*9)+.043*i,
+                z+i*.013+(.005+.015*sin(pi*u))*sin(u*23+v*12+i))
+    mesh_grid(f"Bench_Rag_{i}",36,38,rag,material,.005,(sx,sy))
+box("Bench_Folded_Paper",(2.57,2.61,.969),(.22,.12,.038),"paper",.008)
 p = props["Floor_Rubble"]
 x, y, _ = p["center"]
 sx, sy, _ = p["size"]
-for i in range(22):
-    scale = RNG.uniform(.02,.115)
+for i in range(13):
+    scale = RNG.uniform(.024,.096)
     px, py = x+RNG.uniform(-sx/2,sx/2), y+RNG.uniform(-sy/2,sy/2)
-    rubble = box(f"Rubble_{i+1:02}", (px,py,scale*.31), (scale,scale*.83,scale*.62), "rear_block", scale*.17)
+    rubble = box(f"Rubble_{i+1:02}",(px,py,scale*.31),(scale,scale*.83,scale*.62),
+                 "rear_block",scale*.17)
     rubble.rotation_euler.z = RNG.uniform(-pi,pi)
+for i,(px,py,ang) in enumerate(((1.28,2.65,.34),(1.46,3.37,-.62),(1.16,3.68,.2)),1):
+    brick = box(f"Floor_Broken_Brick_{i}",(px,py,.043),(.18,.114,.086),"rear_block",.014)
+    brick.rotation_euler.z = ang
 x, y, z = props["Floor_Cord"]["center"]
 path("Floor_Cord", [(x-.44,y+.36,z),(x-.2,y+.24,z),(x+.18,y-.44,z),(x+.39,y-.55,z),
                     (x+.46,y-.15,z),(x+.25,y+.62,z)], .009, "black", True)
@@ -369,6 +505,16 @@ for light in LAYOUT["lights"]:
     else:
         data.shadow_soft_size = light["radius"]
 
+hall_light = bpy.data.lights.new("Corridor_Bounce", "AREA")
+bounce = exit_spec["corridor_bounce"]
+hall_light.energy = bounce["power_w"]
+hall_light.color = bounce["rgb_linear"]
+hall_light.shape = "DISK"
+hall_light.size = bounce["diameter"]
+hall_object = bpy.data.objects.new("Corridor_Bounce",hall_light)
+bpy.context.collection.objects.link(hall_object)
+hall_object.location = bounce["position"]
+
 SCENE.world = bpy.data.worlds.new("Dark interior")
 SCENE.world.use_nodes = True
 SCENE.world.node_tree.nodes.get("Background").inputs["Strength"].default_value = .10
@@ -400,5 +546,9 @@ for image in bpy.data.images:
     if image.source == "FILE":
         image.filepath = "//" + Path(image.filepath).relative_to(ROOT).as_posix()
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / "prison-cell-blockout.blend"), compress=True)
-if "--render" in sys.argv:
+if "--draft" in sys.argv:
+    SCENE.render.resolution_percentage = 60
+    SCENE.cycles.samples = 12
+    SCENE.render.filepath = "/tmp/prison-cell-draft.jpg"
+if "--render" in sys.argv or "--draft" in sys.argv:
     bpy.ops.render.render(write_still=True)
