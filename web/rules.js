@@ -1,4 +1,11 @@
-// VERSION: v1.11.0 — 2026-12-07 — (rule change, user 2026-12-07) 테이저건 = the target may do at most 2 actions in total — 속임수
+// VERSION: v1.13.0 — 2026-12-07 — ⚠ two rule fixes found by tests/overlap.test.mjs (user 2026-12-07 "테이저건 쓰면 느낌표 뜬곳에
+//   탐지기가 안되는데 수정해 … 겹칠 경우의 수를 모두 계산해서 버그 확인하고 있으면 수정해"):
+//   (1) the taser no longer counts or refuses the judge (탐지기 밝혀내기 · 거짓말탐지기) — a player who lost could not check the
+//       「!」 places after 2 actions under a taser (refusal 'taser_limited', 322 of 2,173 judge checks in a 400-match sim)
+//   (2) 탐지기 on the real point voids the round only when the point was used for a cheat this round (속임수 / 경보 — 1회용 at its
+//       own place as before); on a clean round the point is still found (point_found, red X) but the result stands — since v1.8.0
+//       "any place" a blind 1-in-6 guess voided a fairly lost round. Event expose gets `void`.
+// v1.11.0 — 2026-12-07 — (rule change, user 2026-12-07) 테이저건 = the target may do at most 2 actions in total — 속임수
 //   (cheat / 1회용 / alarm), 딴짓 and item uses (incl. 탐지기 · 거짓말탐지기) — during 2 turns (the round it is fired + the next
 //   one; was: 2 딴짓 over 3 of its 'second' turns) → refusal 'taser_limited'. 경보 스위치 for a human is two-step: 'arm' (the
 //   opponent looks away) → the next cheat at the point leaves no mark (unseen), any other move or act_by(…, 'attention', 'off')
@@ -69,7 +76,7 @@ export const RULES = {
   UNLIMITED: ['expose'],
   MAX_MARKS: 3, BLUFF_LIMIT_TURNS: 2, BLUFF_LIMIT_ALLOWED: 2,   // v1.11.0 taser: 2 turns, 2 actions in total (was 3 turns, 2 딴짓)
   // v1.11.0 actions the taser limit counts (속임수 · 딴짓 · item uses); 'dial', 'pick', judge 'pass' and turning the alarm off are free
-  TASER_COUNTS: ['cheat', 'attention', 'oneshot', 'bluff', 'block', 'bluff_limit', 'swap', 'magnify', 'reset', 'sticker', 'detector', 'expose'], DIAL: [1, 5], CAP: 80,
+  TASER_COUNTS: ['cheat', 'attention', 'oneshot', 'bluff', 'block', 'bluff_limit', 'swap', 'magnify', 'reset', 'sticker'], DIAL: [1, 5], CAP: 80,   // v1.13.0 judge (detector / expose) not counted
   LEVELS: { low: '하', mid: '중', high: '상' },
   // once-per-match skills: side = first (defence, before my pick) · second (attack, before my pick) · judge (after a lost round as first)
   ONCE: { attention: 'second', oneshot: 'second', reset: 'second', sticker: 'second', block: 'first', bluff_limit: 'first', swap: 'first', magnify: 'first', detector: 'judge', expose: 'judge' },
@@ -196,7 +203,7 @@ export class GambleMatch {
     return '';
   }
   _taser_kind(action, arg) {
-    if (action === 'judge') return arg === 'detector' ? 'detector' : typeof arg === 'string' && arg.startsWith('spot:') ? 'expose' : '';
+    if (action === 'judge') return '';   // v1.13.0 judging (탐지기 · 거짓말탐지기) is never limited by the taser
     if (action === 'attention' && arg === 'off') return '';
     return RULES.TASER_COUNTS.includes(action) ? action : '';
   }
@@ -422,13 +429,16 @@ export class GambleMatch {
     if (choice === 'pass') { this._emit({ type: 'judge_pass', by: seat }); this._settle('pass'); return { ok: true }; }
     const sp = Number(choice.slice(5)), stuck = !!(this.sticker && this.sticker.spot === sp);
     const temp = !stuck && sp === this.oneshot_spot, hit = !stuck && (temp || sp === this.point[s]);   // 1회용 임시 포인트도 적중 · v1.8.0 스티커 자리 = 아무것도 안 읽힘
+    // v1.13.0 the round is void only when the found place was used this round (1회용 place, or the point by 속임수 / 경보)
+    const used = temp || (hit && this.cheated && (this.cheat_way === 'cheat' || this.cheat_way === 'attention'));
     this.left.expose[seat] -= 1;
     if (this.brains[seat] && hit && !temp) this.brains[seat].hits[sp] = true;
-    L('EXPOSE', { by: seat, how, item: 'device_detector', spot: this.spot_names[sp], hit, temp, marked: this.marks.includes(sp), sticker_blocked: stuck });
-    this._emit({ type: 'expose', by: seat, spot: sp, hit, temp });
-    if (hit) { this.void_next = true; if (!temp) this.point_found[s] = true; this._emit({ type: 'round_void', spot: sp, temp }); }
-    else this._settle('miss');
-    return { ok: true, hit };
+    L('EXPOSE', { by: seat, how, item: 'device_detector', spot: this.spot_names[sp], hit, temp, void: used, cheated: this.cheated, cheat_way: this.cheat_way || '-', marked: this.marks.includes(sp), sticker_blocked: stuck });
+    this._emit({ type: 'expose', by: seat, spot: sp, hit, temp, void: used });
+    if (hit && !temp) this.point_found[s] = true;
+    if (used) { this.void_next = true; this._emit({ type: 'round_void', spot: sp, temp }); }
+    else this._settle(hit ? 'point_found_clean' : 'miss');
+    return { ok: true, hit, void: used };
   }
 
   _begin_round(replay = false) {
@@ -579,7 +589,7 @@ export const WHY_TEXT = {
   first_pick_only: '내가 먼저 내는 차례, 카드 고르기(주사위 굴리기) 전에만', no_uses: '이미 썼습니다', done: '이번 판에 이미 했습니다',
   not_second: '내가 나중에 내는 차례에만', second_pick_only: '내가 나중에 내는 차례, 카드 고르기(주사위 굴리기) 전에만', blocked: '상대가 전파차단기로 속임수를 막았습니다',
   point_found: '속임수 포인트가 들켜서 속임수를 쓸 수 없습니다 (리모컨으로 리셋하면 다시 가능)', marks_full: '이번 차례 표시가 다 찼습니다 (최대 3곳)',
-  bluff_limited: '딴짓 횟수를 다 썼습니다', taser_limited: '테이저건 — 2턴 동안 속임수·딴짓·아이템 합쳐 2번을 다 썼습니다', no_alarm: '경보가 울리고 있지 않습니다', point_here: '내 속임수 포인트입니다', bad_spot: '그곳은 고를 수 없습니다', after_cheat: '속임수를 쓰기 전에만',
+  bluff_limited: '딴짓 횟수를 다 썼습니다', taser_limited: '테이저건 — 2턴 동안 속임수·딴짓·아이템 합쳐 2번을 다 썼습니다 (탐지기·거짓말탐지기는 제외)', no_alarm: '경보가 울리고 있지 않습니다', point_here: '내 속임수 포인트입니다', bad_spot: '그곳은 고를 수 없습니다', after_cheat: '속임수를 쓰기 전에만',
   bad_arg: '그렇게는 할 수 없습니다', oneshot_spot: '1회용 속임수는 속임수 포인트가 아닌 물건에만',
   after_result: '내가 먼저 내고 진 판의 결과 뒤에만', not_marked: '표시(!)가 뜬 곳만 밝혀낼 수 있습니다', sticker: '탐지 차단 스티커가 붙은 곳입니다', magnified: '상대 돋보기가 내 나무판을 지켜보는 중입니다', already_found: '이미 밝혀낸 포인트입니다', one_type: '손에 두 종류 이상 있어야 합니다',
 };

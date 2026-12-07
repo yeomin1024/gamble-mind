@@ -1,4 +1,5 @@
-// VERSION: v1.12.0 — 2026-12-07 — clock on both boards, marbled notebook, object scenes without hands, result zoom, opponent
+// VERSION: v1.13.0 — 2026-12-07 — 연출 보기 panel (scenes on buttons), outline brightness slider, blue outline in 탐지기 choice mode
+// v1.12.0 — 2026-12-07 — clock on both boards, marbled notebook, object scenes without hands, result zoom, opponent
 //   health face + looks at the items it uses
 // v1.11.0 — 2026-12-07 — outlines (blue usable / yellow in use / red chosen) instead of line frames, hover lift, magnifier +
 //   합선기 stay in place, two-step 경보 스위치 (arm → opponent looks away → off), taser limit counts every action
@@ -152,6 +153,21 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok(logs.some(l => /step=result_zoom what=cards at=/.test(l)) && logs.some(l => /step=result_zoom what=cards view=back/.test(l)), 'result: view zooms on the cards, then back');
   ok(!logs.some(l => /step=item_scene seat=opponent item=(?!short_circuiter)/.test(l)) || logs.some(l => /step=opp_look_item/.test(l)), 'opponent looks at the item it uses');
   ok(end.hp[1] > 2 || logs.some(l => /step=health_face hp=0\.\d+ face=(panting|pain_panting)/.test(l)), `opponent face: panting at ≤50 % (hp ${end.hp[1]})`);
+  // v1.13.0 outline brightness slider · 탐지기 choice mode outlines · 연출 보기 buttons
+  await p.evaluate(() => { const r = document.getElementById('r-ol'); r.value = 50; r.dispatchEvent(new Event('change')); });
+  ok(logs.some(l => /action=outline_brightness percent=50 gain=0\.3/.test(l)) && logs.some(l => /action=outline_gain gain=0\.3/.test(l)), 'outline brightness slider 50 % → gain 0.3');
+  { const r = await p.evaluate(async () => { const g = __gm.game; g.newMatch(77, { first: 0, ai: false, mode: 'rps' });
+      const W = async (f, sec) => { const t0 = performance.now(); while (!f()) { if (performance.now() - t0 > sec * 1000) return false; await new Promise(r => setTimeout(r, 100)); } return true; };
+      await W(() => !g.busy, 60); g.match.bluff_limit[0] = { turns: 1, used: 2 };   // a taser on me with both actions used (the v1.13.0 bug)
+      g.debugAct({ kind: 'card', card: 0 }); await W(() => !g.busy, 60); g.match.pick_by(1, 1); await W(() => g.selMode === 'judge' && !g.busy, 90);
+      g.debugAct({ kind: 'item', prop: 'device_detector' }); await new Promise(r => setTimeout(r, 1500));
+      return { mode: g.selMode, tags: g.outlineTags, w: g.debugIntent({ kind: 'cell', seat: 1, spot: 0 }).w }; });
+    ok(r.mode === 'expose' && r.w === '' && /b:opp_/.test(r.tags), `탐지기 under a taser: choice mode, opponent objects outlined blue (${r.mode} · ${r.tags} · w=${r.w})`); }
+  { const ids = ['obj_op_5', 'me_expose', 'zap_op'];
+    const r = await p.evaluate(async (ids) => { const out = []; for (const id of ids) { const t0 = performance.now(); out.push([id, await __gm.game.demo(id), Math.round(performance.now() - t0)]); } return out; }, ids);
+    ok(r.every(x => x[1] === true) && ids.every(id => logs.some(l => new RegExp('\\[DEMO\\].*step=end id=' + id + ' ').test(l))), '연출 보기: ' + r.map(x => x.join(':')).join(' '));
+    ok(logs.some(l => /step=expose_result by=0 .*result=round void/.test(l)), '연출 보기 탐지기: hit → round void');
+    ok(!logs.some(l => /\[DEMO\].*step=(error|rules_refused)/.test(l)), '연출 보기: no script errors / refusals'); }
   ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
   console.log(`[TEST] e2e_play pass=${pass} fail=${fail} rounds=${rounds}`);
   fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n'));

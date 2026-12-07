@@ -1,4 +1,5 @@
-// VERSION: v1.12.0 — 2026-12-07 — SPOTS has 6 places (+ 시계)
+// VERSION: v1.13.0 — 2026-12-07 — judge free under the taser · a clean-round point find does not void the round
+// v1.12.0 — 2026-12-07 — SPOTS has 6 places (+ 시계)
 // v1.11.0 — 2026-12-07 — taser = 2 turns, 2 actions in total (속임수·딴짓·items) · two-step 경보 스위치 (arm / unseen cheat / off)
 // v0.10.0 — 2026-12-06 — + 1회용 속임수 (oneshot) tests
 // v0.9.0 — 2026-12-06 — + 블라인드 다이스 mode tests and dice sims
@@ -37,6 +38,18 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
   ok(m.why_not(0, 'cheat') === 'taser_limited' && m.why_not(0, 'sticker') === 'taser_limited', 'taser: cheat + item refused after 2'); ok(m.why_not(0, 'pick', m._avail_list(0)[0]) === '', 'taser: pick still free'); }
 { const m = mk(4, { humanFirst: false, p0: 0 }); m.bluff_limit[0] = { turns: 1, used: 0 }; until(m, Phase.SECOND_PICK);
   ok(m.act_by(0, 'sticker', 1).ok && m.act_by(0, 'cheat').ok, 'taser: item + cheat = 2'); ok(m.why_not(0, 'bluff', 2) === 'taser_limited', 'taser: mixed count refuses a 딴짓'); }
+// 3a. v1.13.0 taser × judge: a tasered player who used both actions may still judge (탐지기 · 거짓말탐지기) after losing
+{ let tested = 0;
+  for (let seed = 1; seed < 60 && tested < 5; seed++) { const m = mk(seed, { humanFirst: true, p0: 0, p1: 4 }); m.bluff_limit[0] = { turns: 1, used: 2 };
+    m.pick_by(0, 0); m.brains[1] = null; m.pick_by(1, 1); if (!m.ask) continue; tested++;   // 바위(0) vs 보(1): I lose
+    ok(m.why_not(0, 'cheat') !== '' && m.why_not(0, 'judge', 'detector') === '' && m.why_not(0, 'judge', 'spot:4') === '', 'taser: judge still free after 2 actions');
+    ok(m.judge_by(0, 'detector').ok && m.judge_by(0, 'spot:2').ok && !m.ask, 'taser: polygraph + detector accepted'); ok(m.bluff_limit[0].used === 2, 'taser: judging not counted'); }
+  ok(tested > 0, 'taser × judge: a lost round was found'); }
+// 3a2. v1.13.0 탐지기 on the real point: void only when the point was used this round
+{ const m = mk(5, { humanFirst: true, p0: 0, p1: 4 }); m.brains[1] = null; m.pick_by(0, 0); m.pick_by(1, 1);
+  if (m.ask) { const hp = m.hp.slice(); const r = m.judge_by(0, 'spot:4'); ok(r.ok && r.hit && r.void === false && !m.void_next && m.point_found[1], 'clean round: point found, no void'); ok(m.hp[0] === hp[0] - m.dial, 'clean round: the loss stands'); } }
+{ const m = mk(5, { humanFirst: true, p0: 0, p1: 4 }); m.brains[1] = null; m.pick_by(0, 0); m.act_by(1, 'cheat'); m.pick_by(1, 1);
+  if (m.ask) { const hp = m.hp.slice(); const r = m.judge_by(0, 'spot:4'); ok(r.ok && r.hit && r.void === true && m.void_next, 'cheat at the point: found → void'); ok(m.hp.join() === hp.join(), 'void: no life lost'); } }
 // 3b. 경보 스위치 (v1.11.0): arm → the next cheat is unseen (no mark); 'off' ends it with nothing gained; pick ends it
 { const m = mk(6, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK);
   ok(m.act_by(0, 'attention', 'arm').ok && m.alarm?.seat === 0, 'alarm on'); ok(m.why_not(0, 'attention', 'arm') !== '', 'alarm: second arm refused');

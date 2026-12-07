@@ -1,4 +1,5 @@
-// VERSION: v1.12.0 — 2026-12-07 — opponent helmet sits lower (rest y face+0.22h → +0.13h) · actors.seatEye for the object scenes
+// VERSION: v1.13.0 — 2026-12-07 — 연출 보기 panel (#demo, buttons from game.demos()) · 테두리 밝기 slider (gm_outline, 100 % = gain 0.6)
+// v1.12.0 — 2026-12-07 — opponent helmet sits lower (rest y face+0.22h → +0.13h) · actors.seatEye for the object scenes
 // v1.11.0 — 2026-12-07 — game gets outline({ blue, yellow, red }) from the post pass (breathing outlines instead of line frames)
 // v1.10.0 — 2026-12-06 — __gm.stepDt test hook (fixed game step per frame) + __gm.face; taser aim view lives in play.js
 // v1.9.0 — 2026-12-06 — shock staging: hud.black(v, core, blur) cut-to-black layer (#black) + canvas blur while my sight returns; the face goes to play.js (expressions)
@@ -48,7 +49,7 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.12.0';
+export const VERSION = 'v1.13.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -346,7 +347,8 @@ async function main() {
   let gameMode = (() => { try { return localStorage.getItem('gm_mode') === 'rps' ? 'rps' : 'dice'; } catch (_) { return 'dice'; } })();
   let hlFn = () => {}, olFn = () => {};   // set once the post pass exists (v1.3.0 blue hover glow · v1.11.0 outlines blue/yellow/red)
   const game = makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, lineKit, mode: gameMode, setDark: (k) => { dark = k; }, highlight: (l) => hlFn(l), outline: (g) => olFn(g),
-    actors: { hands: handsActor, opp: oppActor, scene, helmets, face: oppFace?.ok ? oppFace : null, seatEye: SEAT.eye.slice() } });
+    actors: { hands: handsActor, opp: oppActor, scene, helmets, face: oppFace?.ok ? oppFace : null, seatEye: SEAT.eye.slice() },
+    onMode: (md) => { gameMode = md; try { localStorage.setItem('gm_mode', gameMode); } catch (_) {} showMode(); } });   // v1.13.0 a 연출 보기 scene may switch the game
   // v1.4.0 automatic view (user 2026-12-06 "아이템이나 물건 선택할 수 있을 때 자동으로 테이블 전체 시점으로 변경되도록 하고 그 외 나머지는
   //   원래 시점으로"): the whole-table view while game.choosing (a usable item/object/dial frame is on, a target is being picked, or
   //   the judge question), the seat view otherwise. Changes only on a state edge held 0.35 s, so a drag in between is kept.
@@ -371,6 +373,23 @@ async function main() {
     log('INPUT', { action: 'game_mode', mode: gameMode }); showMode(); game.setMode(gameMode); game.newMatch();
   };
   $('b-new').onclick = () => { log('INPUT', { action: 'new_match' }); game.newMatch(); };
+  // v1.13.0 연출 보기 (user 2026-12-07 "아래 내용 버튼으로 쉽게 확인할 수 있도록 해봐"): one button per scene, grouped; all are
+  //   disabled while one plays
+  {
+    const box = $('demo'), list = $('demo-list'), now = $('demo-now'), btn = $('b-demo'), groups = new Map();
+    for (const d of game.demos()) { if (!groups.has(d.group)) groups.set(d.group, []); groups.get(d.group).push(d); }
+    for (const [g, ds] of groups) {
+      const h = document.createElement('h3'); h.textContent = g; list.appendChild(h);
+      const row = document.createElement('div'); row.className = 'row'; list.appendChild(row);
+      for (const d of ds) { const b = document.createElement('button'); b.type = 'button'; b.textContent = d.label; b.dataset.demo = d.id; row.appendChild(b);
+        b.onclick = async () => {
+          log('INPUT', { action: 'demo', id: d.id, scene: g + ' · ' + d.label });
+          const all = list.querySelectorAll('button'); all.forEach(x => { x.disabled = true; }); b.classList.add('run'); now.textContent = '재생 중: ' + g + ' · ' + d.label;
+          try { await game.demo(d.id); } finally { all.forEach(x => { x.disabled = false; }); b.classList.remove('run'); now.textContent = '끝: ' + d.label; }
+        }; }
+    }
+    btn.onclick = () => { box.hidden = !box.hidden; btn.setAttribute('aria-pressed', !box.hidden); log('INPUT', { action: 'demo_panel', open: !box.hidden, scenes: game.demos().length }); };
+  }
   $('b-again').onclick = () => { log('INPUT', { action: 'new_match', via: 'result' }); game.newMatch(); };
   $('b-pass').onclick = () => { log('INPUT', { action: 'judge_pass' }); game.pass(); };
   $('b-cancel').onclick = () => game.cancel();
@@ -473,6 +492,16 @@ async function main() {
   $('r-light').oninput = e => setLight(e.target.value, null);
   $('r-light').onchange = e => setLight(e.target.value, 'slider');
   setLight(lightLevel, null);
+  // v1.13.0 outline brightness (user "까박이는건 너무 밝게하지마(밝기 조정도 넣어봐)"): 100% = gain 0.6 (dimmer than v1.12), 0–200%
+  const setOl = (pct, src) => {
+    const p = THREE.MathUtils.clamp(Math.round(+pct / 10) * 10, 0, 200); filter.outlineGain(0.6 * p / 100);
+    $('r-ol').value = p; $('r-ol-val').textContent = p + '%';
+    try { localStorage.setItem('gm_outline', String(p)); } catch (_) { /* ignore */ }
+    if (src) log('INPUT', { action: 'outline_brightness', percent: p, gain: +(0.6 * p / 100).toFixed(2), source: src });
+  };
+  $('r-ol').oninput = e => setOl(e.target.value, null);
+  $('r-ol').onchange = e => setOl(e.target.value, 'slider');
+  setOl((() => { try { const v = localStorage.getItem('gm_outline'); return v === null ? 100 : +v; } catch (_) { return 100; } })(), null);
   log('LIGHT', { action: 'brightness_init', level: lightLevel, exposure: +renderer.toneMappingExposure.toFixed(3), filter: filter.on });
 
   const resize = () => {

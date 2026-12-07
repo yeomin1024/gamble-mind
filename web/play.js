@@ -1,4 +1,10 @@
-// VERSION: v1.12.0 — 2026-12-07 — (user 2026-12-07) board object scenes for both seats without hands: 술잔 to the mouth + tipped
+// VERSION: v1.13.0 — 2026-12-07 — (user 2026-12-07 "아래 내용 버튼으로 쉽게 확인할 수 있도록 해봐 … 탐지기 사용해서 물건 선택할 때 물건
+//   파란색으로 테두리 깜박이게 … 선택하는 기능 있으면 그런식으로 모두") 연출 보기: demo(id) / demos() — 46 scenes on buttons (items both
+//   seats, board objects both seats, shock me / opponent, card / dice results, cheats and 「!」) played through the real presenter on a
+//   sandbox match (newMatch opts { first, ai: false, mode }); while a target is chosen (돋보기 · 스티커 · 탐지기 · 합선기 · object
+//   menu) ONLY the targets breathe blue, everything else is off and refuses a click ('choosing'); 탐지기 on a point not used this
+//   round says the result stands (rules.js v1.13.0); test hooks debugAct / debugIntent / selMode / outlineTags
+// v1.12.0 — 2026-12-07 — (user 2026-12-07) board object scenes for both seats without hands: 술잔 to the mouth + tipped
 //   (my view tilts up / the opponent lifts its chin) · 술병 pours an amber stream into its board's glass · 라이터 to the face, flame,
 //   smoke · 담뱃갑 a cigarette slides out and back · 수첩 opened, 3 pages turned · 시계 (new 6th cell) lifted and looked at ·
 //   marbled notebook cover image · my sticker object shows 「!」 · result zoom on the played cards / dice, then back · the
@@ -100,7 +106,7 @@ const MEMO = ['none', 'suspect', 'clear', 'point'];
 const MEMO_KO = { none: '표시 없음', suspect: '의심 (?)', clear: '아님 (✗)', point: '포인트 (붉은 원)' };
 const PER_TYPE = 3;   // v1.6.0 cards per type at the start (user "가위바위보 3종류 카드는 각각 3개씩"; was 6)
 
-export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, setDark, diceKit, lineKit = null, mode: gameMode = 'dice', highlight = () => {}, outline = () => {}, actors = {}, log: _log = log }) {
+export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, setDark, diceKit, lineKit = null, mode: gameMode = 'dice', highlight = () => {}, outline = () => {}, actors = {}, onMode = null, log: _log = log }) {
   const table = W.table, top = layout.table.top_y;
   lineKitRef = lineKit;   // v1.7.0 module-level marks (chalk / blood / engrave strokes, ACTIVE plate) read the strip images through it
   // ---------- mesh maps ----------
@@ -905,8 +911,11 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
         n++; if (!rc.intersectObjects(solid, false).length) seen++; } }
     log('GAME', { step: 'card_hide_check', eye: eye.toArray().map(v => +v.toFixed(2)).join(','), points: n, visible_to_opponent: seen }, seen ? 'WARNING' : 'INFO');
   } catch (e) { log('GAME', { step: 'card_hide_check', error: e.message }, 'WARNING'); } }
-  function newMatch(seed = (Date.now() & 0x7fffffff)) {
+  // v1.13.0 opts (연출 보기 sandbox): { first: 0|1 who starts, ai: false = the opponent waits for scripted moves, mode: 'rps'|'dice' }
+  function newMatch(seed = (Date.now() & 0x7fffffff), opts = {}) {
     gen++; busy = 0; queue = Promise.resolve(); tweens.length = 0; timers.length = 0;   // old steps are dropped, never resumed
+    if (opts.mode && opts.mode !== gameMode) { setMode(opts.mode); onMode?.(gameMode); }
+    sandboxBrain = null;
     pendingCard = [-1, -1];
     for (const h of actors.helmets || []) if (h) { h.set(0); h.crackle(false); }
     FACE?.setExpr({ dread: 0, pain: 0 }, 99); black(0); setDark(1);
@@ -922,6 +931,9 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     for (const p of played) if (p) table.remove(p.g);
     played = [null, null]; mode = null; swapReal = -1; peek = -1; fake = '';
     hud.over(null);
+    if (opts.first === 0 || opts.first === 1) m.start_first = opts.first;
+    if (opts.ai === false) { sandboxBrain = m.brains[1]; m.brains[1] = null; }
+    if (opts.first !== undefined || opts.ai === false) log('DEMO', { step: 'sandbox_match', seed, first: m.start_first, opponent_ai: opts.ai === false ? 'off (scripted)' : 'on', mode: gameMode });
     m.start();
     syncScreens(); drawCells();
     cardHideCheck();   // v1.10.0 once, with the cards in their slot
@@ -968,7 +980,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     const a0 = seat === 0 ? -Math.PI / 2 : Math.PI / 2;
     g.quaternion.copy(stand).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a0)); g.updateMatrixWorld(true);
     // clone in stand pose: attach keeps world transform
-    for (const o of src) { const cl = o.clone(); cl.visible = true; o.parent.add(cl); cl.updateMatrixWorld(true); g.attach(cl); o.parent.remove(cl); }
+    for (const o of src) { const cl = o.clone(); cl.visible = true; noOutline(cl); o.parent.add(cl); cl.updateMatrixWorld(true); g.attach(cl); o.parent.remove(cl); }
     pendingCard[seat] = card; syncCards();   // leaves its stack
     const rs = layout.result_slots.find(x => x.id === (seat === 0 ? 'player_result' : 'opponent_result'));
     const to = new THREE.Vector3(rs.position[0], rs.position[1] + 0.006, rs.position[2]);
@@ -985,7 +997,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     // clones keep their rack transform; put the group at that card's centre in stand pose, attach, then restore the pose
     const ctr = new THREE.Box3(); for (const o of r.cards[card]) { const v = o.visible; o.visible = true; ctr.expandByObject(o); o.visible = v; }
     p.g.position.copy(table.worldToLocal(ctr.getCenter(new THREE.Vector3()))); p.g.quaternion.copy(p.stand).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), p.a0)); p.g.updateMatrixWorld(true);
-    for (const o of r.cards[card]) { const v = o.visible; o.visible = true; const cl = o.clone(); o.parent.add(cl); cl.updateMatrixWorld(true); p.g.attach(cl); o.parent.remove(cl); o.visible = v; }
+    for (const o of r.cards[card]) { const v = o.visible; o.visible = true; const cl = o.clone(); noOutline(cl); o.parent.add(cl); cl.updateMatrixWorld(true); p.g.attach(cl); o.parent.remove(cl); o.visible = v; }
     p.g.position.copy(keepPos); p.g.quaternion.copy(keepQ); p.card = card;
   }
   const clearPlayed = () => { pendingCard = [-1, -1]; syncCards(); return Promise.all(played.map((p, s) => p && tween(0.35, k => { p.g.position.y = top + 0.006 - k * 0.05; }).then(() => { table.remove(p.g); played[s] = null; }))); };
@@ -1118,8 +1130,11 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
         const c = cellAt(1 - ev.by, ev.spot);
         if (!ev.temp) { if (ev.by === 0) c.memo = ev.hit ? 'point' : 'clear'; else c.know = ev.hit ? 'point' : 'clear'; }
         await inspected(c, ev.hit, ev.by, ev.temp);
-        const what = ev.temp ? '1회용 속임수 자리 적중!' : ev.hit ? '속임수 포인트 적중!' : '아무것도 없습니다';
-        N(ev.by === 0 ? `탐지기로 상대 ${SN(ev.spot)} 검사 — ${what}` : `상대 탐지기가 내 ${J(SN(ev.spot), '을', '를')} 검사 — ${ev.temp ? '1회용 속임수가 들켰습니다!' : ev.hit ? '들켰습니다!' : '빗나갔습니다'}`, (ev.by === 0) === ev.hit ? 'good' : 'bad');
+        // v1.13.0 (rules.js v1.13.0) the point found on a round it was not used: found (red X) but the result stands
+        const clean = ev.hit && !ev.temp && ev.void === false;
+        const what = ev.temp ? '1회용 속임수 자리 적중!' : clean ? '속임수 포인트를 찾았습니다 — 이번 판엔 쓰지 않아 결과는 그대로' : ev.hit ? '속임수 포인트 적중!' : '아무것도 없습니다';
+        N(ev.by === 0 ? `탐지기로 상대 ${SN(ev.spot)} 검사 — ${what}` : `상대 탐지기가 내 ${J(SN(ev.spot), '을', '를')} 검사 — ${ev.temp ? '1회용 속임수가 들켰습니다!' : clean ? '포인트가 들켰습니다 (이번 판 결과는 그대로)' : ev.hit ? '들켰습니다!' : '빗나갔습니다'}`, (ev.by === 0) === ev.hit ? 'good' : 'bad');
+        log('GAME', { step: 'expose_result', by: ev.by, spot: SN(ev.spot), hit: ev.hit, temp: !!ev.temp, void: ev.void !== false && ev.hit, result: clean ? 'point found, result stands' : ev.hit ? 'round void' : 'miss' });
       }); break;
       case 'round_void': enqueue(async () => { await sinkUsed('round_void'); N('밝혀냈습니다 — 이번 판은 무효, 같은 판을 다시 합니다', 'warn'); await sleep(1.6); m.next(); }); break;
       case 'judge_pass': mode = null; break;
@@ -1214,7 +1229,10 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     const hit = ray.intersectObjects(vis, false)[0];
     return hit ? hitInfo.get(hit.object) : null;
   }
-  const why = (w) => WHY_TEXT[w] || w;
+  const why = (w) => w === 'choosing' ? '지금은 고르는 중입니다 — 파란 테두리 중에서 고르거나 Esc(취소)' : WHY_TEXT[w] || w;
+  // v1.13.0 (user "선택하는 기능 있으면 그런식으로 모두 수정하라니까"): while a target is being chosen (돋보기 · 스티커 · 탐지기 ·
+  //   합선기 card · the object menu) only the targets breathe blue; every other item / the dial / cards are off and refuse a click
+  const choosingTarget = () => !!menu || (!!mode && mode !== 'judge');
   const myPickTurn = () => m && m.actor() === 0 && m.picked[0] === -1 && !busy;
   // what clicking `h` would do now ('' = allowed) — used by both the tooltip and the click
   function intent(h) {
@@ -1222,6 +1240,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     if (h.kind === 'item') {
       const it = h.item; if (it.seat !== 0 || it.gone) return { act: null };
       if (it.used || it.busy || it.spent) return { act: it.skill, w: 'no_uses' };
+      if (choosingTarget()) return { act: it.skill, w: 'choosing' };
       const sk = it.skill;
       if (sk === 'expose') return { act: 'expose', w: m.left.expose[0] <= 0 ? 'no_uses' : mode !== 'judge' ? 'after_result' : '' };   // v1.8.0 any object, reusable
       if (sk === 'detector') return { act: 'detector', w: m.why_not(0, 'judge', 'detector') };
@@ -1232,6 +1251,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     if (h.kind === 'card') {
       if (h.seat !== 0) return { act: null };
       if (mode === 'swap') return { act: 'swap_real', w: m.why_not(0, 'swap', h.card) };
+      if (choosingTarget()) return { act: 'pick', w: 'choosing' };
       return { act: 'pick', w: busy ? 'not_your_turn' : m.why_not(0, 'pick', h.card) };
     }
     if (h.kind === 'cell') {
@@ -1242,13 +1262,14 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
         return { act: 'memo', w: '' };
       }
       if (mode === 'sticker') return { act: 'sticker_at', w: m.why_not(0, 'sticker', c.spot) };
+      if (choosingTarget()) return { act: 'cheat', w: 'choosing' };
       if (c.spot === m.point[0]) return { act: 'cheat', w: busy ? 'not_your_turn' : m.why_not(0, 'cheat') };
       // v1.4.0 not my point → a menu: [딴짓하기] [1회용 속임수] (allowed when either is)
       const wb = busy ? 'not_your_turn' : m.why_not(0, 'bluff', c.spot), wo = busy ? 'not_your_turn' : m.why_not(0, 'oneshot', c.spot);
       return { act: 'object_menu', w: wb === '' || wo === '' ? '' : wb, wb, wo };
     }
-    if (h.kind === 'cup') { if (h.seat !== 0 || !m.dice) return { act: null }; return { act: 'roll', w: busy ? 'not_your_turn' : m.why_not(0, 'pick', 'roll') }; }
-    if (h.kind === 'dial') return { act: 'dial', w: busy ? 'not_your_turn' : m.why_not(0, 'dial', Math.min(5, m.dial + 1)) };
+    if (h.kind === 'cup') { if (h.seat !== 0 || !m.dice) return { act: null }; return { act: 'roll', w: busy ? 'not_your_turn' : choosingTarget() ? 'choosing' : m.why_not(0, 'pick', 'roll') }; }
+    if (h.kind === 'dial') return { act: 'dial', w: busy ? 'not_your_turn' : choosingTarget() ? 'choosing' : m.why_not(0, 'dial', Math.min(5, m.dial + 1)) };
     return { act: null };
   }
   function tipFor(h) {
@@ -1282,6 +1303,9 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   }
   let hover = null, lastPt = null, dragging = false, reHover = 0, hlKey = '';
   // v1.3.0 blue glow round the thing under the cursor (item, board object, card, cup)
+  // v1.13.0 a copied card must not keep the outline layers (5 red · 6 yellow · 7 blue) of the card it was copied from while that card
+  //   was outlined — the played card in the middle kept breathing blue while nothing could be done with it
+  const noOutline = (o) => o.traverse(q => { for (const L of [5, 6, 7]) q.layers.disable(L); });
   const meshesIn = (o) => { const out = []; o.traverse(q => { if (q.isMesh) out.push(q); }); return out; };
   function setHover(h) {
     const key = !h ? '' : h.kind === 'item' ? 'i' + h.item.slot.id : h.kind === 'cell' ? 'c' + h.cell.slot.id + (h.cell.gone ? 'g' : '') : h.kind === 'card' ? `k${h.seat}${h.card}` : h.kind === 'cup' ? 'u' + h.seat : h.kind === 'dial' ? 'dial' : '';
@@ -1402,7 +1426,11 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   // returns true when the click was a game action
   function onClick(e) {
     if (menu) { closeMenu(); return true; }   // a click outside the menu closes it
-    const h = under(e); const it = intent(h);
+    return act(under(e));
+  }
+  /** v1.13.0 one click on a thing (the mouse path and the test hook debugAct share it) */
+  function act(h) {
+    const it = intent(h);
     if (!it || !it.act) return false;
     if (it.act !== 'memo' && it.w) { N('못 함 — ' + why(it.w), 'info'); log('INPUT', { action: it.act, refused: it.w }); return true; }
     log('INPUT', { action: it.act, target: h.kind === 'cell' ? `${h.cell.seat}:${SN(h.cell.spot)}` : h.kind === 'card' ? CARD_NAMES[h.card] : h.item?.prop || h.kind });
@@ -1432,7 +1460,16 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     }
     pump(); return true;
   }
+  function hitOf(q) {
+    if (!q) return null;
+    if (q.kind === 'item') { const it = items.find(i => i.seat === (q.seat || 0) && i.prop === q.prop); return it ? { kind: 'item', item: it } : null; }
+    if (q.kind === 'cell') { const c = cellAt(q.seat, q.spot); return c ? { kind: 'cell', cell: c } : null; }
+    if (q.kind === 'card') return { kind: 'card', seat: q.seat || 0, card: q.card };
+    if (q.kind === 'cup') return { kind: 'cup', seat: q.seat || 0 };
+    return q.kind === 'dial' ? { kind: 'dial' } : null;
+  }
   function dialStep(d) {
+    if (choosingTarget()) { N('다이얼: ' + why('choosing'), 'info'); return; }
     if (!myPickTurn()) { N('다이얼은 내 카드 고르는 차례에만 — ' + why(m ? m.why_not(0, 'dial', m.dial) : ''), 'info'); return; }
     let v = m.dial + d; if (v > RULES.DIAL[1]) v = m.dial_floor;   // click past 5 wraps back to the round's floor
     const w = m.why_not(0, 'dial', v);
@@ -1461,6 +1498,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       if (done) { tweens.splice(i, 1); w.r(); } }
     for (let i = timers.length - 1; i >= 0; i--) if (now >= timers[i].at) { timers[i].r(); timers.splice(i, 1); }
     if (m && !busy) { m.tick(dt); pump(); }
+    if (!busy && idleWaiters.length) idleWaiters.splice(0).forEach(r => r());   // v1.13.0 연출 보기: the scripted step waits for the presenter
     for (const c of cells) if (c.bang.visible) { const a = now - (c.bang.userData.t0 || 0); c.bang.position.y = c.bang.userData.y0 + Math.sin(now * 3 + c.spot) * 0.008; c.bang.scale.setScalar(Math.min(1, a * 5) * 0.085); }
     // the scene changes under a still cursor (items vanish, racks move) → refresh the tooltip 4× a second
     if (lastPt && !dragging && (reHover += dt) > 0.25) { reHover = 0; onMove(lastPt); }
@@ -1470,6 +1508,86 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     shake = Math.max(0, shake - dt * 1.4); flash = Math.max(0, flash - dt * 2.2);
     hud.flash(flash);
     hud.status(statusLine());
+  }
+  // ---------- v1.13.0 연출 보기 (user 2026-12-07 "아래 내용 버튼으로 쉽게 확인할 수 있도록 해봐 -각 아이템, 물건 사용 시 연출
+  //   -전기충격(상대, 나 따로), 결과 확인 등 모든 게임 상호작용 연출") ----------
+  // Each button plays one scene through the real path: a sandbox match (the opponent AI off, who starts fixed) and scripted rules
+  // calls for both seats, so the presenter (present → itemScene / objectScene / reveal / zap …) runs exactly as in a game. Board
+  // objects and the shock alone use the scene hooks directly. When a sandbox demo ends the AI is put back and the match goes on.
+  let sandboxBrain = null, demoRunning = '';
+  const idleWaiters = [];
+  const idle = () => new Promise(r => { pump(); idleWaiters.push(r); });
+  const other = (sp, avoid = []) => { for (let i = 1; i <= spotNames.length; i++) { const k = (sp + i) % spotNames.length; if (!avoid.includes(k)) return k; } return sp; };
+  // seat 0 card vs seat 1 card for a wanted result for seat 0 (rps): lose = 바위 vs 보 · win = 보 vs 바위 · draw = 바위 vs 바위
+  const CARDS_FOR = { lose: [0, 1], win: [1, 0], draw: [0, 0] };
+  const DEMO_ITEMS = [['bluff_limit', '테이저건'], ['block', '전파차단기'], ['magnify', '돋보기'], ['swap', '합선기 (소등 바꿔치기)'], ['detector', '거짓말탐지기'],
+    ['expose', '탐지기 — 적중'], ['expose_miss', '탐지기 — 빗나감'], ['attention', '경보 스위치'], ['reset', '리모컨'], ['sticker', '탐지 차단 스티커']];
+  function demoList() {
+    const L = [];
+    for (const [k, nm] of DEMO_ITEMS) { L.push({ id: 'me_' + k, group: '아이템 — 내가 사용', label: nm }); L.push({ id: 'op_' + k, group: '아이템 — 상대가 사용', label: nm }); }
+    L.push({ id: 'me_alarm_off', group: '아이템 — 내가 사용', label: '경보 스위치 끄기' });
+    for (let sp = 0; sp < spotNames.length; sp++) { L.push({ id: 'obj_me_' + sp, group: '물건 — 내가 손댐', label: spotNames[sp] }); L.push({ id: 'obj_op_' + sp, group: '물건 — 상대가 손댐', label: spotNames[sp] }); }
+    L.push({ id: 'zap_me', group: '전기충격', label: '나 (−2)' }, { id: 'zap_op', group: '전기충격', label: '상대 (−2)' }, { id: 'dial_zap', group: '전기충격', label: '다이얼 3 → 내가 짐' });
+    L.push({ id: 'res_win', group: '결과 확인', label: '카드 — 내가 이김' }, { id: 'res_lose', group: '결과 확인', label: '카드 — 내가 짐 (넘어가기)' }, { id: 'res_draw', group: '결과 확인', label: '카드 — 비김' },
+      { id: 'res_dice', group: '결과 확인', label: '주사위 공개' });
+    L.push({ id: 'cheat_me', group: '속임수·딴짓', label: '내 속임수 (엿보기)' }, { id: 'cheat_op', group: '속임수·딴짓', label: '상대 속임수 「!」' },
+      { id: 'bluff_me', group: '속임수·딴짓', label: '내 딴짓 「!」' }, { id: 'bluff_op', group: '속임수·딴짓', label: '상대 딴짓 「!」' },
+      { id: 'oneshot_me', group: '속임수·딴짓', label: '1회용 속임수 (나)' }, { id: 'magnify_hit', group: '속임수·딴짓', label: '돋보기 칸에 상대 딴짓' });
+    return L;
+  }
+  async function demo(id) {
+    if (demoRunning) { N(`연출 보기 — 「${demoRunning}」 이 끝난 뒤에 누르세요`, 'info'); log('DEMO', { step: 'refused', id, why: 'busy', running: demoRunning }, 'WARNING'); return false; }
+    const d = demoList().find(x => x.id === id); if (!d) { log('DEMO', { step: 'refused', id, why: 'unknown id' }, 'WARNING'); return false; }
+    demoRunning = d.group + ' · ' + d.label; const t0 = performance.now();
+    log('DEMO', { step: 'start', id, scene: demoRunning });
+    try { await demoRun(id); }
+    catch (e) { log('DEMO', { step: 'error', id, error: e.message, at: (e.stack || '').split('\n')[1]?.trim(), next: 'press 새 경기 and try again' }, 'ERROR'); N('연출 보기 실패 — 새 경기를 누르고 다시 해 보세요', 'bad'); }
+    finally {
+      if (sandboxBrain && m && !m.brains[1]) {   // the opponent plays again from here (its plan for the phase it is in, or its judge)
+        m.brains[1] = sandboxBrain; sandboxBrain = null;
+        if ((m.phase === Phase.FIRST_PICK || m.phase === Phase.SECOND_PICK) && m.actor() === 1) m.plan[1] = m._make_plan(1, m.phase);
+        if (m.phase === Phase.REVEALED && m.ask && m.first === 1) m._ai_judge(1);
+        pump(); log('DEMO', { step: 'ai_back', phase: m.phase, actor: m.actor(), note: 'the sandbox match goes on as a normal game' });
+      }
+      log('DEMO', { step: 'end', id, scene: demoRunning, ms: Math.round(performance.now() - t0) }); demoRunning = '';
+    }
+    return true;
+  }
+  async function demoRun(id) {
+    const go = async (f) => { const r = f(); if (r && r.ok === false) log('DEMO', { step: 'rules_refused', why: r.why }, 'WARNING'); await idle(); return r; };
+    const pk = (seat, c) => go(() => m.pick_by(seat, m.dice ? 'roll' : c));
+    const sb = async (first, mode) => { newMatch(4242 + first, { first, ai: false, mode: mode || gameMode }); await idle(); };
+    const lose = async (loser, prep) => {   // rps: the first player (loser) picks 바위, prep (second's moves), the second picks 보 → asked
+      await sb(loser, 'rps'); await pk(loser, 0); if (prep) await prep(); await pk(1 - loser, 1); };
+    if (id.startsWith('obj_')) { const seat = id[4] === 'm' ? 0 : 1, sp = +id.split('_')[2];
+      await new Promise(r => enqueue(async () => { await objectScene(seat, sp); r(); })); await idle(); return; }
+    if (id === 'zap_me' || id === 'zap_op') { const l = id === 'zap_me' ? 0 : 1; await new Promise(r => enqueue(async () => { await zap(l, 2); r(); })); await idle(); return; }
+    const me = id.startsWith('me_'), seat = me ? 0 : 1, k = id.replace(/^(me|op)_/, '');
+    switch (me || id.startsWith('op_') ? k : id) {
+      case 'bluff_limit': case 'block': await sb(seat); await go(() => m.act_by(seat, k)); return;
+      case 'magnify': await sb(seat); await go(() => m.act_by(seat, 'magnify', other(m.point[1 - seat]))); return;
+      case 'swap': await sb(seat, 'rps'); if (seat === 0) swapReal = 2; await go(() => m.swap_by(seat, 2)); await pk(seat, 0); await pk(1 - seat, 1); return;   // real 가위 beats 보
+      case 'detector': await lose(seat, () => go(() => m.act_by(1 - seat, 'cheat'))); await go(() => m.judge_by(seat, 'detector', 'demo')); await go(() => m.judge_by(seat, 'pass', 'demo')); return;
+      case 'expose': await lose(seat, () => go(() => m.act_by(1 - seat, 'cheat'))); await go(() => m.judge_by(seat, 'spot:' + m.point[1 - seat], 'demo')); return;
+      case 'expose_miss': await lose(seat, () => go(() => m.act_by(1 - seat, 'bluff', other(m.point[1 - seat])))); await go(() => m.judge_by(seat, 'spot:' + other(m.point[1 - seat], [m.point[1 - seat]]), 'demo')); return;
+      case 'attention': await sb(1 - seat); await pk(1 - seat, 0);
+        if (seat === 0) { await go(() => m.act_by(0, 'attention', 'arm')); await sleep(1.2); await go(() => m.act_by(0, 'cheat')); }
+        else await go(() => m.act_by(1, 'attention'));   // the AI's one-step 시선 끌기 (cheat without a mark)
+        return;
+      case 'alarm_off': await sb(1); await pk(1, 0); await go(() => m.act_by(0, 'attention', 'arm')); await sleep(1.2); await go(() => m.act_by(0, 'attention', 'off')); return;
+      case 'reset': await sb(1 - seat); await pk(1 - seat, 0); await go(() => m.act_by(seat, 'reset')); return;
+      case 'sticker': await sb(1 - seat); await pk(1 - seat, 0); await go(() => m.act_by(seat, 'sticker', seat === 0 ? other(m.point[0]) : m.point[1])); return;
+      case 'dial_zap': await sb(0, 'rps'); await go(() => m.act_by(0, 'dial', 3)); await pk(0, 0); await pk(1, 1); await go(() => m.judge_by(0, 'pass', 'demo')); return;
+      case 'res_win': case 'res_lose': case 'res_draw': { const [a, b] = CARDS_FOR[id.slice(4)]; await sb(0, 'rps'); await pk(0, a); await pk(1, b); if (m.ask) await go(() => m.judge_by(0, 'pass', 'demo')); return; }
+      case 'res_dice': await sb(0, 'dice'); await pk(0); await pk(1); if (m.ask) await go(() => m.judge_by(0, 'pass', 'demo')); return;
+      case 'cheat_me': await sb(1); await pk(1, 0); await go(() => m.act_by(0, 'cheat')); return;
+      case 'cheat_op': await sb(0); await pk(0, 0); await go(() => m.act_by(1, 'cheat')); return;
+      case 'bluff_me': await sb(1); await pk(1, 0); await go(() => m.act_by(0, 'bluff', other(m.point[0]))); return;
+      case 'bluff_op': await sb(0); await pk(0, 0); await go(() => m.act_by(1, 'bluff', other(m.point[1]))); return;
+      case 'oneshot_me': await sb(1); await pk(1, 0); await go(() => m.act_by(0, 'oneshot', other(m.point[0]))); return;
+      case 'magnify_hit': { await sb(0); const sp = other(m.point[1]); await go(() => m.act_by(0, 'magnify', sp)); await pk(0, 0); await go(() => m.act_by(1, 'bluff', sp)); return; }
+      default: throw new Error('no script for ' + id);
+    }
   }
   function statusLine() {
     if (!m) return { banner: '', prompt: '' };
@@ -1497,6 +1615,9 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     get choosing() { return choosingWhy() !== ''; }, get choosingWhy() { return choosingWhy(); }, get menuOpen() { return !!menu; }, menuPick, dashes, get lifted() { return [...lifts.values()].filter(e => e.cur > 0.005).map(e => e.name); },
     setDrag(on) { dragging = on; if (on) { lastPt = null; setHover(null); } }, frames,
     /** test hook: show an inspection result on a place without playing to it */
+    /** v1.13.0 test hook: the click on a thing, without the mouse — { kind:'item', prop } · { kind:'cell', seat, spot } · { kind:'card', card } · { kind:'cup' } · { kind:'dial' } */
+    demos: () => demoList(), demo, get demoRunning() { return demoRunning; },   // v1.13.0 연출 보기
+    debugAct(q) { return act(hitOf(q)); }, debugIntent(q) { return intent(hitOf(q)); }, get selMode() { return mode; }, get outlineTags() { return olKey || ''; },
     debugInspect(seat, spot, hit) { return inspected(cellAt(seat, spot), hit, 1 - seat); },
     /** test hook: play an item scene (skill as rules.js names it) or a board-object scene without the rules */
     debugScene(skill, seat, ev = {}) { return new Promise(r => enqueue(async () => { if (skill === 'object') await objectScene(seat, ev.spot); else await itemScene(skill, seat, ev); r(); })); },

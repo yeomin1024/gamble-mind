@@ -1,4 +1,6 @@
-// VERSION: v1.11.0 — 2026-12-07 — outlines in three colours that breathe slowly: blue = can be chosen now, yellow = in use,
+// VERSION: v1.13.0 — 2026-12-07 — outline brightness (uGain, outlineGain(v) 0–1.5, default 0.6) and a softer breath 0.3 → 1 (user 2026-12-07
+//   "까박이는건 너무 밝게하지마(밝기 조정도 넣어봐)"): rim mix C×1.0 (was ×1.25), halo ×0.4 (was 0.55)
+// v1.11.0 — 2026-12-07 — outlines in three colours that breathe slowly: blue = can be chosen now, yellow = in use,
 //   red = chosen (user 2026-12-07 "하얀선 표시로 하지말고 테두리 파란색(커서 올려놓을 때 효과)으로 서서히 깜박이는 느낌으로 표시해 …
 //   사용중도 … 테두리 노란색 …"). outline({ blue, yellow, red }) puts the meshes on layers 7 / 6 / 5; the mask target gets one
 //   colour channel per group (R blue · G yellow · B red, additive), the full-screen pass draws each channel's rim + halo in its
@@ -19,7 +21,7 @@ import * as THREE from 'three';
 
 const FRAG = /* glsl */`
 uniform sampler2D tScene, tMask;
-uniform float uTime, uStrength, uHl;
+uniform float uTime, uStrength, uHl, uGain;   // v1.13.0 uGain = outline brightness
 uniform vec3 uK;   // v1.11.0 per-group strength (blue, yellow, red)
 uniform vec2 uRes;
 varying vec2 vUv;
@@ -52,8 +54,9 @@ void main() {
     vec3 C[3]; C[0] = vec3(0.22, 0.62, 1.0); C[1] = vec3(1.0, 0.78, 0.1); C[2] = vec3(1.0, 0.16, 0.1);
     for (int j = 0; j < 3; j++) { float k = j == 0 ? uK.x : j == 1 ? uK.y : uK.z; float r = j == 0 ? rim.x : j == 1 ? rim.y : rim.z;
       float h = j == 0 ? halo.x : j == 1 ? halo.y : halo.z; float i0 = j == 0 ? m0.x : j == 1 ? m0.y : m0.z;
-      col = mix(col, C[j] * 1.25, clamp(r * 0.95 * k, 0.0, 1.0));
-      col += C[j] * (h * 0.55 + i0 * 0.07) * k; }
+      k *= uGain;
+      col = mix(col, C[j], clamp(r * 0.9 * k, 0.0, 1.0));
+      col += C[j] * (h * 0.4 + i0 * 0.05) * k; }
   }
   gl_FragColor = linearToOutputTexel(vec4(clamp(col, 0.0, 1.0), 1.0));
 }`;
@@ -68,7 +71,7 @@ export function makeHorrorFilter(renderer, { samples = 4, log } = {}) {
   const any = () => groups.blue.length + groups.yellow.length + groups.red.length;
   const mat = new THREE.ShaderMaterial({
     name: 'horror_filter',
-    uniforms: { tScene: { value: rt.texture }, tMask: { value: maskRT.texture }, uHl: { value: 0 }, uK: { value: new THREE.Vector3() }, uTime: { value: 0 }, uStrength: { value: 1 }, uRes: { value: new THREE.Vector2(2, 2) } },
+    uniforms: { tScene: { value: rt.texture }, tMask: { value: maskRT.texture }, uHl: { value: 0 }, uGain: { value: 0.6 }, uK: { value: new THREE.Vector3() }, uTime: { value: 0 }, uStrength: { value: 1 }, uRes: { value: new THREE.Vector2(2, 2) } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: FRAG, depthTest: false, depthWrite: false,
   });
@@ -86,6 +89,9 @@ export function makeHorrorFilter(renderer, { samples = 4, log } = {}) {
     highlight(list) { setGroup('blue', list); },
     /** v1.11.0 { blue, yellow, red }: mesh lists (null / missing = none) */
     outline(g) { for (const k of Object.keys(LAYERS)) setGroup(k, g?.[k] || null); },
+    /** v1.13.0 outline brightness 0 … 1.5 (0.6 = default, was ≈ 1.25 before) */
+    outlineGain(v) { const g = Math.max(0, Math.min(1.5, +v || 0)); mat.uniforms.uGain.value = g; log?.('FILTER', { action: 'outline_gain', gain: +g.toFixed(2), percent: Math.round(g / 0.6 * 100) }); return g; },
+    get gain() { return mat.uniforms.uGain.value; },
     get highlighted() { return groups.blue.length; },
     get outlined() { return { blue: groups.blue.length, yellow: groups.yellow.length, red: groups.red.length }; },
     render(scene, cam, t) {
@@ -100,7 +106,7 @@ export function makeHorrorFilter(renderer, { samples = 4, log } = {}) {
         for (const k of Object.keys(LAYERS)) if (groups[k].length) { scene.overrideMaterial = maskMats[k]; cam.layers.set(LAYERS[k]); renderer.render(scene, cam); }
         renderer.autoClear = ac;
         scene.background = bg; scene.overrideMaterial = ov; cam.layers.mask = lm; renderer.shadowMap.autoUpdate = sm; renderer.setClearAlpha(cc);
-        const breath = 0.15 + 0.85 * (0.5 - 0.5 * Math.cos(Math.PI * t / 0.8));   // slow on/off (1.6 s), never a hard blink
+        const breath = 0.3 + 0.7 * (0.5 - 0.5 * Math.cos(Math.PI * t / 0.8));   // slow (1.6 s), never a hard blink · v1.13.0 floor 0.3 (was 0.15) so it never fully vanishes
         mat.uniforms.uK.value.set(groups.blue.length ? breath : 0, groups.yellow.length ? breath : 0, groups.red.length ? 1 : 0);
         mat.uniforms.uHl.value = 1;
       } else mat.uniforms.uHl.value = 0;
