@@ -182,7 +182,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok(logs.some(l => /step=board_sink .*depth_m=0\.(2|3)/.test(l)), 'remote reset: board sinks deep enough to hide the tallest object');
   ok(logs.some(l => /step=picture from=\w+ to=pain/.test(l)), 'opponent face: pain picture on the shock');
   // v1.15.0 game-flow camera · collapse · sounds · opening · glass
-  { const fv = logs.filter(l => /step=flow_view/.test(l)).map(l => (l.match(/ to=(\w+)/) || [])[1]);
+  { const fv = logs.filter(l => /step=flow_view /.test(l)).map(l => (l.match(/ to=(\w+)/) || [])[1]);
     ok(['opp', 'table', 'result', 'seat'].every(v => fv.includes(v)), 'game-flow camera visits opp / table / result / seat: ' + fv.slice(0, 12).join('→'));
     const iR = fv.indexOf('result'); ok(iR > 0 && fv.slice(iR + 1).includes('seat'), 'after the result the view returns (cheat check / shock / next turn)'); }
   ok(logs.some(l => /\[INTRO\].*step=decide play=false .*automated=true/.test(l)), 'opening (door walk-in) skipped in an automated browser');
