@@ -18,25 +18,14 @@
   "beds": [
     {
       "id": "Bed_Front",
-      "center_xy": [0.71, 2.57],
+      "center_xy": [0.69, 2.52],
       "width": 0.91,
-      "length": 1.96,
-      "deck_z": 0.441,
+      "length": 2.13,
+      "deck_z": 0.435,
       "mattress_thickness": 0.15,
-      "foot_z": 0.698,
-      "head_z": 0.806,
+      "foot_z": 0.665,
+      "head_z": 0.787,
       "frame_corner_radius": 0.043
-    },
-    {
-      "id": "Bed_Rear",
-      "center_xy": [0.67, 4.58],
-      "width": 0.84,
-      "length": 1.87,
-      "deck_z": 0.47,
-      "mattress_thickness": 0.14,
-      "foot_z": 0.686,
-      "head_z": 0.947,
-      "frame_corner_radius": 0.066
     }
   ],
   "bench": {
@@ -158,30 +147,30 @@
       "id": "Cool_Near",
       "type": "AREA",
       "position": [1.56, 3.02, 2.75],
-      "aim": [1.56, 2.5, 0.4],
+      "aim": [0.91, 2.36, 0.47],
       "size": [0.45, 0.19],
       "fixture_size": [0.5, 0.23, 0.085],
-      "power_w": 49,
-      "rgb_linear": [0.74, 0.87, 1.0]
+      "power_w": 62,
+      "rgb_linear": [0.83, 0.90, 0.83]
     },
     {
       "id": "Cool_Rear",
       "type": "AREA",
       "position": [1.58, 4.12, 2.77],
-      "aim": [1.42, 4.28, 0.5],
+      "aim": [1.11, 4.1, 0.73],
       "size": [0.34, 0.15],
       "fixture_size": [0.4, 0.2, 0.07],
-      "power_w": 26,
-      "rgb_linear": [0.76, 0.89, 1.0]
+      "power_w": 16,
+      "rgb_linear": [0.64, 0.8, 0.83]
     },
     {
       "id": "Warm_Wall",
       "type": "POINT",
       "position": [2.851, 4.0, 1.96],
-      "radius": 0.065,
+      "radius": 0.083,
       "fixture_size": [0.12, 0.14, 0.25],
-      "power_w": 88,
-      "rgb_linear": [1.0, 0.39, 0.12]
+      "power_w": 96,
+      "rgb_linear": [1.0, 0.41, 0.14]
     }
   ],
   "exit": {
@@ -198,9 +187,74 @@
     },
     "corridor_bounce": {
       "position": [2.15, 6.96, 2.11],
-      "power_w": 17,
+      "power_w": 8,
       "rgb_linear": [0.52, 0.67, 0.72],
       "diameter": 0.72
     }
-  }
+  },
+  "weathering": [
+    {
+      "id": "West_Damp_Bed",
+      "decal": "damp_streaks.png",
+      "surface": "west",
+      "center": [0.002, 2.85, 1.3],
+      "size_m": [2.2, 2.49]
+    },
+    {
+      "id": "West_Damp_Rear",
+      "decal": "damp_streaks.png",
+      "surface": "west",
+      "center": [0.003, 4.53, 1.12],
+      "size_m": [1.92, 2.18]
+    },
+    {
+      "id": "West_Spall_Front",
+      "decal": "plaster_spall.png",
+      "surface": "west",
+      "center": [0.004, 1.71, 2.14],
+      "size_m": [1.54, 0.75]
+    },
+    {
+      "id": "West_Spall_Middle",
+      "decal": "plaster_spall.png",
+      "surface": "west",
+      "center": [0.004, 3.2, 2.22],
+      "size_m": [1.69, 0.79]
+    },
+    {
+      "id": "East_Runoff",
+      "decal": "damp_streaks.png",
+      "surface": "east",
+      "center": [3.047, 3.61, 1.45],
+      "size_m": [2.5, 2.72]
+    },
+    {
+      "id": "Rear_Wet_Below_Shelf",
+      "decal": "damp_streaks.png",
+      "surface": "rear",
+      "center": [0.92, 5.596, 0.84],
+      "size_m": [1.3, 1.62]
+    },
+    {
+      "id": "Floor_Grime_Foot",
+      "decal": "floor_grime.png",
+      "surface": "floor",
+      "center": [1.39, 2.4, 0.0018],
+      "size_m": [1.49, 2.12]
+    },
+    {
+      "id": "Floor_Grime_Threshold",
+      "decal": "floor_grime.png",
+      "surface": "floor",
+      "center": [1.8, 4.64, 0.0024],
+      "size_m": [1.91, 1.52]
+    },
+    {
+      "id": "Floor_Grime_Table",
+      "decal": "floor_grime.png",
+      "surface": "floor",
+      "center": [2.48, 1.6, 0.0021],
+      "size_m": [0.98, 2.1]
+    }
+  ]
 }

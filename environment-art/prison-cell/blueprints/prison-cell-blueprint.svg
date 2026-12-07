@@ -42,12 +42,9 @@
 <line x1="173.00" y1="929.00" x2="181.00" y2="919.00" stroke="#76aeb8" stroke-width="2"/>
 <line x1="441.40" y1="929.00" x2="449.40" y2="919.00" stroke="#76aeb8" stroke-width="2"/>
 <text x="311.20" y="916.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="15" text-anchor="middle">3.05 m</text>
-<rect x="199.44" y="562.60" width="80.08" height="172.48" fill="#203b46" stroke="#a5d9ea" stroke-width="1.4"/>
-<rect x="213.45" y="574.39" width="52.05" height="28.16" fill="none" stroke="#76aeb8" stroke-width="1.4"/>
-<text x="239.48" y="648.84" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="middle">BED 1</text>
-<rect x="199.00" y="389.68" width="73.92" height="164.56" fill="#203b46" stroke="#a5d9ea" stroke-width="1.4"/>
-<rect x="211.94" y="400.28" width="48.05" height="28.16" fill="none" stroke="#76aeb8" stroke-width="1.4"/>
-<text x="235.96" y="471.96" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="middle">BED 2</text>
+<rect x="197.68" y="559.52" width="80.08" height="187.44" fill="#203b46" stroke="#a5d9ea" stroke-width="1.4"/>
+<rect x="211.69" y="573.56" width="52.05" height="28.16" fill="none" stroke="#76aeb8" stroke-width="1.4"/>
+<text x="237.72" y="653.24" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="middle">BED</text>
 <rect x="384.24" y="640.04" width="57.20" height="133.76" fill="#48362b" stroke="#f1af68" stroke-width="1.4"/>
 <text x="412.84" y="706.92" fill="#f1af68" font-family="DejaVu Sans, sans-serif" font-size="12" text-anchor="middle">BENCH</text>
 <line x1="412.40" y1="385.02" x2="346.57" y2="448.59" stroke="#f1af68" stroke-width="4"/>
@@ -100,14 +97,10 @@
 <line x1="672.00" y1="550.00" x2="680.00" y2="540.00" stroke="#76aeb8" stroke-width="2"/>
 <line x1="1164.80" y1="550.00" x2="1172.80" y2="540.00" stroke="#76aeb8" stroke-width="2"/>
 <text x="922.40" y="537.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="15" text-anchor="middle">5.60 m</text>
-<rect x="815.92" y="448.99" width="172.48" height="13.20" fill="#203b46" stroke="#a5d9ea" stroke-width="1.8"/>
-<line x1="815.92" y1="501.00" x2="815.92" y2="439.58" stroke="#a5d9ea" stroke-width="2"/>
-<line x1="988.40" y1="501.00" x2="988.40" y2="430.07" stroke="#a5d9ea" stroke-width="2"/>
-<text x="819.92" y="437.99" fill="#a5d9ea" font-family="DejaVu Sans, sans-serif" font-size="12" text-anchor="start">Bed Front</text>
-<rect x="996.76" y="447.32" width="164.56" height="12.32" fill="#203b46" stroke="#a5d9ea" stroke-width="1.8"/>
-<line x1="996.76" y1="501.00" x2="996.76" y2="440.63" stroke="#a5d9ea" stroke-width="2"/>
-<line x1="1161.32" y1="501.00" x2="1161.32" y2="417.66" stroke="#a5d9ea" stroke-width="2"/>
-<text x="1000.76" y="436.32" fill="#a5d9ea" font-family="DejaVu Sans, sans-serif" font-size="12" text-anchor="start">Bed Rear</text>
+<rect x="804.04" y="449.52" width="187.44" height="13.20" fill="#203b46" stroke="#a5d9ea" stroke-width="1.8"/>
+<line x1="804.04" y1="501.00" x2="804.04" y2="442.48" stroke="#a5d9ea" stroke-width="2"/>
+<line x1="991.48" y1="501.00" x2="991.48" y2="431.74" stroke="#a5d9ea" stroke-width="2"/>
+<text x="808.04" y="438.52" fill="#a5d9ea" font-family="DejaVu Sans, sans-serif" font-size="12" text-anchor="start">Single bed</text>
 <line x1="721.32" y1="300.36" x2="1095.32" y2="300.36" stroke="#76aeb8" stroke-width="3"/>
 <text x="721.32" y="289.80" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="12" text-anchor="start">PIPE / SPALLED PLASTER BAND</text>
 <circle cx="941.76" cy="259.00" r="5" fill="#a5d9ea"/>
@@ -128,10 +121,10 @@
 <line x1="676.00" y1="924.00" x2="1396.00" y2="924.00" stroke="#304753" stroke-width="1" stroke-dasharray="6 6"/>
 <circle cx="884.80" cy="957.75" r="4" fill="#a5d9ea"/>
 <line x1="884.80" y1="957.75" x2="870.40" y2="989.20" stroke="#a5d9ea" stroke-width="1"/>
-<text x="870.40" y="994.20" fill="#a5d9ea" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="end">01  Near bed</text>
-<circle cx="992.80" cy="888.90" r="4" fill="#a5d9ea"/>
-<line x1="992.80" y1="888.90" x2="949.60" y2="863.65" stroke="#a5d9ea" stroke-width="1"/>
-<text x="949.60" y="868.65" fill="#a5d9ea" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="end">02  Rear bed</text>
+<text x="870.40" y="994.20" fill="#a5d9ea" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="end">01  Single bed</text>
+<circle cx="985.60" cy="836.25" r="4" fill="#76aeb8"/>
+<line x1="985.60" y1="836.25" x2="985.60" y2="811.00" stroke="#76aeb8" stroke-width="1"/>
+<text x="985.60" y="816.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="start">02  Rear wall shelf</text>
 <circle cx="1122.40" cy="909.15" r="4" fill="#f1af68"/>
 <line x1="1122.40" y1="909.15" x2="1100.80" y2="936.55" stroke="#f1af68" stroke-width="1"/>
 <text x="1100.80" y="941.55" fill="#f1af68" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="end">03  Barred exit door</text>

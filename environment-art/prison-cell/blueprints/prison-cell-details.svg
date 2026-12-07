@@ -1,38 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1480" height="830" viewBox="0 0 1480 830">
 <rect width="1480" height="830" fill="#111a23"/>
-<text x="65.00" y="67.00" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="32" text-anchor="start">PRISON CELL / BED FRAMES, DOOR AND BENCH</text>
+<text x="65.00" y="67.00" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="32" text-anchor="start">PRISON CELL / BED FRAME, DOOR AND BENCH</text>
 <text x="66.00" y="101.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="16" text-anchor="start">Meters   •   Bed and door elevations are drawn to the same scale</text>
 <text x="65.00" y="153.00" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="19" text-anchor="start">A   BED END ELEVATIONS</text>
-<line x1="69.00" y1="518.00" x2="317.95" y2="518.00" stroke="#76aeb8" stroke-width="1"/>
-<path d="M 82 510 V 331.065 Q 82 320.53 92.535 320.53 H 294.415 Q 304.95000000000005 320.53 304.95000000000005 331.065 V 510" fill="none" stroke="#76aeb8" stroke-width="4"/>
-<path d="M 82 510 V 357.52500000000003 Q 82 346.99 92.535 346.99 H 294.415 Q 304.95000000000005 346.99 304.95000000000005 357.52500000000003 V 510" fill="none" stroke="#a5d9ea" stroke-width="5"/>
-<line x1="82.00" y1="428.95" x2="304.95" y2="428.95" stroke="#a5d9ea" stroke-width="3"/>
-<line x1="126.59" y1="350.99" x2="126.59" y2="428.95" stroke="#a5d9ea" stroke-width="2"/>
-<line x1="171.18" y1="350.99" x2="171.18" y2="428.95" stroke="#a5d9ea" stroke-width="2"/>
-<line x1="215.77" y1="350.99" x2="215.77" y2="428.95" stroke="#a5d9ea" stroke-width="2"/>
-<line x1="260.36" y1="350.99" x2="260.36" y2="428.95" stroke="#a5d9ea" stroke-width="2"/>
-<text x="193.48" y="557.00" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="15" text-anchor="middle">BED FRONT</text>
-<line x1="82.00" y1="594.00" x2="304.95" y2="594.00" stroke="#76aeb8" stroke-width="1"/>
-<line x1="78.00" y1="599.00" x2="86.00" y2="589.00" stroke="#76aeb8" stroke-width="2"/>
-<line x1="300.95" y1="599.00" x2="308.95" y2="589.00" stroke="#76aeb8" stroke-width="2"/>
-<text x="193.48" y="586.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="15" text-anchor="middle">0.91 m</text>
-<text x="193.48" y="624.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="middle">Foot 0.698 m   /   Head 0.806 m</text>
-<text x="193.48" y="649.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="middle">Corner R 0.043 m</text>
-<line x1="369.00" y1="518.00" x2="600.80" y2="518.00" stroke="#76aeb8" stroke-width="1"/>
-<path d="M 382 510 V 302.15500000000003 Q 382 285.985 398.17 285.985 H 571.63 Q 587.8 285.985 587.8 302.15500000000003 V 510" fill="none" stroke="#76aeb8" stroke-width="4"/>
-<path d="M 382 510 V 366.09999999999997 Q 382 349.92999999999995 398.17 349.92999999999995 H 571.63 Q 587.8 349.92999999999995 587.8 366.09999999999997 V 510" fill="none" stroke="#a5d9ea" stroke-width="5"/>
-<line x1="382.00" y1="421.85" x2="587.80" y2="421.85" stroke="#a5d9ea" stroke-width="3"/>
-<line x1="423.16" y1="353.93" x2="423.16" y2="421.85" stroke="#a5d9ea" stroke-width="2"/>
-<line x1="464.32" y1="353.93" x2="464.32" y2="421.85" stroke="#a5d9ea" stroke-width="2"/>
-<line x1="505.48" y1="353.93" x2="505.48" y2="421.85" stroke="#a5d9ea" stroke-width="2"/>
-<line x1="546.64" y1="353.93" x2="546.64" y2="421.85" stroke="#a5d9ea" stroke-width="2"/>
-<text x="484.90" y="557.00" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="15" text-anchor="middle">BED REAR</text>
-<line x1="382.00" y1="594.00" x2="587.80" y2="594.00" stroke="#76aeb8" stroke-width="1"/>
-<line x1="378.00" y1="599.00" x2="386.00" y2="589.00" stroke="#76aeb8" stroke-width="2"/>
-<line x1="583.80" y1="599.00" x2="591.80" y2="589.00" stroke="#76aeb8" stroke-width="2"/>
-<text x="484.90" y="586.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="15" text-anchor="middle">0.84 m</text>
-<text x="484.90" y="624.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="middle">Foot 0.686 m   /   Head 0.947 m</text>
-<text x="484.90" y="649.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="middle">Corner R 0.066 m</text>
+<line x1="95.00" y1="518.00" x2="343.95" y2="518.00" stroke="#76aeb8" stroke-width="1"/>
+<path d="M 108 510 V 335.72 Q 108 325.185 118.535 325.185 H 320.415 Q 330.95000000000005 325.185 330.95000000000005 335.72 V 510" fill="none" stroke="#76aeb8" stroke-width="4"/>
+<path d="M 108 510 V 365.61 Q 108 355.075 118.535 355.075 H 320.415 Q 330.95000000000005 355.075 330.95000000000005 365.61 V 510" fill="none" stroke="#a5d9ea" stroke-width="5"/>
+<line x1="108.00" y1="430.43" x2="330.95" y2="430.43" stroke="#a5d9ea" stroke-width="3"/>
+<line x1="152.59" y1="359.07" x2="152.59" y2="430.43" stroke="#a5d9ea" stroke-width="2"/>
+<line x1="197.18" y1="359.07" x2="197.18" y2="430.43" stroke="#a5d9ea" stroke-width="2"/>
+<line x1="241.77" y1="359.07" x2="241.77" y2="430.43" stroke="#a5d9ea" stroke-width="2"/>
+<line x1="286.36" y1="359.07" x2="286.36" y2="430.43" stroke="#a5d9ea" stroke-width="2"/>
+<text x="219.48" y="557.00" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="15" text-anchor="middle">SINGLE BED</text>
+<line x1="108.00" y1="594.00" x2="330.95" y2="594.00" stroke="#76aeb8" stroke-width="1"/>
+<line x1="104.00" y1="599.00" x2="112.00" y2="589.00" stroke="#76aeb8" stroke-width="2"/>
+<line x1="326.95" y1="599.00" x2="334.95" y2="589.00" stroke="#76aeb8" stroke-width="2"/>
+<text x="219.48" y="586.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="15" text-anchor="middle">0.91 m</text>
+<text x="219.48" y="624.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="middle">Foot 0.665 m   /   Head 0.787 m</text>
+<text x="219.48" y="649.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="middle">Corner R 0.043 m</text>
+<text x="363.00" y="370.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="start">HEAD RAIL</text>
+<line x1="332.95" y1="336.19" x2="354.00" y2="363.00" stroke="#76aeb8" stroke-width="1"/>
+<text x="363.00" y="424.00" fill="#a5d9ea" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="start">FOOT RAIL</text>
+<line x1="332.95" y1="364.07" x2="354.00" y2="417.00" stroke="#a5d9ea" stroke-width="1"/>
+<text x="363.00" y="475.00" fill="#a5d9ea" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="start">STRAIGHT UPRIGHTS</text>
+<line x1="330.95" y1="470.00" x2="354.00" y2="470.00" stroke="#a5d9ea" stroke-width="1"/>
 <text x="716.00" y="153.00" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="19" text-anchor="start">B   BARRED DOOR ELEVATION</text>
 <rect x="717.00" y="209.12" width="254.80" height="516.95" fill="#191f24" stroke="#f1af68" stroke-width="4"/>
 <line x1="717.00" y1="539.97" x2="971.80" y2="539.97" stroke="#f1af68" stroke-width="4"/>

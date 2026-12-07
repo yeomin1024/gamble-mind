@@ -89,13 +89,13 @@ line(left,bottom,right,bottom,INK,3)
 dim_y(129,top,bottom,f"{D:.2f} m")
 dim_x(left,right,924,f"{W:.2f} m")
 
-for i, bed in enumerate(L["beds"],1):
+for bed in L["beds"]:
     x,y=bed["center_xy"]
     w,d=bed["width"],bed["length"]
     plan_box(x,y,w,d,COOL,"#203b46")
     plan_box(x,y+d*.35,w*.65,.32,DIM)
     tx,ty=px(x,y)
-    label(tx,ty,f"BED {i}",13,INK,"middle")
+    label(tx,ty,"BED",13,INK,"middle")
 
 bench=L["bench"]
 x,y=bench["center_xy"]
@@ -164,7 +164,7 @@ for bed in L["beds"]:
     rect(a,b,length*SCALE,bed["mattress_thickness"]*SCALE,COOL,"#203b46",1.8)
     for yy,height in [(y-length/2,bed["foot_z"]),(y+length/2,bed["head_z"])]:
         line(*sx(yy,0),*sx(yy,height),COOL,2)
-    label(a+4,b-11,bed["id"].replace("_"," "),12,COOL)
+    label(a+4,b-11,"Single bed",12,COOL)
 pipe=next(p for p in L["props"] if p["id"]=="Left_Pipe")
 _,y,z=pipe["center"]
 half=pipe["size"][1]/2
@@ -191,8 +191,8 @@ for i in (1,2):
     line(fx+fw*i/3,fy,fx+fw*i/3,fy+fh,"#304753",1,True)
     line(fx,fy+fh*i/3,fx+fw,fy+fh*i/3,"#304753",1,True)
 targets=[
-    (.29,.75,.27,.84,"01  Near bed",COOL),
-    (.44,.58,.38,.53,"02  Rear bed",COOL),
+    (.29,.75,.27,.84,"01  Single bed",COOL),
+    (.43,.45,.43,.40,"02  Rear wall shelf",DIM),
     (.62,.63,.59,.71,"03  Barred exit door",GOLD),
     (.84,.70,.83,.79,"04  Bench",GOLD),
     (.69,.34,.70,.30,"05  Amber sconce",GOLD),
@@ -213,11 +213,12 @@ svg.append("</svg>")
 
 svg[:] = ['<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="830" viewBox="0 0 1480 830">',
           '<rect width="1480" height="830" fill="#111a23"/>']
-label(65,67,"PRISON CELL / BED FRAMES, DOOR AND BENCH",32)
+label(65,67,"PRISON CELL / BED FRAME, DOOR AND BENCH",32)
 label(66,101,"Meters   •   Bed and door elevations are drawn to the same scale",16,DIM)
 label(65,153,"A   BED END ELEVATIONS",19)
 detail_scale, floor = 245, 518
-for bed, x in zip(L["beds"], (82,382)):
+for bed in L["beds"]:
+    x = 108
     width = bed["width"]*detail_scale
     radius = bed["frame_corner_radius"]*detail_scale
     foot = floor-bed["foot_z"]*detail_scale
@@ -234,10 +235,16 @@ for bed, x in zip(L["beds"], (82,382)):
     for i in range(1,5):
         xx=x+width*i/5
         line(xx,foot+4,xx,deck+19,COOL,2)
-    label(x+width/2,557,bed["id"].replace("_"," ").upper(),15,INK,"middle")
+    label(x+width/2,557,"SINGLE BED",15,INK,"middle")
     dim_x(x,x+width,594,f'{bed["width"]:.2f} m')
     label(x+width/2,624,f'Foot {bed["foot_z"]:.3f} m   /   Head {bed["head_z"]:.3f} m',13,DIM,"middle")
     label(x+width/2,649,f'Corner R {bed["frame_corner_radius"]:.3f} m',13,DIM,"middle")
+    label(363,370,"HEAD RAIL",13,DIM)
+    line(x+width+2,head+11,354,363,DIM)
+    label(363,424,"FOOT RAIL",13,COOL)
+    line(x+width+2,foot+9,354,417,COOL)
+    label(363,475,"STRAIGHT UPRIGHTS",13,COOL)
+    line(x+width,470,354,470,COOL)
 
 label(716,153,"B   BARRED DOOR ELEVATION",19)
 x, floor = 717, 742

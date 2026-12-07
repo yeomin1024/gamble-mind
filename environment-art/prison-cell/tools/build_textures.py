@@ -50,17 +50,22 @@ def material(name, seed):
         edge = noise(rng, 9, 7) * .62 + medium * .23 + detail * .15
         chip = field((edge - .61) * 16)
         crust = field(1 - abs(edge - .61) * 90)
-        plaster = palette(dirty * .85 + run * .2, [70, 67, 53], [164, 158, 134])
+        tide = field((noise(rng, 8, 3) * .50 + run * .31 + medium * .19 - .43) * 3.5)
+        bloom = field((noise(rng, 80, 31) * .63 + run * .37 - .67) * 4.1)
+        plaster = palette(dirty * .78 + .29 - tide*.45 - bloom*.25,
+                          [47, 48, 34], [169, 158, 132])
         substrate = palette(dirty, [56, 53, 43], [112, 103, 84])
         color = plaster * (1 - chip[..., None]) + substrate * chip[..., None] + 12 * crust[..., None]
         relief += .008 * (1 - chip) + .003 * crust
         rough = .82 + chip * .1
-        ao -= .16 * chip + .12 * crust
+        ao -= .16 * chip + .12 * crust + .08 * tide
     elif name == "floor_concrete":
         speck = field((noise(rng, 225, 201) - .76) * 5)
-        wet = field((broad * .65 + medium * .26 + detail * .09 - .58) * 5)
-        color = palette(dirty + .16 * speck - .3 * wet - .15 * pits, [42, 39, 31], [126, 114, 91])
-        rough = .88 - .4 * wet + .09 * detail
+        wet = field((broad * .58 + medium * .29 + detail * .13 - .46) * 4.3)
+        scuff = field((noise(rng, 46, 9) * .55 + medium * .45 - .58) * 4)
+        color = palette(dirty + .28 * speck + .12 * scuff - .39 * wet - .22 * pits,
+                        [31, 30, 22], [142, 125, 92])
+        rough = .87 - .53 * wet + .09 * detail
         relief += .005 * medium + .0014 * speck
     elif name == "rear_block":
         rng2 = np.random.default_rng(seed + 100)
@@ -72,7 +77,9 @@ def material(name, seed):
         center_x = abs(staggered_x % 1 - .5)
         block = field((np.minimum(.5 - center_x, .5 - center_y) + jitter - .025) * 65)
         tone = rng2.random((6, 4))[row, column]
-        stone = palette(.63 * dirty + .37 * tone, [33, 39, 35], [109, 112, 96])
+        seep = field((noise(rng, 15, 4) * .55 + medium * .30 + detail * .15 - .40) * 2.5)
+        stone = palette(.72 * dirty + .25 * tone - seep*.25,
+                        [25, 27, 22], [118, 119, 97])
         mortar = palette(detail, [28, 27, 23], [54, 53, 44])
         color = stone * block[..., None] + mortar * (1 - block[..., None])
         relief += .018 * block + .005 * medium
@@ -91,8 +98,11 @@ def material(name, seed):
         vein = .5 + .5 * np.sin((u * 140 + .7 * np.sin(v * 2 * np.pi) + 1.8 * knots) * 2 * np.pi)
         split = field((vein * .33 + grain * .42 + streaks * .25 - .68) * 5)
         board_tone = rng.random(planks)[idx]
-        color = palette(.33 * dirty + .27 * streaks + .29 * board_tone + .16 * vein - .2 * split - .54 * seam,
-                        [29, 22, 16], [151, 111, 73] if rotated else [160, 120, 87])
+        rubbed = field((knots*.43 + grain*.29 + streaks*.28 - .44) * 3.4)
+        smudge = field((medium*.52 + broad*.34 + detail*.14 - .43) * 3)
+        color = palette(.30 * dirty + .26 * streaks + .28 * board_tone + .13 * vein
+                        + .20 * rubbed - .23 * smudge - .22 * split - .55 * seam,
+                        [21, 16, 12], [161, 121, 81] if rotated else [165, 119, 84])
         relief += .0035 * grain - .006 * split - .014 * seam
         rough = .68 + .21 * dirty + .1 * seam
         ao -= .26 * seam + .12 * split
@@ -107,11 +117,13 @@ def material(name, seed):
         ao -= .11 * rust
     elif name in ("linen_oatmeal", "mattress_ticking"):
         cross = np.sin(2 * np.pi * X * 176) * np.sin(2 * np.pi * Y * 160)
-        weave = .006 * cross
         stripe = (np.cos(2 * np.pi * (X * 16 + .06 * np.sin(Y * np.pi * 2))) > .81)
-        stain = field((dirty - .56) * 3.7)
-        color = palette(.76 - stain * .6 + .07 * cross + .09 * fine,
-                        [85, 72, 53], [170, 158, 129])
+        stain_field = broad*.38 + noise(rng, 10, 7)*.31 + medium*.17 + detail*.14
+        stain = field((stain_field - .40) * 4.6)
+        tide_line = field(1-abs(stain_field-.49)*53)
+        spot = field((noise(rng, 62, 41) * .67 + detail*.33 - .66) * 4.3)
+        color = palette(.84 - stain*.66 - tide_line*.12 - spot*.20 + .045*cross + .065*fine,
+                        [57, 48, 32], [185, 171, 138])
         if name == "mattress_ticking":
             color = (color - 18) * (1 - .28 * stripe[..., None])
         rough = .84 + .08 * detail
@@ -147,11 +159,16 @@ def decals():
     run = noise(rng, 34, 5)
     breakup = noise(rng, 25, 29)
     edge = np.sin(np.pi * X) * np.sin(np.pi * Y)
-    damp = field((.53 * run + .29 * breakup + .35 * (1 - Y) - .53) * 3) * field(edge * 2.6)
-    spall = field((noise(rng, 8, 7) * .65 + breakup * .35 - .42) * 5) * field(edge * 1.4)
+    border = field(edge * 2.9)
+    damp_shape = .47*run + .22*breakup + .20*noise(rng,8,10) + .11*(1-Y)
+    damp = field((damp_shape-.35)*4.2)*border
+    spall = field((noise(rng,8,7)*.57 + breakup*.28 + noise(rng,71,53)*.15-.43)*5)*field(edge*1.7)
+    floor_shape = noise(rng,9,10)*.5 + breakup*.24 + noise(rng,81,93)*.26
+    floor_grime = field((floor_shape-.36)*4.1)*border
     for name, color, mask in [
-        ("damp_streaks", [49, 49, 36], damp * .65),
-        ("plaster_spall", [69, 61, 48], spall * .89),
+        ("damp_streaks", [49, 48, 32], damp * .81),
+        ("plaster_spall", [75, 62, 44], spall * .86),
+        ("floor_grime", [48, 43, 30], floor_grime * .75),
     ]:
         pixels = np.empty((SIZE, SIZE, 4), dtype=np.float32)
         pixels[..., :3] = np.array(color) + (breakup[..., None] - .5) * 22

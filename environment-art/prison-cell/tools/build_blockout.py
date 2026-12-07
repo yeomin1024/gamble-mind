@@ -10,7 +10,8 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[1]
 LAYOUT = json.loads((ROOT / "layout.json").read_text())
-MATERIALS = json.loads((ROOT / "materials.json").read_text())["materials"]
+MANIFEST = json.loads((ROOT / "materials.json").read_text())
+MATERIALS = MANIFEST["materials"]
 RNG = random.Random(404)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 SCENE = bpy.context.scene
@@ -79,14 +80,34 @@ def surface(name, color, roughness=.8, emission=0):
 
 
 MAT = {name: textured(name) for name in MATERIALS}
-MAT["ceiling"] = textured("floor_concrete", .4, tint=(.28, .32, .32))
+MAT["ceiling"] = textured("floor_concrete", .55, tint=(.22, .28, .27))
 MAT["black"] = surface("Deep shadow and dark rubber", (.021, .019, .013))
-MAT["cool"] = surface("Cool frosted diffuser", (.68, .88, .94), .35, 3.5)
+MAT["cool"] = surface("Dirty cool frosted diffuser", (.68, .80, .80), .51, 2.5)
+MAT["cool_dim"] = surface("Dim rear frosted diffuser", (.50, .66, .66), .55, 1.9)
 MAT["warm"] = surface("Amber frosted bulb", (1, .41, .085), .36, 12.0)
-MAT["dark_rim"] = surface("Dark worn enamel rim", (.041, .036, .026), .52)
-MAT["bone"] = surface("Worn pale ceramic", (.40, .35, .25), .59)
 MAT["paper"] = surface("Stained brown paper and pasteboard", (.25, .19, .11))
-MAT["red"] = surface("Faded brown-red cloth", (.18, .047, .028), .92)
+MAT["red"] = textured("linen_oatmeal", .48, tint=(.68,.23,.13))
+for key, tint in (("dark_rim",(.18,.15,.10)), ("bone",(.92,.83,.64))):
+    MAT[key] = textured("chipped_enamel", .45, tint=tint)
+
+
+def decal_material(filename):
+    mat = bpy.data.materials.new(Path(filename).stem)
+    mat.use_nodes = True
+    mat.surface_render_method = "DITHERED"
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    uv = nodes.new("ShaderNodeTexCoord")
+    image = image_texture(nodes, links, uv.outputs["UV"], ROOT / "textures" / "decals" / filename)
+    image.extension = "CLIP"
+    bsdf = nodes.get("Principled BSDF")
+    bsdf.inputs["Roughness"].default_value = .43 if filename == "floor_grime.png" else .88
+    links.new(image.outputs["Color"], bsdf.inputs["Base Color"])
+    links.new(image.outputs["Alpha"], bsdf.inputs["Alpha"])
+    return mat
+
+
+for filename in MANIFEST["decals"]:
+    MAT[filename] = decal_material(filename)
 
 
 def finish(obj, name, material, bevel=0):
@@ -155,6 +176,28 @@ def mesh_grid(name, nx, ny, coord, material, shell, uv_scale):
     mod = obj.modifiers.new("Fabric thickness", "SOLIDIFY")
     mod.thickness = shell
     return finish(obj, name, material)
+
+
+def decal_plane(spec):
+    center = Vector(spec["center"])
+    sw, sh = (n/2 for n in spec["size_m"])
+    u, v = {
+        "west": ((0,1,0),(0,0,1)),
+        "east": ((0,-1,0),(0,0,1)),
+        "rear": ((1,0,0),(0,0,1)),
+        "floor": ((1,0,0),(0,1,0)),
+    }[spec["surface"]]
+    u, v = Vector(u)*sw, Vector(v)*sh
+    mesh = bpy.data.meshes.new(spec["id"])
+    mesh.from_pydata([center-u-v,center+u-v,center+u+v,center-u+v], [], [(0,1,2,3)])
+    mesh.update()
+    uv = mesh.uv_layers.new()
+    for loop_index, point in enumerate(((0,0),(1,0),(1,1),(0,1))):
+        uv.data[loop_index].uv = point
+    obj = bpy.data.objects.new(spec["id"],mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.visible_shadow = False
+    finish(obj, spec["id"], spec["decal"])
 
 
 def ring_prop(name, center, size, material, profile):
@@ -248,13 +291,20 @@ box("Corridor_Back_Return", (hall_x,d+hall_depth+t/2,door_height/2),
     (hall_w,t,door_height), "rear_block", .003)
 box("Exit_Threshold", (hall_x,d-.012,.018), (hall_w,.22,.036), "rear_block", .014)
 
-for j, (low, high) in enumerate(((1.68,2.56),(2.60,3.59),(3.63,4.51),(4.56,5.23)),1):
+for j, (low, high) in enumerate(((1.33,2.59),(2.57,3.25),(3.28,4.31),(4.36,5.23)),1):
     def spall(u, v):
         y = low + u*(high-low)
-        lower = 2.22 + .12*(y/d) + .044*sin(y*39) + .025*sin(y*95)
-        height = (.10+.09*sin(pi*u)**2) * (.33+.67*sin(pi*u))
-        return (.014+.023*sin(pi*v)*sin(pi*u), y, lower+height*v)
-    mesh_grid(f"West_Raised_Plaster_Edge_{j}", 50, 5, spall, "left_plaster", .008, (high-low,.20))
+        lower = 2.21 + .09*y/d + .039*sin(y*18) + .024*sin(y*38+u*6) + .017*sin(y*81)
+        height = (.14+.10*sin(u*6+j)*sin(pi*u)) * (.14+.86*sin(pi*u)**.4)
+        return (.014+.050*sin(pi*v)*sin(pi*u)**.8, y, lower+height*v)
+    mesh_grid(f"West_Raised_Plaster_Edge_{j}", 65, 8, spall, "left_plaster", .014, (high-low,.27))
+
+collection("01b Local weathering")
+for spec in LAYOUT["weathering"]:
+    decal_plane(spec)
+for i, (y, z, length) in enumerate(((1.95,1.97,.30),(2.65,2.24,.39),(3.90,1.81,.53),(4.55,2.12,.44)),1):
+    points = [(0.008,y+dy,z-length*k) for dy,k in ((0,0),(.029,.17),(.009,.33),(.044,.61),(.021,.84),(.033,1))]
+    path(f"West_Plaster_Hairline_{i}",points,.0023,"black")
 
 collection("02 Beds and cloth")
 for bed in LAYOUT["beds"]:
@@ -285,18 +335,23 @@ for bed in LAYOUT["beds"]:
     pillow.rotation_euler.z = -.08 if name == "Bed_Front" else .05
 
     def blanket(u, v):
-        near = name == "Bed_Front"
-        xx = x+(u-.5)*width*(1.16 if near else 1.08)+.033*sin(v*13+u*4)
-        yy = y+(v-.55)*length*(.88 if near else .79)+.045*sin(u*12+v*4)
-        fold = .019*sin(v*27+u*7+1.4*sin(u*8)) + .012*sin(u*29-v*15)
-        ridge = .052*max(0, sin(v*12+u*9+1.2*sin(v*17)))**4*sin(pi*v)
-        edge = max(0, (abs(u-.47)-.365)/.17)**1.4
-        drape = edge*(.09+.045*sin(v*16)**2)
-        return xx, yy, top+.033+fold+ridge-drape
-    mesh_grid(f"{name}_Blanket", 72, 100, blanket, "linen_oatmeal", .005, (width,length))
-    if name == "Bed_Front":
-        path(f"{name}_Blanket_Hem", [blanket(i/45, .014) for i in range(46)],
-             .005, "mattress_ticking")
+        edge_weight = abs(2*u-1)**4
+        xx = x+(u-.5)*width*1.20+.034*sin(v*13+u*4)+edge_weight*.049*sin(v*19)
+        yy = y+(v-.54)*length*.87+.054*sin(u*11+v*4)+.018*sin(u*32+v*3)
+        folds = .017*sin(v*24+u*8+1.4*sin(u*8)) + .014*sin(u*39-v*19)
+        bunched = .073 * max(0,sin(v*13+u*8+1.1*sin(v*19)))**4 * sin(pi*v)
+        bunch_tail = .045 * max(0,sin(u*18+v*24))**4 * (1-v)**3
+        hang = max(0,(abs(u-.46)-.32)/.22)**1.5
+        drape = hang*(.069+.12*sin(v*12+.52)**2)
+        return xx, yy, top+.035+folds+bunched+bunch_tail-drape
+    mesh_grid(f"{name}_Blanket",85,120,blanket,"linen_oatmeal",.006,(width*.88,length*.83))
+    path(f"{name}_Blanket_Hem", [blanket(i/52,.026) for i in range(53)],.004,"mattress_ticking")
+    for j,u in enumerate((.068,.112,.154,.278,.558,.61,.690,.868,.899,.927),1):
+        px,py,pz=blanket(u,.0)
+        strand=.017+.025*(j%4)/3
+        path(f"{name}_Hem_Frayed_Thread_{j:02}",
+             [(px,py,pz),(px+.003,py-strand*.5,pz-.008),
+              (px-.003,py-strand,pz-.014)],.0008,"linen_oatmeal")
 
 collection("03 Cell exit")
 gate = exit_spec["door"]
@@ -464,6 +519,29 @@ x, y, z = props["Floor_Cord"]["center"]
 path("Floor_Cord", [(x-.44,y+.36,z),(x-.2,y+.24,z),(x+.18,y-.44,z),(x+.39,y-.55,z),
                     (x+.46,y-.15,z),(x+.25,y+.62,z)], .009, "black", True)
 
+collection("04b Loose debris")
+for i in range(66):
+    cx,cy = ((1.19,2.50),(1.46,3.42),(1.21,4.23),(2.25,4.78),(2.51,2.12))[i%5]
+    px,py = cx+RNG.uniform(-.24,.26),cy+RNG.uniform(-.39,.41)
+    scale=RNG.uniform(.010,.048)
+    flake=box(f"Loose_Plaster_Shard_{i:02}", (px,py,scale*.17),
+              (scale,scale*RNG.uniform(.52,1.30),scale*.34),
+              "left_plaster" if i%6==0 else "floor_concrete",scale*.10)
+    flake.rotation_euler.z=RNG.uniform(-pi,pi)
+for i,(x,y,sx,sy,z,mat) in enumerate((
+    (1.51,2.38,.13,.12,.008,"paper"),
+    (1.08,4.48,.25,.32,.023,"linen_oatmeal"),
+    (1.37,4.39,.17,.13,.009,"paper"),
+    (2.21,4.24,.15,.12,.011,"paper"),
+    (2.46,1.89,.20,.11,.958,"paper"),
+    (2.82,1.68,.18,.16,.952,"linen_oatmeal"),
+    (2.54,2.39,.13,.10,.963,"paper"),
+),1):
+    def scrap(u,v):
+        return (x+sx*(u-.5+.09*sin(v*10+i)),y+sy*(v-.5+.12*sin(u*9-i)),
+                z+.008*sin(u*15+v*10+i)+.023*u**5*sin(pi*v))
+    mesh_grid(f"Discarded_Scrap_{i:02}",21,21,scrap,mat,.002,(sx,sy))
+
 collection("05 Camera and lighting")
 cam = LAYOUT["camera"]
 bpy.ops.object.camera_add(location=cam["position"])
@@ -480,7 +558,11 @@ for light in LAYOUT["lights"]:
     fs = light["fixture_size"]
     if light["type"] == "AREA":
         box(light["id"]+"_Housing", (x,y,z+.055), fs, "rusted_iron")
-        box(light["id"]+"_Lens", (x,y,z+.015), (.86*fs[0],.78*fs[1],.020), "cool", .006)
+        box(light["id"]+"_Lens", (x,y,z+.015), (.83*fs[0],.68*fs[1],.020),
+            "cool" if light["id"]=="Cool_Near" else "cool_dim", .006)
+        for fraction in (-.33,.22):
+            box(light["id"]+"_Soiled_Diffuser_Clip", (x+fs[0]*fraction,y,z+.002),
+                (.023,.79*fs[1],.014), "rusted_iron", .002)
         for offset in (-.33, 0, .33):
             yy = y + fs[1]*offset
             path(light["id"]+"_Guard", [(x-.48*fs[0],yy,z+.001),(x+.48*fs[0],yy,z+.001)], .006, "rusted_iron")
@@ -515,18 +597,33 @@ hall_object = bpy.data.objects.new("Corridor_Bounce",hall_light)
 bpy.context.collection.objects.link(hall_object)
 hall_object.location = bounce["position"]
 
+air = bpy.data.materials.new("Faint dust in the cell air")
+air.use_nodes = True
+air_nodes = air.node_tree.nodes
+air_links = air.node_tree.links
+air_nodes.remove(air_nodes.get("Principled BSDF"))
+scatter = air_nodes.new("ShaderNodeVolumeScatter")
+scatter.inputs["Color"].default_value = (.64,.64,.58,1)
+scatter.inputs["Density"].default_value = .006
+scatter.inputs["Anisotropy"].default_value = .24
+air_links.new(scatter.outputs["Volume"],air_nodes.get("Material Output").inputs["Volume"])
+MAT["air"] = air
+box("Interior_Dust_Volume",(w/2,d/2,h/2),(w-.035,d-.035,h-.035),"air",0)
+
 SCENE.world = bpy.data.worlds.new("Dark interior")
 SCENE.world.use_nodes = True
 SCENE.world.node_tree.nodes.get("Background").inputs["Strength"].default_value = .10
 SCENE.world.node_tree.nodes.get("Background").inputs["Color"].default_value = (.065,.078,.08,1)
 SCENE.unit_settings.system = "METRIC"
 SCENE.render.engine = "CYCLES"
-SCENE.cycles.samples = 48
+SCENE.cycles.samples = 44
+SCENE.cycles.adaptive_threshold = .045
 SCENE.cycles.use_denoising = False
 SCENE.render.resolution_x, SCENE.render.resolution_y = cam["resolution"]
 SCENE.render.resolution_percentage = 100
 SCENE.view_settings.view_transform = "AgX"
 SCENE.view_settings.look = "AgX - Medium High Contrast"
+SCENE.view_settings.exposure = -.18
 SCENE.use_nodes = True
 compositor = SCENE.node_tree
 glare = compositor.nodes.new("CompositorNodeGlare")

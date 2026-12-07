@@ -13,6 +13,7 @@
   },
   "decals": {
     "damp_streaks.png": {"size_m": [1.0, 1.6], "use": "left wall below pipe, alpha blend; image top stays up"},
-    "plaster_spall.png": {"size_m": [1.35, 0.54], "use": "upper-left peeling band, alpha blend; add modeled edge in foreground"}
+    "plaster_spall.png": {"size_m": [1.35, 0.54], "use": "upper-left peeling band, alpha blend; add modeled edge in foreground"},
+    "floor_grime.png": {"size_m": [1.49, 2.12], "use": "local track and damp grit near bed, bench and threshold; roughness around 0.43"}
   }
 }
