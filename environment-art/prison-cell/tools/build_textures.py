@@ -1,0 +1,182 @@
+"""Generate the prison-cell PBR texture set. Requires NumPy and Pillow."""
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = Path(__file__).resolve().parents[1]
+SIZE = 1024
+Y, X = np.mgrid[:SIZE, :SIZE].astype(np.float32) / SIZE
+
+
+def noise(rng, columns, rows):
+    """Periodic smooth value noise, including at the UV wrap."""
+    grid = rng.random((rows, columns), dtype=np.float32)
+    x, y = X * columns, Y * rows
+    col, row = x.astype(int), y.astype(int)
+    fx, fy = x - col, y - row
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a = grid[row, col] * (1 - fx) + grid[row, (col + 1) % columns] * fx
+    b = grid[(row + 1) % rows, col] * (1 - fx) + grid[(row + 1) % rows, (col + 1) % columns] * fx
+    return (a * (1 - fy) + b * fy).astype(np.float32)
+
+
+def palette(weight, low, high):
+    return np.array(low) + np.clip(weight, 0, 1)[..., None] * (np.array(high) - low)
+
+
+def field(x):
+    return np.clip(x, 0, 1)
+
+
+def bitmap(value):
+    return Image.fromarray(np.rint(np.clip(value, 0, 255)).astype(np.uint8))
+
+
+def material(name, seed):
+    rng = np.random.default_rng(seed)
+    broad = noise(rng, 5, 5)
+    medium = noise(rng, 19, 23)
+    detail = noise(rng, 89, 71)
+    fine = rng.random((SIZE, SIZE), dtype=np.float32)
+    pits = field((noise(rng, 160, 172) - .72) * 3.5)
+    dirty = broad * .54 + medium * .28 + detail * .18
+    metal = np.zeros_like(X)
+    relief = .003 * (detail - pits) + .0012 * fine
+    ao = .96 - .14 * pits
+
+    if name == "left_plaster":
+        run = noise(rng, 36, 4)
+        edge = noise(rng, 9, 7) * .62 + medium * .23 + detail * .15
+        chip = field((edge - .55) * 20)
+        crust = field(1 - abs(edge - .55) * 90)
+        plaster = palette(dirty * .85 + run * .2, [70, 67, 53], [164, 158, 134])
+        substrate = palette(dirty, [39, 36, 28], [91, 83, 65])
+        color = plaster * (1 - chip[..., None]) + substrate * chip[..., None] + 12 * crust[..., None]
+        relief += .018 * (1 - chip) + .003 * crust
+        rough = .82 + chip * .1
+        ao -= .16 * chip + .12 * crust
+    elif name == "floor_concrete":
+        speck = field((noise(rng, 225, 201) - .76) * 5)
+        wet = field((broad * .65 + medium * .26 + detail * .09 - .58) * 5)
+        color = palette(dirty + .16 * speck - .3 * wet - .15 * pits, [42, 39, 31], [126, 114, 91])
+        rough = .88 - .4 * wet + .09 * detail
+        relief += .005 * medium + .0014 * speck
+    elif name == "rear_block":
+        rng2 = np.random.default_rng(seed + 100)
+        row = np.floor(Y * 6).astype(int)
+        staggered_x = X * 4 + (row % 2) * .5
+        column = np.floor(staggered_x).astype(int) % 4
+        jitter = (medium - .5) * .032
+        center_y = abs(Y * 6 % 1 - .5)
+        center_x = abs(staggered_x % 1 - .5)
+        block = field((np.minimum(.5 - center_x, .5 - center_y) + jitter - .025) * 65)
+        tone = rng2.random((6, 4))[row, column]
+        stone = palette(.63 * dirty + .37 * tone, [33, 39, 35], [109, 112, 96])
+        mortar = palette(detail, [28, 27, 23], [54, 53, 44])
+        color = stone * block[..., None] + mortar * (1 - block[..., None])
+        relief += .018 * block + .005 * medium
+        rough = .90 - .11 * block + .08 * detail
+        ao -= .32 * (1 - block)
+    elif name in ("right_wood", "bench_wood"):
+        rotated = name == "bench_wood"
+        u, v = (Y, X) if rotated else (X, Y)
+        knots = noise(rng, 5, 18) if rotated else noise(rng, 18, 5)
+        grain = noise(rng, 9, 180) if rotated else noise(rng, 180, 9)
+        streaks = noise(rng, 3, 94) if rotated else noise(rng, 94, 3)
+        planks = 7 if rotated else 9
+        plank_pos = u * planks + .025 * np.sin(v * np.pi * 8)
+        idx = np.floor(plank_pos).astype(int) % planks
+        seam = 1 - field(abs(plank_pos % 1 - .5) * -30 + 14.8)
+        vein = .5 + .5 * np.sin((u * 140 + .7 * np.sin(v * 2 * np.pi) + 1.8 * knots) * 2 * np.pi)
+        split = field((vein * .33 + grain * .42 + streaks * .25 - .68) * 5)
+        board_tone = rng.random(planks)[idx]
+        color = palette(.33 * dirty + .27 * streaks + .29 * board_tone + .16 * vein - .2 * split - .54 * seam,
+                        [29, 22, 16], [151, 111, 73] if rotated else [160, 120, 87])
+        relief += .0035 * grain - .006 * split - .014 * seam
+        rough = .68 + .21 * dirty + .1 * seam
+        ao -= .26 * seam + .12 * split
+    elif name == "rusted_iron":
+        rust = field((broad * .48 + medium * .34 + detail * .18 - .42) * 5)
+        iron = palette(dirty, [35, 37, 35], [102, 105, 102])
+        oxidized = palette(.49 * medium + .36 * detail + .15 * fine, [50, 30, 19], [142, 83, 44])
+        color = iron * (1 - rust[..., None]) + oxidized * rust[..., None]
+        metal = .93 * (1 - rust)
+        rough = .39 + .47 * rust + .07 * detail
+        relief += rust * (.006 + .003 * detail)
+        ao -= .11 * rust
+    elif name in ("linen_oatmeal", "mattress_ticking"):
+        cross = np.sin(2 * np.pi * X * 176) * np.sin(2 * np.pi * Y * 160)
+        weave = .006 * cross
+        stripe = (np.cos(2 * np.pi * (X * 16 + .06 * np.sin(Y * np.pi * 2))) > .81)
+        stain = field((dirty - .56) * 3.7)
+        color = palette(.76 - stain * .6 + .07 * cross + .09 * fine,
+                        [85, 72, 53], [170, 158, 129])
+        if name == "mattress_ticking":
+            color = (color - 18) * (1 - .28 * stripe[..., None])
+        rough = .84 + .08 * detail
+        relief = .0009 * cross + .0025 * medium + .0006 * fine
+        ao = .97 - .13 * stain
+    elif name == "chipped_enamel":
+        chip = field((dirty - .56) * 11)
+        glaze = palette(dirty, [71, 72, 61], [154, 147, 121])
+        under = palette(detail, [42, 26, 18], [101, 62, 39])
+        color = glaze * (1 - chip[..., None]) + under * chip[..., None]
+        metal = chip * .28
+        rough = .32 + .52 * chip + .05 * detail
+        relief -= chip * .014
+        ao -= .25 * chip
+    else:
+        raise ValueError(name)
+
+    dx = .5 * (np.roll(relief, -1, 1) - np.roll(relief, 1, 1)) * SIZE
+    dy = .5 * (np.roll(relief, -1, 0) - np.roll(relief, 1, 0)) * SIZE
+    normal = np.stack((-dx, dy, np.ones_like(dx)), axis=-1)
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+    folder = ROOT / "textures" / name
+    folder.mkdir(exist_ok=True)
+    albedo = bitmap(color + (fine[..., None] - .5) * 5)
+    albedo.save(folder / "basecolor.jpg", quality=94, subsampling=0, optimize=True)
+    bitmap((normal * .5 + .5) * 255).save(folder / "normal_gl.png", optimize=True)
+    bitmap(np.stack((ao, rough, metal), axis=-1) * 255).save(folder / "orm.png", optimize=True)
+    return albedo
+
+
+def decals():
+    rng = np.random.default_rng(411)
+    run = noise(rng, 34, 5)
+    breakup = noise(rng, 25, 29)
+    edge = np.sin(np.pi * X) * np.sin(np.pi * Y)
+    damp = field((.53 * run + .29 * breakup + .35 * (1 - Y) - .53) * 3) * field(edge * 2.6)
+    spall = field((noise(rng, 8, 7) * .65 + breakup * .35 - .42) * 5) * field(edge * 1.4)
+    for name, color, mask in [
+        ("damp_streaks", [49, 49, 36], damp * .65),
+        ("plaster_spall", [69, 61, 48], spall * .89),
+    ]:
+        pixels = np.empty((SIZE, SIZE, 4), dtype=np.float32)
+        pixels[..., :3] = np.array(color) + (breakup[..., None] - .5) * 22
+        pixels[..., 3] = mask * 255
+        folder = ROOT / "textures" / "decals"
+        folder.mkdir(exist_ok=True)
+        bitmap(pixels).save(folder / f"{name}.png", optimize=True)
+
+
+def contact_sheet(samples):
+    sheet = Image.new("RGB", (1200, 1200), "#171917")
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(size=21)
+    draw.text((28, 25), "PRISON CELL / MATERIAL BASE COLORS", fill="#e4ddcb", font=font)
+    for index, (name, sample) in enumerate(samples):
+        x, y = 28 + index % 3 * 390, 75 + index // 3 * 375
+        sheet.paste(sample.resize((364, 325), Image.Resampling.LANCZOS), (x, y))
+        draw.text((x, y + 337), name.replace("_", " "), fill="#e4ddcb", font=font)
+    sheet.save(ROOT / "reference" / "material-sheet.jpg", quality=91, optimize=True)
+
+
+if __name__ == "__main__":
+    names = (
+        "left_plaster", "floor_concrete", "rear_block", "right_wood", "bench_wood",
+        "rusted_iron", "linen_oatmeal", "mattress_ticking", "chipped_enamel",
+    )
+    contact_sheet([(name, material(name, i + 60)) for i, name in enumerate(names)])
+    decals()

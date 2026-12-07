@@ -1,0 +1,45 @@
+{
+  "units": "m",
+  "coordinate_system": "Blender Z up; X right, Y toward rear. Origin at the left corner of entrance at finished floor. Interior boxes use center and full extents.",
+  "room": {"width": 3.05, "depth": 6.85, "height": 2.85, "shell_thickness": 0.18},
+  "camera": {
+    "position": [1.57, -0.65, 1.46],
+    "look_at": [1.45, 5.35, 1.14],
+    "lens_mm": 24,
+    "sensor_width_mm": 36,
+    "resolution": [1152, 648],
+    "clip_m": [0.04, 40]
+  },
+  "beds": [
+    {"id": "Bed_Front", "center_xy": [0.69, 2.42], "width": 0.91, "length": 2.04, "deck_z": 0.46, "mattress_thickness": 0.15, "foot_z": 0.77, "head_z": 0.95},
+    {"id": "Bed_Rear", "center_xy": [0.67, 4.66], "width": 0.87, "length": 1.94, "deck_z": 0.47, "mattress_thickness": 0.14, "foot_z": 0.72, "head_z": 1.03}
+  ],
+  "ironwork": {
+    "gate": {"hinge_xy": [2.38, 3.86], "width": 0.96, "height": 2.22, "bottom_z": 0.06, "angle_from_hinge_deg": 198, "bar_diameter": 0.015, "bar_count": 8},
+    "fixed": {"start_xy": [2.28, 1.30], "end_xy": [2.38, 3.86], "height": 2.58, "bottom_z": 0.04, "bar_diameter": 0.018, "bar_count": 15},
+    "rear": {"start_xy": [1.62, 6.25], "end_xy": [3.02, 6.25], "height": 2.22, "bottom_z": 0.04, "bar_diameter": 0.018, "bar_count": 10}
+  },
+  "bench": {"id": "Bench", "center_xy": [2.70, 2.02], "width": 0.65, "length": 1.39, "top_z": 0.88},
+  "props": [
+    {"id": "Left_Recess", "center": [0.018, 1.13, 1.39], "size": [0.035, 0.55, 0.69]},
+    {"id": "Front_Towel", "center": [0.12, 1.00, 0.70], "size": [0.12, 0.46, 0.73]},
+    {"id": "Left_Hook_Strip", "center": [0.032, 2.12, 1.64], "size": [0.045, 0.30, 0.08]},
+    {"id": "Left_Pipe", "center": [0.10, 2.47, 2.16], "size": [0.07, 4.48, 0.07]},
+    {"id": "Left_Electrical_Box", "center": [0.09, 3.80, 1.40], "size": [0.15, 0.29, 0.39]},
+    {"id": "Rear_Shelf", "center": [0.93, 6.49, 0.83], "size": [0.75, 0.36, 1.54]},
+    {"id": "Rear_Towel", "center": [1.53, 5.62, 1.22], "size": [0.34, 0.09, 1.10]},
+    {"id": "Right_Shelf", "center": [2.91, 2.69, 1.79], "size": [0.25, 0.56, 0.05]},
+    {"id": "Bench_Mug", "center": [2.68, 1.40, 0.95], "size": [0.11, 0.11, 0.14]},
+    {"id": "Bench_Can", "center": [2.91, 2.51, 0.96], "size": [0.13, 0.13, 0.16]},
+    {"id": "Bench_Plate", "center": [2.75, 1.88, 0.90], "size": [0.27, 0.27, 0.04]},
+    {"id": "Bench_Rags", "center": [2.66, 2.28, 0.91], "size": [0.26, 0.30, 0.06]},
+    {"id": "Floor_Rubble", "center": [1.30, 3.10, 0.05], "size": [0.48, 1.6, 0.10]},
+    {"id": "Floor_Cord", "center": [1.84, 3.51, 0.014], "size": [0.93, 1.28, 0.028]},
+    {"id": "Floor_Bucket", "center": [2.85, 1.53, 0.19], "size": [0.32, 0.32, 0.38]}
+  ],
+  "lights": [
+    {"id": "Cool_Near", "type": "AREA", "position": [1.56, 3.02, 2.75], "aim": [1.56, 2.5, 0.4], "size": [0.45, 0.19], "fixture_size": [0.50, 0.23, 0.085], "power_w": 72, "rgb_linear": [0.74, 0.87, 1.0]},
+    {"id": "Cool_Rear", "type": "AREA", "position": [1.58, 4.12, 2.77], "aim": [1.42, 4.28, 0.5], "size": [0.34, 0.15], "fixture_size": [0.40, 0.20, 0.070], "power_w": 30, "rgb_linear": [0.76, 0.89, 1.0]},
+    {"id": "Warm_Wall", "type": "POINT", "position": [2.78, 4.03, 1.96], "radius": 0.065, "fixture_size": [0.12, 0.14, 0.25], "power_w": 55, "rgb_linear": [1.0, 0.39, 0.12]}
+  ]
+}

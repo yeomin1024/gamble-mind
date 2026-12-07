@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="1170" viewBox="0 0 1480 1170">
+<rect width="1480" height="1170" fill="#111a23"/>
+<text x="65.00" y="67.00" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="33" text-anchor="start">PRISON CELL / MODELING BLUEPRINT</text>
+<text x="66.00" y="99.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="16" text-anchor="start">Meters   •   Proposed dimensions from one 16:9 view   •   Grid = 0.50 m</text>
+<text x="66.00" y="139.00" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="19" text-anchor="start">A   FLOOR PLAN</text>
+<line x1="229.50" y1="155.75" x2="229.50" y2="875.00" stroke="#223644" stroke-width="1"/>
+<line x1="282.00" y1="155.75" x2="282.00" y2="875.00" stroke="#223644" stroke-width="1"/>
+<line x1="334.50" y1="155.75" x2="334.50" y2="875.00" stroke="#223644" stroke-width="1"/>
+<line x1="387.00" y1="155.75" x2="387.00" y2="875.00" stroke="#223644" stroke-width="1"/>
+<line x1="439.50" y1="155.75" x2="439.50" y2="875.00" stroke="#223644" stroke-width="1"/>
+<line x1="492.00" y1="155.75" x2="492.00" y2="875.00" stroke="#223644" stroke-width="1"/>
+<line x1="177.00" y1="822.50" x2="497.25" y2="822.50" stroke="#223644" stroke-width="1"/>
+<line x1="177.00" y1="770.00" x2="497.25" y2="770.00" stroke="#223644" stroke-width="1"/>
+<line x1="177.00" y1="717.50" x2="497.25" y2="717.50" stroke="#223644" stroke-width="1"/>
+<line x1="177.00" y1="665.00" x2="497.25" y2="665.00" stroke="#223644" stroke-width="1"/>
+<line x1="177.00" y1="612.50" x2="497.25" y2="612.50" stroke="#223644" stroke-width="1"/>
+<line x1="177.00" y1="560.00" x2="497.25" y2="560.00" stroke="#223644" stroke-width="1"/>
+<line x1="177.00" y1="507.50" x2="497.25" y2="507.50" stroke="#223644" stroke-width="1"/>
+<line x1="177.00" y1="455.00" x2="497.25" y2="455.00" stroke="#223644" stroke-width="1"/>
+<line x1="177.00" y1="402.50" x2="497.25" y2="402.50" stroke="#223644" stroke-width="1"/>
+<line x1="177.00" y1="350.00" x2="497.25" y2="350.00" stroke="#223644" stroke-width="1"/>
+<line x1="177.00" y1="297.50" x2="497.25" y2="297.50" stroke="#223644" stroke-width="1"/>
+<line x1="177.00" y1="245.00" x2="497.25" y2="245.00" stroke="#223644" stroke-width="1"/>
+<line x1="177.00" y1="192.50" x2="497.25" y2="192.50" stroke="#223644" stroke-width="1"/>
+<line x1="177.00" y1="155.75" x2="497.25" y2="155.75" stroke="#e6edf0" stroke-width="3"/>
+<line x1="177.00" y1="155.75" x2="177.00" y2="875.00" stroke="#e6edf0" stroke-width="3"/>
+<line x1="497.25" y1="155.75" x2="497.25" y2="875.00" stroke="#e6edf0" stroke-width="3"/>
+<line x1="177.00" y1="875.00" x2="212.70" y2="875.00" stroke="#e6edf0" stroke-width="3"/>
+<line x1="465.75" y1="875.00" x2="497.25" y2="875.00" stroke="#e6edf0" stroke-width="3"/>
+<line x1="129.00" y1="155.75" x2="129.00" y2="875.00" stroke="#76aeb8" stroke-width="1"/>
+<line x1="124.00" y1="159.75" x2="134.00" y2="151.75" stroke="#76aeb8" stroke-width="2"/>
+<line x1="124.00" y1="879.00" x2="134.00" y2="871.00" stroke="#76aeb8" stroke-width="2"/>
+<text x="120.00" y="520.38" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="15" text-anchor="end">6.85 m</text>
+<line x1="177.00" y1="924.00" x2="497.25" y2="924.00" stroke="#76aeb8" stroke-width="1"/>
+<line x1="173.00" y1="929.00" x2="181.00" y2="919.00" stroke="#76aeb8" stroke-width="2"/>
+<line x1="493.25" y1="929.00" x2="501.25" y2="919.00" stroke="#76aeb8" stroke-width="2"/>
+<text x="337.12" y="916.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="15" text-anchor="middle">3.05 m</text>
+<rect x="201.67" y="513.80" width="95.55" height="214.20" fill="#203b46" stroke="#a5d9ea" stroke-width="1.4"/>
+<rect x="218.40" y="529.13" width="62.11" height="33.60" fill="none" stroke="#76aeb8" stroke-width="1.4"/>
+<text x="249.45" y="620.90" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="middle">BED 1</text>
+<rect x="201.68" y="283.85" width="91.35" height="203.70" fill="#203b46" stroke="#a5d9ea" stroke-width="1.4"/>
+<rect x="217.66" y="297.60" width="59.38" height="33.60" fill="none" stroke="#76aeb8" stroke-width="1.4"/>
+<text x="247.35" y="385.70" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="middle">BED 2</text>
+<rect x="426.38" y="589.92" width="68.25" height="145.95" fill="#48362b" stroke="#f1af68" stroke-width="1.4"/>
+<text x="460.50" y="662.90" fill="#f1af68" font-family="DejaVu Sans, sans-serif" font-size="12" text-anchor="middle">BENCH</text>
+<line x1="416.40" y1="738.50" x2="426.90" y2="469.70" stroke="#f1af68" stroke-width="4"/>
+<line x1="347.10" y1="218.75" x2="494.10" y2="218.75" stroke="#76aeb8" stroke-width="4"/>
+<line x1="426.90" y1="469.70" x2="331.03" y2="500.85" stroke="#f1af68" stroke-width="4"/>
+<circle cx="426.90" cy="469.70" r="6" fill="#f1af68"/>
+<text x="325.03" y="492.85" fill="#f1af68" font-family="DejaVu Sans, sans-serif" font-size="11" text-anchor="end">OPEN LEAF</text>
+<circle cx="340.80" cy="557.90" r="5" fill="#a5d9ea"/>
+<rect x="317.17" y="547.92" width="47.25" height="19.95" fill="none" stroke="#a5d9ea" stroke-width="1.4"/>
+<circle cx="342.90" cy="442.40" r="5" fill="#a5d9ea"/>
+<rect x="325.05" y="434.52" width="35.70" height="15.75" fill="none" stroke="#a5d9ea" stroke-width="1.4"/>
+<circle cx="468.90" cy="451.85" r="5" fill="#f1af68"/>
+<text x="485.90" y="440.85" fill="#f1af68" font-family="DejaVu Sans, sans-serif" font-size="11" text-anchor="start">WARM</text>
+<rect x="235.28" y="174.65" width="78.75" height="37.80" fill="none" stroke="#76aeb8" stroke-width="1.4"/>
+<rect x="288.30" y="465.50" width="50.40" height="168.00" fill="none" stroke="#76aeb8" stroke-width="1.4"/>
+<rect x="459.45" y="697.55" width="33.60" height="33.60" fill="none" stroke="#76aeb8" stroke-width="1.4"/>
+<rect x="177.05" y="727.48" width="3.68" height="57.75" fill="none" stroke="#76aeb8" stroke-width="1.4"/>
+<rect x="469.43" y="563.15" width="26.25" height="58.80" fill="none" stroke="#76aeb8" stroke-width="1.4"/>
+<line x1="341.85" y1="943.25" x2="329.25" y2="313.25" stroke="#a5d9ea" stroke-width="1" stroke-dasharray="6 6"/>
+<circle cx="341.85" cy="943.25" r="6" fill="#a5d9ea"/>
+<text x="341.85" y="970.25" fill="#a5d9ea" font-family="DejaVu Sans, sans-serif" font-size="12" text-anchor="middle">REFERENCE CAMERA</text>
+<text x="176.00" y="1016.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="14" text-anchor="start">Origin at inside left corner of entrance</text>
+<text x="176.00" y="1046.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="14" text-anchor="start">+X right    +Y toward rear    +Z up</text>
+<text x="616.00" y="139.00" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="19" text-anchor="start">B   LONGITUDINAL SECTION / WEST WALL</text>
+<line x1="676.00" y1="501.00" x2="1395.25" y2="501.00" stroke="#e6edf0" stroke-width="3"/>
+<line x1="676.00" y1="201.75" x2="1395.25" y2="201.75" stroke="#e6edf0" stroke-width="3"/>
+<line x1="1395.25" y1="201.75" x2="1395.25" y2="501.00" stroke="#e6edf0" stroke-width="3"/>
+<line x1="657.00" y1="201.75" x2="657.00" y2="501.00" stroke="#76aeb8" stroke-width="1"/>
+<line x1="652.00" y1="205.75" x2="662.00" y2="197.75" stroke="#76aeb8" stroke-width="2"/>
+<line x1="652.00" y1="505.00" x2="662.00" y2="497.00" stroke="#76aeb8" stroke-width="2"/>
+<text x="648.00" y="356.38" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="15" text-anchor="end">2.85 m</text>
+<line x1="676.00" y1="545.00" x2="1395.25" y2="545.00" stroke="#76aeb8" stroke-width="1"/>
+<line x1="672.00" y1="550.00" x2="680.00" y2="540.00" stroke="#76aeb8" stroke-width="2"/>
+<line x1="1391.25" y1="550.00" x2="1399.25" y2="540.00" stroke="#76aeb8" stroke-width="2"/>
+<text x="1035.62" y="537.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="15" text-anchor="middle">6.85 m</text>
+<rect x="823.00" y="436.95" width="214.20" height="15.75" fill="#203b46" stroke="#a5d9ea" stroke-width="1.8"/>
+<line x1="823.00" y1="501.00" x2="823.00" y2="420.15" stroke="#a5d9ea" stroke-width="2"/>
+<line x1="1037.20" y1="501.00" x2="1037.20" y2="401.25" stroke="#a5d9ea" stroke-width="2"/>
+<text x="827.00" y="425.95" fill="#a5d9ea" font-family="DejaVu Sans, sans-serif" font-size="12" text-anchor="start">Bed Front</text>
+<rect x="1063.45" y="436.95" width="203.70" height="14.70" fill="#203b46" stroke="#a5d9ea" stroke-width="1.8"/>
+<line x1="1063.45" y1="501.00" x2="1063.45" y2="425.40" stroke="#a5d9ea" stroke-width="2"/>
+<line x1="1267.15" y1="501.00" x2="1267.15" y2="392.85" stroke="#a5d9ea" stroke-width="2"/>
+<text x="1067.45" y="425.95" fill="#a5d9ea" font-family="DejaVu Sans, sans-serif" font-size="12" text-anchor="start">Bed Rear</text>
+<line x1="700.15" y1="274.20" x2="1170.55" y2="274.20" stroke="#76aeb8" stroke-width="3"/>
+<text x="700.15" y="261.60" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="12" text-anchor="start">PIPE / SPALLED PLASTER BAND</text>
+<circle cx="993.10" cy="212.25" r="5" fill="#a5d9ea"/>
+<line x1="993.10" y1="217.25" x2="970.10" y2="262.25" stroke="#a5d9ea" stroke-width="1" stroke-dasharray="6 6"/>
+<line x1="993.10" y1="217.25" x2="1016.10" y2="262.25" stroke="#a5d9ea" stroke-width="1" stroke-dasharray="6 6"/>
+<circle cx="1108.60" cy="210.15" r="5" fill="#a5d9ea"/>
+<line x1="1108.60" y1="215.15" x2="1085.60" y2="260.15" stroke="#a5d9ea" stroke-width="1" stroke-dasharray="6 6"/>
+<line x1="1108.60" y1="215.15" x2="1131.60" y2="260.15" stroke="#a5d9ea" stroke-width="1" stroke-dasharray="6 6"/>
+<circle cx="1099.15" cy="295.20" r="5" fill="#f1af68"/>
+<text x="1110.15" y="288.20" fill="#f1af68" font-family="DejaVu Sans, sans-serif" font-size="12" text-anchor="start">WALL SCONCE (FAR SIDE)</text>
+<line x1="1081.30" y1="494.70" x2="1081.30" y2="261.60" stroke="#f1af68" stroke-width="2" stroke-dasharray="6 6"/>
+<text x="1091.30" y="354.70" fill="#f1af68" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="start">GATE HINGE   2.22 m LEAF</text>
+<text x="616.00" y="617.00" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="19" text-anchor="start">C   REFERENCE FRAME / 16:9</text>
+<rect x="676.00" y="654.00" width="720.00" height="405.00" fill="#141d25" stroke="#76aeb8" stroke-width="1"/>
+<line x1="916.00" y1="654.00" x2="916.00" y2="1059.00" stroke="#304753" stroke-width="1" stroke-dasharray="6 6"/>
+<line x1="676.00" y1="789.00" x2="1396.00" y2="789.00" stroke="#304753" stroke-width="1" stroke-dasharray="6 6"/>
+<line x1="1156.00" y1="654.00" x2="1156.00" y2="1059.00" stroke="#304753" stroke-width="1" stroke-dasharray="6 6"/>
+<line x1="676.00" y1="924.00" x2="1396.00" y2="924.00" stroke="#304753" stroke-width="1" stroke-dasharray="6 6"/>
+<circle cx="884.80" cy="957.75" r="4" fill="#a5d9ea"/>
+<line x1="884.80" y1="957.75" x2="870.40" y2="989.20" stroke="#a5d9ea" stroke-width="1"/>
+<text x="870.40" y="994.20" fill="#a5d9ea" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="end">01  Near bed</text>
+<circle cx="992.80" cy="888.90" r="4" fill="#a5d9ea"/>
+<line x1="992.80" y1="888.90" x2="949.60" y2="863.65" stroke="#a5d9ea" stroke-width="1"/>
+<text x="949.60" y="868.65" fill="#a5d9ea" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="end">02  Rear bed</text>
+<circle cx="1122.40" cy="909.15" r="4" fill="#f1af68"/>
+<line x1="1122.40" y1="909.15" x2="1100.80" y2="936.55" stroke="#f1af68" stroke-width="1"/>
+<text x="1100.80" y="941.55" fill="#f1af68" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="end">03  Open gate</text>
+<circle cx="1280.80" cy="937.50" r="4" fill="#f1af68"/>
+<line x1="1280.80" y1="937.50" x2="1273.60" y2="968.95" stroke="#f1af68" stroke-width="1"/>
+<text x="1273.60" y="973.95" fill="#f1af68" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="end">04  Bench</text>
+<circle cx="1172.80" cy="791.70" r="4" fill="#f1af68"/>
+<line x1="1172.80" y1="791.70" x2="1180.00" y2="770.50" stroke="#f1af68" stroke-width="1"/>
+<text x="1180.00" y="775.50" fill="#f1af68" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="start">05  Amber sconce</text>
+<circle cx="1043.20" cy="698.55" r="4" fill="#a5d9ea"/>
+<line x1="1043.20" y1="698.55" x2="1079.20" y2="701.65" stroke="#a5d9ea" stroke-width="1"/>
+<text x="1079.20" y="706.65" fill="#a5d9ea" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="start">06  Cool ceiling strips</text>
+<circle cx="920.80" cy="767.40" r="4" fill="#76aeb8"/>
+<line x1="920.80" y1="767.40" x2="805.60" y2="774.55" stroke="#76aeb8" stroke-width="1"/>
+<text x="805.60" y="779.55" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="end">07  Plaster loss</text>
+<circle cx="1043.20" cy="1006.35" r="4" fill="#76aeb8"/>
+<line x1="1043.20" y1="1006.35" x2="1007.20" y2="1033.75" stroke="#76aeb8" stroke-width="1"/>
+<text x="1007.20" y="1038.75" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="end">08  Debris / cord</text>
+<text x="676.00" y="1092.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="start">Approximate centers measured in the supplied frame. Compare silhouette and overlap before surface polish.</text>
+<text x="66.00" y="1137.00" fill="#76aeb8" font-family="DejaVu Sans, sans-serif" font-size="14" text-anchor="start">LAYOUT.JSON   /   BLENDER Z-UP   /   USE FRONT VIEW CAMERA MARKER FROM THE BLOCKOUT</text>
+</svg>
