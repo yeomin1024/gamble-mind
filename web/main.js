@@ -1,4 +1,5 @@
-// VERSION: v1.16.0 — 2026-12-07 — opening: no [건너뛰기]; handle → door sounds; the mask's 3 lines (#intro-talk, typed, click =
+// VERSION: v1.17.0 — 2026-12-07 — screens.setLifeGap from the table fit (dial on the life board) · actors.seatTarget (taser hold)
+// v1.16.0 — 2026-12-07 — opening: no [건너뛰기]; handle → door sounds; the mask's 3 lines (#intro-talk, typed, click =
 //   next); coin toss (coin.js — 앞면/뒷면 call; right = I choose 먼저/나중에, wrong = the opponent chooses) → newMatch({ first, coin })
 // v1.15.0 — 2026-12-07 — opening (intro.js: click the door, walk in, sit, the mask fades in; skip button; automated browsers
 //   skip it, gm_intro=1 forces it) · sounds (sfx.js, 소리 button) · 게임 흐름 시점 button (gm_flowcam, default on) · camera roll for the
@@ -58,7 +59,7 @@ import { makeSfx } from './sfx.js';
 import { makeCoin } from './coin.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.16.0';
+export const VERSION = 'v1.17.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -231,6 +232,7 @@ async function main() {
   // v1.7.0 line / mark strip images 72–78 (web/lines.js) — flat v1.6.1 colours until they arrive
   const lineKit = makeLineKit(imgs, (im, o) => makeTex(im, { aniso, ...o }), log);
   const fit = timed('BUILD', 'table_compact', () => compactTable({ table: W.table, layout, arr: arrangement, log, lineKit }));
+  if (fit.dialOnLife) screens.setLifeGap(fit.dialOnLife.gapFrac);   // v1.17.0 the shock dial stands on the life board's middle
   W.compact = fit;
   if (fit.dz) {
     SEAT.eye[2] -= fit.dz; OVER.eye[2] -= fit.dz; OVER.eyeNarrow[2] -= fit.dz;
@@ -357,7 +359,7 @@ async function main() {
   let hlFn = () => {}, olFn = () => {};   // set once the post pass exists (v1.3.0 blue hover glow · v1.11.0 outlines blue/yellow/red)
   const sfx = makeSfx(log);   // v1.15.0 sound effects (WebAudio, made in code)
   const game = makeGame({ sfx, W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, lineKit, mode: gameMode, setDark: (k) => { dark = k; }, highlight: (l) => hlFn(l), outline: (g) => olFn(g),
-    actors: { hands: handsActor, opp: oppActor, scene, helmets, face: oppFace?.ok ? oppFace : null, seatEye: SEAT.eye.slice() },
+    actors: { hands: handsActor, opp: oppActor, scene, helmets, face: oppFace?.ok ? oppFace : null, seatEye: SEAT.eye.slice(), seatTarget: SEAT.target.slice() },
     onMode: (md) => { gameMode = md; try { localStorage.setItem('gm_mode', gameMode); } catch (_) {} showMode(); } });   // v1.13.0 a 연출 보기 scene may switch the game
   const showSound = () => { $('b-sound').textContent = '소리: ' + (sfx.on ? '켬' : '끔'); $('b-sound').setAttribute('aria-pressed', sfx.on); };
   $('b-sound').onclick = () => { sfx.set(!sfx.on); showSound(); log('INPUT', { action: 'sound', on: sfx.on }); }; showSound();

@@ -1,4 +1,5 @@
-// VERSION: v1.16.0 — 2026-12-07 — new: the opening coin toss (user "동전 던지기를 해서 앞면, 뒷면을 선택해 맞추면 먼저 순서를
+// VERSION: v1.17.0 — 2026-12-07 — coin r 5 cm, self-lit faces + a small following light, lands at the table centre (was too small/dark to see)
+// v1.16.0 — 2026-12-07 — new: the opening coin toss (user "동전 던지기를 해서 앞면, 뒷면을 선택해 맞추면 먼저 순서를
 //   정할 수 있게하고 게임으로 들어가는걸로 해"). A worn brass coin (heads = the mask emblem + 앞, tails = a ring of pips + 뒤, faces
 //   drawn on canvases in code — no image files) is flicked up from my side, spins, lands on the felt right of the dial, rattles
 //   and settles with the result face up. The result is drawn once with Math.random() and logged (COIN toss_result) before the
@@ -6,7 +7,7 @@
 import * as THREE from 'three';
 import { log } from './log.js';
 
-export const COIN = { r: 0.034, t: 0.0045, land: [0.27, 0, 0.0], from: [0.16, 1.0, 0.95] };   // land y = table top (set at build)
+export const COIN = { r: 0.05, t: 0.006, land: [0, 0, 0.0], from: [0.14, 1.02, 1.05] };   // land y = table top (set at build) · v1.17.0 bigger (r 3.4 → 5 cm), lands at the table centre (the dial moved to the life board)
 
 function faceTex(kind) {
   const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
@@ -35,12 +36,13 @@ function faceTex(kind) {
 
 /** build the coin (hidden) in `scene`; `top` = the table top y. toss(face) → Promise; remove() hides it. */
 export function makeCoin(scene, top, sfx = null) {
-  const rim = new THREE.MeshStandardMaterial({ color: '#9c7330', metalness: 0.85, roughness: 0.38 });
-  const mk = (kind) => new THREE.MeshStandardMaterial({ map: faceTex(kind), metalness: 0.7, roughness: 0.42 });
+  const rim = new THREE.MeshStandardMaterial({ color: '#9c7330', metalness: 0.85, roughness: 0.38, emissive: '#2a1c08' });
+  const mk = (kind) => { const t = faceTex(kind); return new THREE.MeshStandardMaterial({ map: t, metalness: 0.55, roughness: 0.45, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.35 }); };   // v1.17.0 a little self-lit: readable in the dim room
   // CylinderGeometry groups: 0 side, 1 top (+Y), 2 bottom (−Y) → +Y = heads, −Y = tails
   const geo = new THREE.CylinderGeometry(COIN.r, COIN.r, COIN.t, 48);
   const coin = new THREE.Mesh(geo, [rim, mk('heads'), mk('tails')]); coin.name = 'intro_coin'; coin.castShadow = true;
   const g = new THREE.Group(); g.name = 'intro_coin_root'; g.add(coin); g.visible = false; scene.add(g);
+  const glow = new THREE.PointLight('#ffd9a0', 0.6, 0.9, 2); glow.position.set(0, 0.35, 0.15); g.add(glow);   // v1.17.0 a soft light that follows the coin
   const land = new THREE.Vector3(COIN.land[0], top + COIN.t / 2 + 0.001, COIN.land[2]), from = new THREE.Vector3(...COIN.from);
   log('BUILD', { step: 'coin', radius_m: COIN.r, faces: 'heads=mask+앞 / tails=pips+뒤 (canvas)', lands_at: land.toArray().map(v => +v.toFixed(3)).join(',') });
   let anim = null;

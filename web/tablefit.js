@@ -1,4 +1,6 @@
-// VERSION: v1.16.0 — 2026-12-07 — (user "결과 카드 부분도 파서 거기에 카드를 놓자") a carved RESULT PIT per seat at the result spot:
+// VERSION: v1.17.0 — 2026-12-07 — the shock control (dial + ⚡ face + housing) moved onto the middle of the life board
+//   (moveDialToLife), no felt hole for it at the table centre any more
+// v1.16.0 — 2026-12-07 — (user "결과 카드 부분도 파서 거기에 카드를 놓자") a carved RESULT PIT per seat at the result spot:
 //   3 cards wide (the choice lies there now; the card slot at the edge becomes the LED board), its floor computed like the card
 //   slot's (v1.10): from the opponent's eye no card in my pit shows over the near lip; a dark wood liner (floor + 4 walls) because
 //   the hole goes below the wood layer; a felt lid per pit for the dice game (cups stand on it); the old painted result outlines
@@ -117,7 +119,8 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   const slots = [{ owner: 'player', side: 1 }, { owner: 'opponent', side: -1 }].map(o => ({ ...o, xa, xb, zIn }));
   const holes = [];
   // the shock-dial housing is flush with the felt (both tops at 0.85 → z-fighting patches): the felt gets a hole for it too
-  const sc = layout.stake_control; if (sc) holes.push(pitPath(sc.position[0], sc.position[2], sc.size[0] + 0.004, sc.size[2] + 0.004, 0, 0));
+  // v1.17.0 the shock dial moved onto the life board (moveDialToLife) — no hole for it in the felt any more
+  const sc = layout.stake_control; void sc;
   // v1.16.0 result pits (3 cards side by side, the chosen one rises from the centre); floor hidden from the opponent's eye like the slot
   const rpW = 3 * cs[0] + 2 * 0.03 + 0.04, rpD = cs[1] + 0.04;
   const rpNear = 0.32 - rpD / 2, rpFarCard = 0.32 + cs[1] / 2;   // |z| (mirrored for the opponent): lip nearest the centre, far card end
@@ -185,5 +188,38 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   log('TEXTURE', { step: 'line_restyle', meshes: lines, look: lineKit?.has('lineGroove') ? 'image line_groove' : `flat #${groove.color.getHexString()}`, was: 'chalk white (emissive)' });
   log('BUILD', { step: 'table_compact', scale_z: S, squashed_meshes: list.length, table_depth_m: layout.table.size[2], felt_depth_m: layout.table.felt_size[2],
     card_slot_m: `x ${xa.toFixed(3)}..${xb.toFixed(3)} z ${zIn.toFixed(3)}..edge`, slot_depth_m: +(top - floorY).toFixed(3), rail_split: railCut.join('/') || 'none', cards_z: C.cards_z, felt: feltNew ? 'code (notched)' : 'glb' });
-  return { pits, floorY: felt && slab ? floorY : top, S, dz: +(1.35 * (1 - S)).toFixed(4), slot: felt && slab ? { xa, xb, zIn } : null, resultPits: felt && slab ? resultPits : [] };   // v1.16.0 result pits   // v1.14.0 slot box (play.js turn LED on its inner wall)
+  const dialOnLife = moveDialToLife(table, layout, log);   // v1.17.0
+  return { dialOnLife, pits, floorY: felt && slab ? floorY : top, S, dz: +(1.35 * (1 - S)).toFixed(4), slot: felt && slab ? { xa, xb, zIn } : null, resultPits: felt && slab ? resultPits : [] };   // v1.16.0 result pits   // v1.14.0 slot box (play.js turn LED on its inner wall)
+}
+
+// v1.17.0 (user "전기충격 조절기는 생명 전광판 중간에 놓자"): the whole shock control (housing, ⚡ number face, bezel, ticks, the dial
+//   pivot with knob/grips/pointer) is gathered into one group and set on the MIDDLE of the right-hand life board (between the
+//   opponent's red half and my green half): turned 90° so its long side runs along the board (knob toward me), scaled to the
+//   board's width, standing on the board's surface. The ⚡ face is turned back −90° on its own centre so the number still reads
+//   upright from my seat. Returns the share of the board's length it covers (screens.js keeps that band free).
+function moveDialToLife(table, layout, log) {
+  const scr = []; table.traverse(o => { if (o.isMesh && o.name === 'life_screen') scr.push(o); });
+  const parts = table.children.filter(o => /^stake_/.test(o.name));
+  if (!scr.length || !parts.length) { log('BUILD', { step: 'dial_on_life_board', result: 'skipped', life_screen: scr.length, stake_parts: parts.length, next: 'dial stays at the table centre' }, 'WARNING'); return null; }
+  table.updateMatrixWorld(true);
+  const sb = new THREE.Box3(); for (const o of scr) sb.expandByObject(o);
+  const sc = layout.stake_control, g = new THREE.Group(); g.name = 'stake_control_group';
+  g.position.set(sc.position[0], sc.position[1], sc.position[2]); table.add(g); g.updateMatrixWorld(true);
+  for (const o of parts) g.attach(o);
+  const face = parts.find(o => o.name === 'stake_control_face');
+  if (face) {   // counter-turn the number face about its own centre (and a little smaller so it stays inside the turned housing)
+    const fc = new THREE.Box3().setFromObject(face).getCenter(new THREE.Vector3());
+    const fg = new THREE.Group(); fg.name = 'stake_face_turn'; g.add(fg); fg.position.copy(g.worldToLocal(fc.clone())); fg.updateMatrixWorld(true);
+    fg.attach(face); fg.rotation.y = Math.PI / 2; fg.scale.setScalar(0.8);
+  }
+  const width = sb.max.x - sb.min.x, K = Math.min(1, (width - 0.03) / sc.size[2]);
+  g.rotation.y = -Math.PI / 2; g.scale.setScalar(K);
+  g.position.set((sb.min.x + sb.max.x) / 2, sc.position[1], (sb.min.z + sb.max.z) / 2); g.updateMatrixWorld(true);
+  const gb = new THREE.Box3().setFromObject(g); g.position.y += sb.max.y + 0.0015 - gb.min.y; g.updateMatrixWorld(true);
+  const fb = new THREE.Box3().setFromObject(g), len = sb.max.z - sb.min.z;
+  const gapFrac = Math.min(0.5, (fb.max.z - fb.min.z + 0.05) / len);
+  log('BUILD', { step: 'dial_on_life_board', parts: parts.length, at: `${g.position.x.toFixed(3)},${fb.min.y.toFixed(3)},${g.position.z.toFixed(3)}`,
+    size_m: `${(fb.max.x - fb.min.x).toFixed(3)}x${(fb.max.z - fb.min.z).toFixed(3)}x${(fb.max.y - fb.min.y).toFixed(3)}`, scale: +K.toFixed(3), turn_deg: -90,
+    knob: 'toward me', number_face: 'counter-turned (reads upright)', life_board_len_m: +len.toFixed(3), free_band: +gapFrac.toFixed(3), was: 'table centre (0,0.85,0), flush in a felt hole' });
+  return { gapFrac };
 }

@@ -1,4 +1,11 @@
-// VERSION: v1.16.0 — 2026-12-07 — (user "탐지기는 결과를 색깔 입힌 영어 텍스트로 … 거짓말탐지기 결과색 … 더 진하게 … 속임수 문양 …
+// VERSION: v1.17.0 — 2026-12-07 — (user "탐지 차단 스티커 선택하면 먼저 들고 선택하도록 하고 나무판 통과되는데 그러지 않도록 해 /
+//   돋보기 … 그림 물체 돋보기랑 크기 같도록 … 시점 이동되지 말고 바로 물건 앞에 돋보기 세운 후 … 딱 선택한 물건 앞에 / 테이저건은
+//   일반 시점에서 … 불꺼지면 그냥 다 안보이게 검은화면으로 해 / 상대 테이블 시점은 너무 높게 … / 느낌표는 물건 앞 중앙에")
+//   sticker lifted at the click (stickerHold), put back on Esc · out-of-reach things hop over boards/objects (clearHop/hopTo) instead
+//   of sliding through them · magnifier picture drawn on the magnifier's own footprint, no camera move while choosing, stands
+//   centred against the chosen object's front · taser fired from the normal view (both seats) · lights out = black layer ·
+//   OPP_VIEW lower (eye 1.66 m, from the front) · 「!」 at the object's front centre · detector word size by distance
+// v1.16.0 — 2026-12-07 — (user "탐지기는 결과를 색깔 입힌 영어 텍스트로 … 거짓말탐지기 결과색 … 더 진하게 … 속임수 문양 …
 //   빨간색 텍스처 이미지를 적용해 … 가위바위보 카드 놓는곳을 차례, 아이템 등 설명하는 전광판으로 하고 결과 카드 부분도 파서 거기에 카드를
 //   놓자 … 선택안된 카드는 아래로 사라지고 하나만 가운데 뒤집어진 채로 결과 카드 공간에 놓여지고 테이블 위로 올라와지는거야")
 //   detector result = coloured English word (CHEAT DETECTED red / CLEAN green) above the checked object, in view · polygraph
@@ -165,22 +172,28 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   // v1.14.0 (user "돋보기는 사용중 자리에 돋보기 그림만 넣고 이전에 했던 연출(사용 물건 앞에 돋보기 놓는거) 그대로 해"): while the magnifier
   //   stands in front of the watched object (the v1.8.0 scene), its own place shows a flat picture of a magnifier (bone-coloured, like
   //   the board engravings) and the yellow in-use outline goes on that picture
-  let magPicMat = null;
-  function magnifierPicture(s) {
-    if (!magPicMat) {
-      const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
-      const draw = (col, w) => { x.strokeStyle = col; x.lineWidth = w; x.lineCap = 'round';
-        x.beginPath(); x.arc(108, 108, 62, 0, Math.PI * 2); x.stroke();                                   // rim
-        x.beginPath(); x.moveTo(152, 152); x.lineTo(222, 222); x.stroke(); };                             // handle
-      draw('rgba(10,8,6,0.85)', 34); draw('#d9c79c', 20);
-      x.lineWidth = 30; x.strokeStyle = '#d9c79c'; x.beginPath(); x.moveTo(176, 176); x.lineTo(222, 222); x.stroke();   // thick grip
-      x.strokeStyle = 'rgba(255,248,225,0.55)'; x.lineWidth = 6; x.beginPath(); x.arc(108, 108, 40, Math.PI * 1.1, Math.PI * 1.55); x.stroke();   // lens glint
-      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-      magPicMat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, color: '#bdb29a', polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, name: 'magnifier_picture' });
-    }
-    const sz = Math.min(s.size[0], s.size[2]) * 0.82;
-    const pic = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz), magPicMat); pic.rotation.x = -Math.PI / 2; pic.rotation.z = s.owner === 'player' ? 0 : Math.PI;
-    pic.position.set(s.position[0], (s.base_y ?? top) + 0.003, s.position[2]); pic.name = s.id + '_magnifier_picture'; pic.visible = false; pic.renderOrder = 3; table.add(pic);
+  // v1.17.0 (user "돋보기 사용 시 돋보기 그림 물체 돋보기랑 크기 같도록 하고"): the picture is drawn over the real magnifier's own
+  //   footprint — rim circle where the rim lies (same radius), handle where the handle lies (same length / width) — was a fixed
+  //   square of 0.82 × the slot with a bigger ring (measured: picture 0.296 m vs magnifier 0.112 × 0.219 m)
+  function magnifierPicture(s, ms) {
+    const bx = (re) => { const b = new THREE.Box3(); for (const o of ms) if (re.test(o.name)) b.expandByObject(o); return b.isEmpty() ? null : b; };
+    const rim = bx(/_magnifier_rim$/), hd = bx(/_magnifier_handle$/);
+    if (!rim || !hd) { log('BUILD', { step: 'magnifier_picture', slot: s.id, result: 'no rim/handle meshes', next: 'no picture' }, 'WARNING'); return null; }
+    const all = rim.clone().union(hd), w = all.max.x - all.min.x, d = all.max.z - all.min.z, PX = 2400;   // px per metre
+    const cv = document.createElement('canvas'); cv.width = Math.ceil(w * PX); cv.height = Math.ceil(d * PX); const x = cv.getContext('2d');
+    const u = (X) => (X - all.min.x) * PX, v = (Z) => (Z - all.min.z) * PX;
+    const rc = rim.getCenter(new THREE.Vector3()), r = (rim.max.x - rim.min.x) / 2 * PX, ring = r * 0.2;
+    const hx0 = u(hd.min.x), hx1 = u(hd.max.x), hz0 = v(hd.min.z), hz1 = v(hd.max.z);
+    x.fillStyle = 'rgba(10,8,6,0.55)'; x.beginPath(); x.arc(u(rc.x), v(rc.z), r, 0, Math.PI * 2); x.fill();   // shadow of the lens
+    x.strokeStyle = '#d9c79c'; x.lineWidth = ring; x.beginPath(); x.arc(u(rc.x), v(rc.z), r - ring / 2, 0, Math.PI * 2); x.stroke();   // rim
+    x.fillStyle = '#d9c79c'; x.fillRect(hx0, hz0, hx1 - hx0, hz1 - hz0);   // handle
+    x.strokeStyle = 'rgba(255,248,225,0.55)'; x.lineWidth = ring * 0.4; x.beginPath(); x.arc(u(rc.x), v(rc.z), r * 0.62, Math.PI * 1.1, Math.PI * 1.55); x.stroke();   // glint
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, color: '#bdb29a', polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, name: 'magnifier_picture' });
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); pic.rotation.x = -Math.PI / 2;   // canvas top = −z (world), left = −x
+    const c = all.getCenter(new THREE.Vector3()); table.add(pic); pic.position.copy(table.worldToLocal(new THREE.Vector3(c.x, all.min.y + 0.002, c.z)));   // (SC is not defined yet at build time)
+    pic.name = s.id + '_magnifier_picture'; pic.visible = false; pic.renderOrder = 3;
+    log('BUILD', { step: 'magnifier_picture', slot: s.id, size_m: `${w.toFixed(3)}x${d.toFixed(3)}`, rim_r_m: +(r / PX).toFixed(3), handle_m: `${(hd.max.x - hd.min.x).toFixed(3)}x${(hd.max.z - hd.min.z).toFixed(3)}`, was_m: '0.296x0.296 square' });
     return pic;
   }
   let itemOutlinesHidden = 0, notebookTinted = 0;
@@ -249,8 +262,11 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
           log('BUILD', { step: 'glass_filled', cell: s.id, fill: '85%', liquid: 'solid amber column (child of the shell)', r_bottom_m: +r0.toFixed(3), r_top_m: +r1.toFixed(3), height_m: +(y1 - y0).toFixed(3), shell_opacity: '0.9 → 0.38', glb_liquid: lq ? 'hidden' : 'none' }); } }
       // '!' sprite over the object
       c.bang = makeBang(); const bb = new THREE.Box3(); for (const m of ms) bb.expandByObject(m);
-      const yTop = ms.length ? bb.max.y : s.base_y + 0.05;
-      c.bang.position.set(s.position[0], yTop + 0.075, s.position[2]); c.bang.userData.y0 = c.bang.position.y; c.bang.visible = false; table.add(c.bang);
+      // v1.17.0 (user "느낌표는 물건 앞 중앙에 표시하도록 해"): at the FRONT CENTRE of the object (the side facing my seat, +z, 1.5 cm
+      //   in front of it, centred on its height and width) — was floating 7.5 cm above its top
+      if (ms.length) { const cx = (bb.min.x + bb.max.x) / 2, yB = Math.max(bb.min.y + 0.008, (bb.min.y + bb.max.y) / 2 - 0.0425);
+        c.bang.position.copy(table.worldToLocal(new THREE.Vector3(cx, yB, bb.max.z + 0.015))); }
+      else c.bang.position.set(s.position[0], s.base_y + 0.01, s.position[2] + 0.05); c.bang.userData.y0 = c.bang.position.y; c.bang.visible = false; table.add(c.bang);
       cells.push(c);
       for (const m of [c.hit, ...ms]) { hitList.push(m); hitInfo.set(m, { kind: 'cell', cell: c }); }
     } else if (s.prop) {
@@ -259,7 +275,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
       for (const o of meshesOf(s.id + '_').filter(m => /_paint_\d/.test(m.name))) { o.visible = false; itemOutlinesHidden++; }
       it.frame = makeFrame(s, s.base_y ?? top, s.size[0] * 0.92, s.size[2] * 0.92);
       it.dash = makeDash(s, s.base_y ?? top, s.size[0] * 0.92, s.size[2] * 0.92); it.used = false;
-      if (it.skill === 'magnify') it.ghost = magnifierPicture(s);   // v1.14.0 shown in its place while it stands at the watched object
+      if (it.skill === 'magnify') it.ghost = magnifierPicture(s, ms);   // v1.14.0 shown in its place while it stands at the watched object
       items.push(it);
       for (const m of ms) { hitList.push(m); hitInfo.set(m, { kind: 'item', item: it }); }
     }
@@ -328,8 +344,9 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     if (cam) { const n = at.clone().project(cam); if (!(Math.abs(n.x) < 0.85 && n.y > -0.8 && n.y < 0.85 && n.z < 1)) {
       const f = V3(0, 0, -1).applyQuaternion(cam.quaternion), u = V3(0, 1, 0).applyQuaternion(cam.quaternion);
       at = cam.position.clone().addScaledVector(f, 0.9).addScaledVector(u, 0.06); place = 'camera_front'; h = 0.07; } }
+    if (place !== 'camera_front' && cam) h = Math.min(0.26, Math.max(h, cam.position.distanceTo(at) * 0.06));   // v1.17.0 readable at any distance (was 0.075 m ≈ 17 px at 3 m)
     resultWord.show(word, wcol, at, h);
-    log('GAME', { step: 'detector_word', seat: it.seat === 0 ? 'me' : 'opponent', text: word, colour: wcol, place, at: at.toArray().map(v => +v.toFixed(2)).join(',') });
+    log('GAME', { step: 'detector_word', seat: it.seat === 0 ? 'me' : 'opponent', text: word, colour: wcol, place, height_m: +h.toFixed(3), at: at.toArray().map(v => +v.toFixed(2)).join(',') });
     await tween(0.25, k => { for (const o of ms) o.material.emissiveIntensity = 0.95 * k; });
     await sleep(sec);
     await tween(0.35, k => { for (const o of ms) o.material.emissiveIntensity = 0.95 * (1 - k); resultWord.fade(k); });
@@ -474,7 +491,10 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   })();
   // v1.14.0 (user "상대턴일 때 상대쪽 테이블만 보이도록 시점 전환"): while the opponent picks, the automatic view (main.js, 자동 시점 on)
   //   looks down at the opponent's half of the table only; an item scene's focus still wins. Set with the LED (ledTurn / reveal / new match).
-  const OPP_VIEW = { pos: [0, top + 2.0, 0.4], target: [0, top, -0.68], fov: 52, why: 'opponent turn: its half of the table' };
+  // v1.17.0 (user "상대 테이블 시점은 너무 높게 잡았어 조금 낮게 잡아서 상대 얼굴, 물건 정면에서 다 보이게 해"): from just above my
+  //   side of the table at about standing eye height (1.66 m, was 2.85 m looking down 62°), aimed level-ish over the opponent's half —
+  //   its face, board objects and items are seen from the front
+  const OPP_VIEW = { pos: [0, top + 0.81, 1.15], target: [0, top + 0.21, -0.75], fov: 58, why: 'opponent turn: its face and half of the table, from the front' };
   let turnView = null;
   // v1.15.0 (user "시점은 상대 턴(상대 테이블 시점)->상대 선택 완료(일반 시점)->내턴(테이블 전체 시점)->나 선택 완료(일반시점)->결과확인
   //   (결과 확인 시점)->속임수 확인턴(테이블 전체 시점)->전기충격(일반 시점)->내턴(테이블 전체 시점) … 게임 흐름 시점 버튼"): the game-flow
@@ -544,7 +564,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   const dialFrame = (() => { const bb = new THREE.Box3(); for (const o of dialMeshes) bb.expandByObject(o); const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
     const lc = table.worldToLocal(c.clone()); return makeFrame({ id: 'stake_dial', position: [lc.x, 0, lc.z] }, table.worldToLocal(new THREE.Vector3(0, bb.min.y, 0)).y + 0.002, sz.x + 0.05, sz.z + 0.05); })();
   for (const n of ['stock_screen', 'life_screen']) for (const m of meshesOf(n)) { hitList.push(m); hitInfo.set(m, { kind: n }); }
-  log('GAME', { step: 'map', notebook_cover: notebookTinted ? 'marbled (' + notebookTinted + ')' : 'not found', dial_meshes: dialMeshes.length, item_outline_meshes_hidden: itemOutlinesHidden, flash_frames: frames.length, engraving: 'my point only', items: items.length, cells: cells.length, spots: spotNames.join('/'), card_meshes: racks.map(r => r.cards.flat().length).join('/'), hit_meshes: hitList.length });
+  log('GAME', { step: 'map', bang_at: 'object front centre (v1.17.0)', notebook_cover: notebookTinted ? 'marbled (' + notebookTinted + ')' : 'not found', dial_meshes: dialMeshes.length, item_outline_meshes_hidden: itemOutlinesHidden, flash_frames: frames.length, engraving: 'my point only', items: items.length, cells: cells.length, spots: spotNames.join('/'), card_meshes: racks.map(r => r.cards.flat().length).join('/'), hit_meshes: hitList.length });
 
   // ---------- small timeline (the engine waits while anything here runs) ----------
   let now = 0; const tweens = [], timers = [];
@@ -615,6 +635,22 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   const gripTo = (A, side, p, orient, dur = 0.4, pose = null) => Promise.all([actorTo(A, side, p.clone().sub(A.gripOffset(side, { roll: 0, pitch: 0, yaw: 0, ...orient })), dur), setHand(A, side, { orient, ...(pose ? { pose } : {}) }, dur)]);
   const carTo = (car, p, dur = 0.4, q = null) => { const from = car.g.position.clone(), q0 = car.g.quaternion.clone();
     return tween(dur, k => { car.g.position.lerpVectors(from, p, k); if (q) car.g.quaternion.slerpQuaternions(q0, q, k); }); };
+  // v1.17.0 (user "탐지 차단 스티커 … 나무판 통과되는데 그러지 않도록 해"): a thing out of arm reach used to slide over the felt to the
+  //   hand — straight through the wooden board and its objects. Now it rises, crosses above everything on its way (boards, board
+  //   objects, other items) and comes down at the hand: hop = tallest top under the path − start height + 4 cm.
+  function clearHop(car, from, to) {
+    const own = new Set(); car.g.traverse(o => own.add(o));
+    const groups = [...cells.map(c => c.meshes), ...items.map(it => it.meshes), ...[0, 1].map(seat => boardParts(seat).filter(o => o.isMesh || o.isGroup))];
+    let topY = -Infinity; const P = V3(0, 0, 0);
+    for (const ms of groups) { const list = ms.filter(o => o && !own.has(o) && o.visible !== false); if (!list.length) continue;
+      const b = new THREE.Box3(); for (const o of list) b.expandByObject(o); if (b.isEmpty()) continue; b.expandByScalar(0.03);
+      for (let k = 0; k <= 24; k++) { P.lerpVectors(from, to, k / 24); if (P.x > b.min.x && P.x < b.max.x && P.z > b.min.z && P.z < b.max.z) { topY = Math.max(topY, b.max.y); break; } } }
+    return topY === -Infinity ? 0.02 : Math.max(0.02, topY - from.y + 0.04);
+  }
+  // up first, across at that height, then down (no diagonal cut through an edge)
+  const hopTo = (car, p, dur, hop) => { const from = car.g.position.clone();
+    return tween(dur, k => { const u = Math.min(1, Math.max(0, (k - 0.22) / 0.56)), e = u * u * (3 - 2 * u);
+      car.g.position.lerpVectors(from, p, e); car.g.position.y = from.y + (p.y - from.y) * e + hop * Math.min(1, k / 0.22, (1 - k) / 0.22); }); };
   /** v1.5.0 grab: open hand turns to the grip orientation above the grab point, comes down, (a far thing slides over the felt to
    *  the hand — arm reach), the fingers close (the prop's pose) and the thing becomes a child of the hand bone (turns with it) */
   async function grab(A, side, car, who = 'me') {
@@ -625,7 +661,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     const reached = wristOf(A, side).add(A.gripOffset(side)), d = reached.clone().sub(gp);
     const slide = Math.hypot(d.x, d.z);
     car.pick = car.g.position.clone();
-    if (slide > 0.03) { car.pick.add(V3(d.x, 0, d.z)); log('GAME', { step: 'pick_slide', who, side, prop: car.prop, metres: +slide.toFixed(2), why: 'out of arm reach — slides to the hand' }, 'DEBUG'); await carTo(car, car.pick, Math.min(0.6, 0.2 + slide * 0.3)); }
+    if (slide > 0.03) { car.pick.add(V3(d.x, 0, d.z)); const hop = clearHop(car, car.g.position, car.pick); log('GAME', { step: 'pick_slide', who, side, prop: car.prop, metres: +slide.toFixed(2), hop_m: +hop.toFixed(3), why: 'out of arm reach — comes to the hand over what is between (v1.17.0, was a slide through it)' }, hop > 0.03 ? 'INFO' : 'DEBUG'); await hopTo(car, car.pick, Math.min(0.75, 0.3 + slide * 0.5), hop); }
     await setHand(A, side, { pose: sp.pose }, 0.14);
     car.pickWrist = A.arms[side].target.clone(); car.pickOrient = { roll: 0, pitch: 0, yaw: 0, ...sp.orient };
     A.arms[side].hand.attach(car.g); car.held = { A, side };
@@ -637,7 +673,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     await Promise.all([actorTo(A, side, car.pickWrist, 0.4), setHand(A, side, { orient: car.pickOrient }, 0.4)]);
     await setHand(A, side, { pose: 'open' }, 0.12);
     SC.attach(car.g); car.held = null; car.g.position.copy(car.pick); car.g.quaternion.copy(car.q0);
-    await Promise.all([car.pick.distanceTo(car.base) > 0.005 ? carTo(car, car.base, 0.35) : null, A === HA ? handHome(side, 0.4) : oppHome(side, 0.4)]);
+    await Promise.all([car.pick.distanceTo(car.base) > 0.005 ? hopTo(car, car.base, 0.55, clearHop(car, car.pick, car.base)) : null   /* v1.17.0 back over the board too */, A === HA ? handHome(side, 0.4) : oppHome(side, 0.4)]);
     car.release(); if (keepHidden) for (const o of car.g.children) o.visible = false;
   }
   const pickUp = (side, car) => grab(HA, side, car, 'me');
@@ -724,13 +760,15 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     let eye = null;   // my eye (aim view) — outside try so finally can drop the focus
     try {
       const cLocal = ctr0.getCenter(V3(0, 0, 0)).sub(car.g.position);
-      const target = seat === 0 ? (FACE ? FACE.group.getWorldPosition(V3(0, 0, 0)).add(V3(0, -0.04, 0.08)) : V3(0, 1.5, -0.95)) : cam.position.clone().add(V3(0, -0.1, 0));
+      const target = seat === 0 ? (FACE ? FACE.group.getWorldPosition(V3(0, 0, 0)).add(V3(0, -0.04, 0.08)) : V3(0, 1.5, -0.95)) : V3(...(actors.seatEye || [0, 1.62, 1.7])).add(V3(0, -0.1, 0));   // v1.17.0 my seat eye (the camera may still be on its way back to the seat view)
       // me: the view turns to the opponent's face (aim view) and the gun is held in the lower right of it, like a pistol in a
       //   first-person shooter, so its side and muzzle read; opponent: held up in front of the face, aimed at my eye
       let hold;
-      if (seat === 0) { eye = cam.position.clone(); const v = target.clone().sub(eye).normalize(), r = v.clone().cross(V3(0, 1, 0)).normalize(), u = r.clone().cross(v);
-        hold = eye.clone().addScaledVector(v, 0.62).addScaledVector(r, 0.2).addScaledVector(u, -0.14);
-        focusOn(eye, target, 50, 'taser: aim at the opponent'); }
+      // v1.17.0 (user "테이저건은 일반 시점에서 쏘는걸로 해 상대가 테이저건 써도 일반 시점에서 하고"): no aim view — the camera stays in
+      //   the normal seat view (itemScene counts the opponent's taser as a seat-view scene too); the gun is held in the lower right
+      //   of that view, pointing at the face
+      if (seat === 0) { const e0 = V3(...(actors.seatEye || [0, 1.62, 1.7])), f0 = V3(...(actors.seatTarget || [0, top, e0.z - 1.2])).sub(e0).normalize(), r0 = f0.clone().cross(V3(0, 1, 0)).normalize(), u0 = r0.clone().cross(f0);
+        hold = e0.addScaledVector(f0, 0.62).addScaledVector(r0, 0.2).addScaledVector(u0, -0.12); }
       else hold = FACE ? FACE.group.getWorldPosition(V3(0, 0, 0)).add(V3(-0.22, -0.13, 0.55)) : V3(-0.22, 1.43, -0.5);   // beside the face, toward me
       const f = target.clone().sub(hold).normalize(), up = V3(0, 1, 0).sub(f.clone().multiplyScalar(f.y)).normalize();
       const Z = up.clone().negate(), Y = Z.clone().cross(f);
@@ -773,7 +811,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   }
   // v1.8.0 돋보기 stand (user "돋보기는 사용하면 상대 물건 나무판 앞으로 돋보기를 세우고 시점도 같이 이동해서 선택 가능한거 하얀선
   //   나왔다 안나왔다로 표시해"): the magnifier stands on its handle on the felt in front of the watched board, lens facing the board
-  function standTarget(car, at, faceDir) {
+  function standTarget(car, at, faceDir, floorY = top) {   // v1.17.0 floorY (stands on the board surface too) + returns its size
     const rim = car.g.children.find(o => /_magnifier_rim$/.test(o.name)), hd = car.g.children.find(o => /_magnifier_handle$/.test(o.name));
     const c = (o) => new THREE.Box3().setFromObject(o).getCenter(V3(0, 0, 0));
     const q0 = car.g.quaternion.clone(), p0 = car.g.position.clone();
@@ -784,17 +822,16 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
       q = new THREE.Quaternion().setFromUnitVectors(n, faceDir.clone().normalize()).multiply(tilt); }
     car.g.quaternion.copy(q); car.g.position.copy(at); car.g.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(car.g), ctr = bb.getCenter(V3(0, 0, 0));
-    const p = at.clone().add(V3(at.x - ctr.x, top + 0.001 - bb.min.y, at.z - ctr.z));
+    const p = at.clone().add(V3(at.x - ctr.x, floorY + 0.001 - bb.min.y, at.z - ctr.z)), size = bb.getSize(V3(0, 0, 0));
     car.g.quaternion.copy(q0); car.g.position.copy(p0); car.g.updateMatrixWorld(true);
-    return [p, q];
+    return [p, q, size];
   }
   // v1.11.0 (user "돋보기는 사용 시 그자리에도 있어야 해"): the magnifier stays in its own place (yellow in-use outline); only the
   //   view goes over the opponent's board while choosing, the places that can be chosen get the blue outline
   async function magnifyStart() {
     const it = itemOf(0, 'magnify'); if (!it) return;
-    const bb = boardBox(1), at = V3((bb.min.x + bb.max.x) / 2, top, bb.max.z + 0.08);
-    focusOn(V3(at.x, top + 0.62, at.z + 0.5), V3(at.x, top + 0.02, (bb.min.z + bb.max.z) / 2), 52, 'magnifier: choose a place');
-    log('GAME', { step: 'magnifier_view', seat: 'me', item_moves: false, view: 'opponent board' });
+    // v1.17.0 (user "물건 선택할 때 시점 이동되지 말고"): the view stays where it is while I choose (was a move to the opponent board)
+    log('GAME', { step: 'magnifier_view', seat: 'me', item_moves: false, view: 'unchanged (no camera move)' });
   }
   async function magnifyCancel() { focusOff(); }
   // v1.14.0 the magnifier (of either seat) stands on the felt in front of the watched object on `board` (the other seat's board),
@@ -802,11 +839,18 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   async function magnifierStand(it, board, spot) {
     if (!it || it.gone) return;
     const c = cellAt(board, spot), car = it.stand || carry(it.meshes, it.prop); it.stand = car; it.busy = true;
-    const bb = boardBox(board), x = c ? c.hit.getWorldPosition(V3(0, 0, 0)).x : (bb.min.x + bb.max.x) / 2;
-    const [p, q] = standTarget(car, V3(x, top, board === 1 ? bb.max.z + 0.08 : bb.min.z - 0.08), V3(0, 0, board === 1 ? -1 : 1));
+    // v1.17.0 (user "딱 선택한 물건 앞에 돋보기 있어야해"): centred on the chosen OBJECT (its box), right against its front (the side
+    //   facing the watcher), standing on the board's surface — was the cell centre x at the board's outer edge
+    const bb = boardBox(board), toward = board === 1 ? 1 : -1, faceDir = V3(0, 0, -toward);
+    const ob = c && c.meshes.length ? boxOf(c.meshes) : null;
+    const x = ob ? (ob.min.x + ob.max.x) / 2 : c ? c.hit.getWorldPosition(V3(0, 0, 0)).x : (bb.min.x + bb.max.x) / 2;
+    const front = ob ? (toward > 0 ? ob.max.z : ob.min.z) : (toward > 0 ? bb.max.z : bb.min.z);
+    const onBoard = front + toward * 0.03 > bb.min.z && front + toward * 0.03 < bb.max.z, floorY = onBoard ? bb.max.y : top;
+    let [p, q, sz] = standTarget(car, V3(x, top, front), faceDir, floorY);
+    const z = front + toward * (sz.z / 2 + 0.012); [p, q] = standTarget(car, V3(x, top, z), faceDir, floorY);
     if (it.ghost) it.ghost.visible = true;
-    await carTo(car, p, 0.7, q); it.busy = false;
-    log('GAME', { step: 'magnifier_watch', seat: it.seat === 0 ? 'me' : 'opponent', spot: SN(spot), stand_x: +x.toFixed(2), place: 'picture shown' });
+    await carTo(car, car.g.position.clone().add(V3(0, 0.12, 0)), 0.25, q); await hopTo(car, p, 0.6, clearHop(car, car.g.position, p)); it.busy = false;   // up, over to the object, set down
+    log('GAME', { step: 'magnifier_watch', seat: it.seat === 0 ? 'me' : 'opponent', spot: SN(spot), stand_x: +x.toFixed(3), stand_z: +z.toFixed(3), object_front_z: +front.toFixed(3), object_x: ob ? `${ob.min.x.toFixed(3)}..${ob.max.x.toFixed(3)}` : '-', floor_y: +floorY.toFixed(3), place: 'picture shown', view: 'unchanged' });
   }
   // the board of one seat sinks into the table and comes back (리모컨)
   function boardParts(seat) {
@@ -846,9 +890,22 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   /** hold up in front of me: hand to SHOW (+ offset) with an orientation change on top of the grip one */
   const showHeld = (car, side, add = {}, off = V3(0, 0, 0), dur = 0.5) => { const o = car.pickOrient;
     return Promise.all([handTo(side, SHOW[side].clone().add(off), dur), setHand(HA, side, { orient: { roll: o.roll + (add.roll || 0), pitch: o.pitch + (add.pitch || 0), yaw: o.yaw + (add.yaw || 0) } }, dur)]); };
+  // v1.17.0 the sticker is lifted the moment it is clicked and stays up in front of me while I choose the cell
+  let stickerHeld = null;
+  function stickerHold() {
+    const it = itemOf(0, 'sticker'); if (!it || it.gone || !HA || stickerHeld) return;
+    stickerHeld = (async () => { const car = carry(it.meshes, it.prop), side = sideOf(0, car.base.x); it.busy = true;
+      await pickUp(side, car); await showHeld(car, side, { pitch: 20 });
+      log('GAME', { step: 'sticker_hold', side, state: 'held up in front of me', next: 'choose a cell on my board' }); return { car, side }; })();
+  }
+  async function stickerDrop(why) {
+    const p = stickerHeld; stickerHeld = null; if (!p) return; const h = await p, it = itemOf(0, 'sticker');
+    try { if (h?.car.held) await putBack(h.side, h.car, false); else h?.car.release(); } finally { if (it) it.busy = false; }
+    log('GAME', { step: 'sticker_put_back', why });
+  }
   // v1.14.0 my own scenes always play in my normal view (the opponent-turn view steps aside while one runs)
   let myScene = 0;
-  async function itemScene(skill, seat, ev) { if (seat === 0) myScene++; try { return await itemSceneRun(skill, seat, ev); } finally { if (seat === 0) myScene--; } }
+  async function itemScene(skill, seat, ev) { const sv = seat === 0 || skill === 'bluff_limit'; if (sv) myScene++; try { return await itemSceneRun(skill, seat, ev); } finally { if (sv) myScene--; } }   // v1.17.0 the opponent's taser too (normal view)
   async function objectScene(seat, spot) { if (seat === 0) myScene++; try { return await objectSceneRun(seat, spot); } finally { if (seat === 0) myScene--; } }
   async function itemSceneRun(skill, seat, ev) {
     const it = itemOf(seat, skill === 'attention_item' ? 'attention' : skill);
@@ -867,9 +924,13 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
         await showHeld(car, side, { roll: 20, pitch: 35 }, V3(0, 0.05, -0.05));
         await press(side, 2); blink(car.top(), '#ff4a3a', 2, 0.05);
         await boardTo(0, boardSink(0), 0.6); ev.onDown && ev.onDown(); await sleep(0.3); await boardTo(0, 0, 0.6); });
-      case 'sticker':   // v1.8.0 (user "그 자리에서 없어지지 말고 있도록 하고 어디에 붙였는지 티내지 않도록 해"): it is lifted,
+      case 'sticker': {   // v1.8.0 (user "그 자리에서 없어지지 말고 있도록 하고 어디에 붙였는지 티내지 않도록 해"): it is lifted,
         //   the backing is peeled (a pinch), it goes back to its own place — nothing moves to the chosen object
-        return myItem(it, async (car, side) => { await showHeld(car, side, { pitch: 20 }); await press(side, 2); await sleep(0.25); });
+        // v1.17.0 (user "탐지 차단 스티커 선택하면 먼저 들고 선택하도록 하고"): clicking the sticker already lifted it (stickerHold);
+        //   here it is only peeled and put back. Scripted uses (연출 보기) still lift it here.
+        const h = stickerHeld && await stickerHeld; stickerHeld = null;
+        if (h && h.car.held) { log('GAME', { step: 'sticker_use', from: 'held (lifted at the click)' }); try { await press(h.side, 2); await sleep(0.25); await putBack(h.side, h.car, false); } finally { it.busy = false; } return; }
+        return myItem(it, async (car, side) => { await showHeld(car, side, { pitch: 20 }); await press(side, 2); await sleep(0.25); }); }
       case 'attention':   // v1.11.0 경보 스위치 (user "사용하면 들어서 버튼 누르고"): lifted, the thumb presses the button twice, red blinks, put back
         return myItem(it, async (car, side) => { await showHeld(car, side, { pitch: 20 }); await press(side, 2); await blink(car.top(), '#ff3020', 4, 0.1); });
       case 'detector': {   // 거짓말탐지기: my open hand pushes it across to the opponent, its hand rests on the plate, the result shows
@@ -1172,6 +1233,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     m = new GambleMatch();
     m.setup(seed, null, new AiBrain('mid'), { spot_names: spotNames, per_type: PER_TYPE, hp: 5, mode: gameMode });   // v1.6.0 3 of each card (was 6)
     setMode(gameMode);
+    if (stickerHeld) { const sp = stickerHeld; stickerHeld = null; sp.then(h => h?.car.release()); }   // v1.17.0 a lifted sticker is let go
     myScene = 0; resetActors(); closeMenu(); focusOff(); FACE?.revive?.(); hud.lids?.(0); black(0); FACE?.lookAway?.(false); if (alarmSprite) alarmSprite.visible = false;   // v1.15.0 undo a collapse · v1.16.0 fix: this reset had been swallowed by the comment
     for (const it of items) { it.stand = null; it.busy = false; it.spent = false; it.hiddenUse = false; setBlocker(it, false); setLamp(it, null); if (it.ghost) it.ghost.visible = false; }
     liftDrop(() => true);   // v1.11.0 every lifted thing is put down before the places are reset
@@ -1431,24 +1493,31 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   }
   // dice peek: the first player's cup tips up on the side facing me, then back down
   const peekCup = async (seat) => { const c = cups[seat]; await cupTo(c, { y: 0.03, tilt: -0.55 }, 0.3); await sleep(1.1); await cupTo(c, CUP_DOWN, 0.3); };
+  // v1.17.0 (user "불꺼지면 그냥 다 안보이게 검은화면으로 해"): lights out = the whole screen black (the black layer over everything —
+  //   the LED boards, outlines and other self-lit things stayed visible with the exposure at 3 %); back on = a flicker out of black
+  async function lightsOff() { await tween(0.18, k => { setDark(1 - k * 0.97); black(k); }); black(1); log('GAME', { step: 'lights_out', screen: 'black (everything hidden)' }); }
+  async function lightsOn() {
+    await tween(0.12, k => { setDark(0.03 + k * 0.5); black(1 - k * 0.55); }); await tween(0.08, k => { setDark(0.53 - k * 0.4); black(0.45 + k * 0.45); });
+    await tween(0.4, k => { setDark(0.13 + k * 0.87); black(0.9 * (1 - k)); }); black(0); log('GAME', { step: 'lights_on' });
+  }
   // dice 바꿔치기: lights out → the fake dice under the first player's cup become the real ones → lights back
   async function lightsOutDice(seat, real) {
     log('GAME', { step: 'swap_staging', mode: 'dice', seat, shown: cups[seat].dice.map(d => d.userData.top).join('·'), real: real.join('·') });
     S('short'); await sleep(1.05);   // v1.15.0 정전되기 전 합선기 소리 (the pop = lights out)
-    await tween(0.18, k => setDark(1 - k * 0.97));
+    await lightsOff();
     await sleep(0.35); layDice(cups[seat], real); await sleep(0.55);
-    await tween(0.12, k => setDark(0.03 + k * 0.5)); await tween(0.08, k => setDark(0.53 - k * 0.4)); await tween(0.4, k => setDark(0.13 + k * 0.87));
+    await lightsOn();
     N(seat === 0 ? '합선 — 불이 꺼진 사이 가짜 주사위를 진짜로 돌려놓았습니다' : '합선! 불이 꺼졌다 켜졌습니다 — 엿본 주사위가 가짜였을 수 있습니다', seat === 0 ? 'good' : 'bad');
   }
   // 바꿔치기: lights out → the first player's card becomes the real one → lights back
   async function lightsOutSwap(seat, real) {
     log('GAME', { step: 'swap_staging', seat, shown: CARD_NAMES[played[seat]?.card], real: CARD_NAMES[real] });
     S('short'); await sleep(1.05);   // v1.15.0 정전되기 전 합선기 소리 (the pop = lights out)
-    await tween(0.18, k => setDark(1 - k * 0.97));
+    await lightsOff();
     await sleep(0.35);
     if (played[seat]) rebuildPlayed(played[seat], real);
     await sleep(0.55);
-    await tween(0.12, k => setDark(0.03 + k * 0.5)); await tween(0.08, k => setDark(0.53 - k * 0.4)); await tween(0.4, k => setDark(0.13 + k * 0.87));
+    await lightsOn();
     N(seat === 0 ? '합선 — 불이 꺼진 사이 카드를 바꿔치기했습니다' : '합선! 불이 꺼진 사이 상대 카드가 바뀌었습니다', seat === 0 ? 'good' : 'bad');
   }
   // v1.6.0 the loser's shock helmet drops from the ceiling onto the head, crackles for the hits, winds back up (helmet.js)
@@ -1744,7 +1813,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
       case 'attention': m.act_by(0, 'attention', 'arm'); break;   // v1.11.0 the opponent looks away until my next move
       case 'alarm_off': m.act_by(0, 'attention', 'off'); break;
       case 'magnify': mode = 'magnify'; magnifyStart(); N('돋보기 — 지켜볼 상대 물건을 고르세요 (파란 테두리 · Esc 취소)', 'info'); break;
-      case 'sticker': mode = 'sticker'; N('탐지 차단 스티커 — 붙일 내 나무판 칸을 고르세요 (Esc 취소)', 'info'); break;
+      case 'sticker': mode = 'sticker'; stickerHold(); N('탐지 차단 스티커 — 들었습니다. 붙일 내 나무판 칸을 고르세요 (Esc 취소)', 'info'); break;   // v1.17.0 lifted first
       case 'expose': mode = 'expose'; N('탐지기 — 검사할 상대 물건을 고르세요 (Esc 취소)', 'info'); break;
       case 'magnify_at': m.act_by(0, 'magnify', h.cell.spot); mode = null; break;
       case 'sticker_at': m.act_by(0, 'sticker', h.cell.spot); mode = null; break;
@@ -1782,7 +1851,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     const w = m.why_not(0, 'swap', kind); if (w) { N('못 함 — ' + why(w), 'info'); return; }
     log('INPUT', { action: 'swap_fake', fake: kind }); m.swap_by(0, kind); fake = kind; mode = null; pump();
   }
-  function cancel() { if (menu) { closeMenu(); N('취소했습니다'); return true; } if (mode && mode !== 'judge') { if (mode === 'swap' || mode === 'swap_dice') { swapReal = -1; const it = itemOf(0, 'swap'); if (it) it.used = false; } if (mode === 'magnify') magnifyCancel(); mode = m?.ask && m.first === 0 ? 'judge' : null; N('취소했습니다'); return true; } return false; }
+  function cancel() { if (menu) { closeMenu(); N('취소했습니다'); return true; } if (mode && mode !== 'judge') { if (mode === 'swap' || mode === 'swap_dice') { swapReal = -1; const it = itemOf(0, 'swap'); if (it) it.used = false; } if (mode === 'magnify') magnifyCancel(); if (mode === 'sticker') stickerDrop('cancel'); mode = m?.ask && m.first === 0 ? 'judge' : null; N('취소했습니다'); return true; } return false; }
   function pass() { if (m?.ask && m.first === 0) { m.judge_by(0, 'pass', 'button'); mode = null; pump(); } }
   const pump = () => { for (const ev of m.pop_events()) present(ev); };
 
@@ -1926,6 +1995,9 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     get turnView() { return turnView === 'opp' && !myScene ? OPP_VIEW : null; },
     /** v1.15.0 the game-flow view: 'opp' | 'seat' | 'table' | 'result' (main.js [게임 흐름 시점]); my own item scene keeps the seat */
     get flowView() { return myScene && flow !== 'result' ? 'seat' : flow; },
+    debugBangs: (on = true) => cells.filter(c => c.spot >= 0).map(c => { c.bang.visible = on; c.bang.userData.t0 = now; const w = c.bang.getWorldPosition(new THREE.Vector3()), bb = new THREE.Box3(); for (const m of c.meshes || []) bb.expandByObject(m);
+      return { seat: c.seat, spot: SN(c.spot), bang: w.toArray().map(v => +v.toFixed(3)), obj_x: [+bb.min.x.toFixed(3), +bb.max.x.toFixed(3)], obj_front_z: +bb.max.z.toFixed(3) }; }),   // v1.17.0 test hook: every 「!」 at once + where it sits vs its object
+    debugStickerHold: () => { stickerHold(); return !!stickerHeld; }, debugStickerDrop: () => stickerDrop('debug'),   // v1.17.0 test/screenshot hook: the lifted sticker alone
     debugZap: (loser, dmg = 1) => enqueue(() => zap(loser, dmg)),   // v1.9.0 test/screenshot hook: the shock staging alone   // v1.8.0 camera focus for item scenes (main.js)
     get debug() { return { disp, busy, gen, now: +now.toFixed(2), tweens: tweens.length, timers: timers.length, mode, racks: racks.map(r => +r.up.toFixed(2)).join('/') }; }, get shake() { return shake; }, cells, items, racks, redrawMarks: () => drawCells(),
   };

@@ -1,4 +1,6 @@
-// VERSION: v1.16.0 — 2026-12-07 — cards in the carved result pits (rise from the pit, pick → centre → table), LED board in the
+// VERSION: v1.17.0 — 2026-12-07 — dial on the life board, magnifier picture = its own size + stands at the object front (no view
+//   move), lights out = black layer, taser without the aim view, 「!」 at the object front, sticker hop (no board clipping)
+// v1.16.0 — 2026-12-07 — cards in the carved result pits (rise from the pit, pick → centre → table), LED board in the
 //   card slot, detector English word, deep polygraph lamp, texture cell marks, raised pendant, recorded sounds loaded
 // v1.15.0 — 2026-12-07 — game-flow camera order, collapse demos (나·상대 생명력 0), sound logs, opening skipped in automation,
 //   both racks sink, alarm switch without a floating tag, glass filled with a solid column
@@ -70,8 +72,8 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok(logs.some(l => /step=card_hide_check .*visible_to_opponent=0/.test(l)), 'card slot: no card point visible from the opponent eye');
   ok(await p.evaluate(() => __gm.game.match.bluff_limit[1] !== null), 'taser → opponent 딴짓 limited');
   ok(logs.some(l => /step=item_scene seat=me item=taser/.test(l)) && logs.some(l => /step=taser_jolt/.test(l)), 'taser scene: hand + shot + opponent jolt');
-  await click(item('magnifier')); await p.waitForTimeout(1300);   // v1.8.0 the view moves to the opponent's board first
-  ok(await p.evaluate(() => !!__gm.game.focus && __gm.game.cells.some(c => c.seat === 1 && c.frame.on) && !__gm.game.items.find(i => i.seat === 0 && i.prop === 'magnifier').stand), 'magnifier: stays in place, view + choosable places');
+  await click(item('magnifier')); await p.waitForTimeout(1300);   // v1.17.0 the view no longer moves (was: to the opponent's board first)
+  ok(await p.evaluate(() => !__gm.game.focus && __gm.game.cells.some(c => c.seat === 1 && c.frame.on) && !__gm.game.items.find(i => i.seat === 0 && i.prop === 'magnifier').stand), 'magnifier: stays in place, no view move, choosable places');
   ok(logs.some(l => /step=outlines .*blue=\S*opp_/.test(l)), 'magnifier: opponent places outlined blue');
   await p.screenshot({ path: `${OUT}/02b_magnify_choose.png` });
   await click(cell(1, 1)); await free();
@@ -206,6 +208,14 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok(logs.some(l => /step=cell_mark look=texture mark_blood_paint\.jpg/.test(l)), 'cheat marks: red texture image (not code drawing)');
   ok(logs.some(l => /step=pendant_raised by_m=0\.37/.test(l)), 'pendant lamp raised (opponent-table view)');
   ok(logs.some(l => /\[SFX\].*step=recordings loaded=(\d+)/.test(l) && +l.match(/loaded=(\d+)/)[1] >= 28), 'recorded sounds loaded (CC0 mp3)');
+  // v1.17.0 dial on the life board · magnifier picture/stand · lights out black · taser in the normal view · 「!」 at the object front
+  ok(logs.some(l => /step=dial_on_life_board parts=\d+ at=1\.8/.test(l)), 'shock dial stands on the middle of the life board');
+  ok(logs.filter(l => /step=magnifier_picture .*size_m=0\.1\d\dx0\.2\d\d/.test(l)).length === 2, 'magnifier picture = the magnifier\'s own footprint (both seats)');
+  ok(logs.some(l => /step=magnifier_view .*view=unchanged/.test(l)) && !logs.some(l => /why=magnifier: choose a place/.test(l)), 'magnifier: no camera move while choosing');
+  ok(logs.some(l => /step=magnifier_watch seat=me .*object_front_z=/.test(l)), 'magnifier stands right in front of the chosen object');
+  ok(logs.some(l => /step=lights_out screen=black/.test(l)) && logs.some(l => /step=lights_on/.test(l)), 'lights out = black screen, then back');
+  ok(!logs.some(l => /why=taser: aim/.test(l)), 'taser: fired from the normal view (no aim view)');
+  ok(logs.some(l => /step=map bang_at=object front centre/.test(l)), '「!」 at the object front centre');
   ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
   console.log(`[TEST] e2e_play pass=${pass} fail=${fail} rounds=${rounds}`);
   fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n'));

@@ -1,4 +1,5 @@
-// VERSION: v1.16.0 — 2026-12-07 — (user "문에 문고리 추가하고 건너뛰기는 없애고 … 상대 대사 2~3개 … 동전 던지기") a lever handle on both
+// VERSION: v1.17.0 — 2026-12-07 — coin view: I lean in (eye 1.85 → 1.42 m) and look at the table centre where the coin lands
+// v1.16.0 — 2026-12-07 — (user "문에 문고리 추가하고 건너뛰기는 없애고 … 상대 대사 2~3개 … 동전 던지기") a lever handle on both
 //   faces of the steel door (rosette + lever, swings with the door); the click presses the lever down (0.55 s, cb.onDoor = the handle sound) before
 //   the door swings (cb.onSwing) · after the face appears the opening holds: 'talk' (looking at the face — main.js shows the lines)
 //   → coinView() ('coin': looking down at the table centre for the toss) → finish() hands over to the game · skip() kept for code
@@ -19,7 +20,8 @@ const DOOR_AT = new THREE.Vector3(0, 1.35, 3.3);
 // walk path (eye x, z) after the door is open: through the opening, behind my chair, round its right side, to its side
 const PATH = [[0, 5.6], [0, 4.4], [0.02, 3.45], [0.1, 2.75], [0.62, 2.35], [0.68, 1.8]];
 const SEAT_LOOK = new THREE.Vector3(0, 1.15, -1.55);   // the opponent's seat (its face hangs above the chair)
-const COIN_LOOK = new THREE.Vector3(0.2, 0.9, 0.1);     // v1.16.0 the felt right of the dial, where the coin lands (coin.js COIN.land)
+const COIN_LOOK = new THREE.Vector3(0, 0.86, 0.02);     // v1.16.0 where the coin lands (coin.js COIN.land) · v1.17.0 the table centre
+const COIN_EYE = new THREE.Vector3(0, 1.34, 1.42);     // v1.17.0 I lean in over the table for the toss
 
 function noiseTex(base, seed) {   // a small concrete-like grain texture made in code (no image needed for 4 surfaces)
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -136,7 +138,7 @@ export function buildIntro(scene, log) {
         return true;
       }
       if (state === 'coin') {   // v1.16.0 eyes down to the table centre where the coin is tossed (0.9 s)
-        const e = ease(Math.min(1, t / 0.9)); setCam(cam, tmp.set(0, SIT + breathe, 1.85), SEAT_LOOK.clone().lerp(COIN_LOOK, e), 0, 62);
+        const e = ease(Math.min(1, t / 0.9)); setCam(cam, tmp.set(0, SIT + breathe, 1.85).lerp(COIN_EYE, e), SEAT_LOOK.clone().lerp(COIN_LOOK, e), 0, 62);
         return true;
       }
       return false;

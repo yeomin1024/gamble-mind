@@ -1,4 +1,6 @@
-// VERSION: v1.0.0 — 2026-12-06 — 블라인드 다이스: the left display is blank and shows both players' dice + sums only while
+// VERSION: v1.17.0 — 2026-12-07 — life board: the middle band (setLifeGap — the shock dial stands there) is left dark, each half's
+//   ECG + hearts drawn in its outer part, two thin lines bound the band
+// v1.0.0 — 2026-12-06 — 블라인드 다이스: the left display is blank and shows both players' dice + sums only while
 //   the result is being checked (user 2026-12-06 "왼쪽 전광판에는 결과 확인 동안에만 주사위 결과를 표시하면 돼")
 // v0.8.0 — 2026-12-05 — live game values: card counts + lives come from the match (setState); lost lives are
 //   dark outlines; stake display shows a lightning bolt instead of the heart (user: "전기충격 조절기 하트를 번개 표시로 수정")
@@ -33,6 +35,7 @@ export function makeScreens(icons, contract) {
   let lifeN = contract?.confirmed?.life_per_side ?? 5;
   // live values (play.js → setState): [opponent, player]
   let stockV = [[stockN, stockN, stockN], [stockN, stockN, stockN]], lifeV = [lifeN, lifeN], hit = [0, 0];
+  let lifeGap = 0;   // v1.17.0 share of the life board's length under the shock dial (setLifeGap)
   let mode = 'rps', diceV = null;   // 블라인드 다이스: [[opp a,b],[player a,b]] while the result is shown, else null
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
   const stock = mk(), life = mk();
@@ -115,11 +118,12 @@ export function makeScreens(icons, contract) {
   function drawLife(t, glow) {
     const x = life.getContext('2d');
     frame(x, glow);
-    const half = H / 2;
-    [['opp', RED, 0, 1.05], ['ply', GREEN, half, 1.25]].forEach(([s, col, y0, rate], who) => {
+    // v1.17.0 the shock dial stands on the middle of this board: each half is drawn in its outer part, the middle band is left dark
+    const half = H * (1 - lifeGap) / 2;
+    [['opp', RED, 0, 1.05], ['ply', GREEN, H - half, 1.25]].forEach(([s, col, y0, rate], who) => {
       rate *= 1 + 0.5 * (lifeN - lifeV[who]) / lifeN;   // fewer lives → faster pulse
       const shock = Math.max(0, hit[who] - t);          // a just-lost life: the trace spikes for 1.2 s
-      const base = y0 + half * 0.36, amp = 120;
+      const base = y0 + half * 0.42, amp = Math.min(120, half * 0.3);
       x.strokeStyle = col; x.lineWidth = 4; x.shadowColor = col; x.shadowBlur = 16 * glow;
       x.beginPath();
       for (let px = 14; px <= W - 14; px += 2) {
@@ -133,7 +137,7 @@ export function makeScreens(icons, contract) {
       x.fillStyle = col; x.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6);
       x.fillRect(W - 18, base - 3, 6, 6); x.globalAlpha = 1;
       for (let i = 0; i < lifeN; i++) {
-        const hx = 18 + i * ((W - 36) / lifeN) + 3, hy = y0 + half * 0.68;
+        const hx = 18 + i * ((W - 36) / lifeN) + 3, hy = y0 + half * 0.72;
         x.globalAlpha = i < lifeV[who] ? 1 : 0.16;
         if (ic[s + 'heart']) x.drawImage(ic[s + 'heart'], hx, hy, 40, 40);
         x.globalAlpha = 1;
@@ -141,13 +145,16 @@ export function makeScreens(icons, contract) {
       x.shadowBlur = 0;
       void head;
     });
-    divider(x); scan(x, t);
+    if (lifeGap > 0) { x.strokeStyle = 'rgba(103,195,59,0.55)'; x.lineWidth = 3; for (const y of [half, H - half]) { x.beginPath(); x.moveTo(18, y); x.lineTo(W - 18, y); x.stroke(); } }
+    else divider(x);
+    scan(x, t);
     tl.needsUpdate = true;
   }
 
   let last = -1;
   return {
     stockTexture: ts, lifeTexture: tl,
+    setLifeGap(f) { lifeGap = Math.max(0, Math.min(0.5, +f || 0)); last = -1; },
     get hasImage() { return !!bg; },
     setBackground(img) {
       if (!img) return false;
