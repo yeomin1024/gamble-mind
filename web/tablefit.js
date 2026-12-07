@@ -1,4 +1,9 @@
-// VERSION: v1.8.0 — 2026-12-06 — card pits → one rectangular slot per seat cut in from the table edge (sketch), rail split by clipping
+// VERSION: v1.10.0 — 2026-12-06 — the card slot floor is computed from the opponent's eye (user "카드 놓는곳 더 깊게 파 상대가 카드
+//   하나도 안보일 각도로"): the line from compact.hide_eye over the slot's inner lip must pass above the top of the farthest card
+//   stack (+ margin) → floor ≈ 0.62 m (was 0.80, 5 cm deep → now ~23 cm); when that is below the GLB slab, the slab is hidden and the
+//   notched wood layer (floor → felt) is the table body; parts reaching below the floor (front apron) are not split (they make the
+//   slot's low front lip)
+// v1.8.0 — 2026-12-06 — card pits → one rectangular slot per seat cut in from the table edge (sketch), rail split by clipping
 // v1.7.0 — 2026-12-06 — groove lines take strip image 72 (line_groove) when present, UVs along each bar (lines.js)
 // v1.6.1 — 2026-12-06 — groove line colour #3e2f21 (was #604c36, still bright under the lamp)
 // v1.6.0 — 2026-12-06 — shorter table + card pits (user 2026-12-06 "테이블 세로 크기를 좀 줄여 아이템 물건, 상대 테이블 경계선 간
@@ -74,7 +79,14 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   const list = [];
   table.traverse(o => { if (o.isMesh && !KEEP.test(o.name) && !KEEP.test(o.parent?.name || '')) list.push([o, o.matrixWorld.clone()]); });
   let felt = null, slab = null;
-  const floorY = C.pit_floor_y ?? 0.80;
+  // v1.10.0 hide-from-opponent depth: eye E, inner lip L (z = zIn, y = top), farthest card top P (z = cards_z + length/2)
+  const cs0 = layout.table.card_size, zIn0 = (C.cards_z ?? 0.77) - (cs0[1] + 0.02) / 2 - (C.slot_margin ?? 0.035);
+  const E = C.hide_eye || [0, 1.62, -0.95], zFar = (C.cards_z ?? 0.77) + cs0[1] / 2, stackH = 3 * cs0[2] + 0.002;
+  const slope = (E[1] - top) / (zIn0 - E[2]), lineAtFar = top - slope * (zFar - zIn0);
+  const needFloor = lineAtFar - stackH - (C.hide_margin ?? 0.012);
+  const floorY = Math.min(C.pit_floor_y ?? 0.80, needFloor);
+  log('BUILD', { step: 'card_slot_depth', eye: E.join(','), lip_z: +zIn0.toFixed(3), far_card_z: +zFar.toFixed(3), sight_y_at_far: +lineAtFar.toFixed(3),
+    stack_h: +stackH.toFixed(3), floor_y: +floorY.toFixed(3), depth_m: +(top - floorY).toFixed(3), was_m: +(top - (C.pit_floor_y ?? 0.80)).toFixed(3) });
   for (const [o, M] of list) {
     if (o.name === 'felt') felt = o;
     if (o.name === 'table_slab') slab = o;
@@ -105,6 +117,7 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
     felt.geometry.computeBoundingBox(); slab.geometry.computeBoundingBox();
     const fb = felt.geometry.boundingBox, sb = slab.geometry.boundingBox;
     feltNew = notchedSlab('felt_pitted', [fb.min.x, fb.min.z, fb.max.x, fb.max.z], slots, holes, fb.min.y, fb.max.y - fb.min.y, felt.material);
+    { const sbb = new THREE.Box3().setFromObject(slab); if (floorY < sbb.min.y + 0.01) { slab.visible = false; log('BUILD', { step: 'table_slab_hidden', why: 'slot floor below the GLB slab bottom', slab_bottom: +sbb.min.y.toFixed(3), floor_y: +floorY.toFixed(3), body: 'notched wood layer' }); } }
     wood = notchedSlab('table_top_pitted', [sb.min.x, sb.min.z, sb.max.x, sb.max.z], slots, holes, floorY, fb.min.y + 0.006 - floorY, slab.material);
     felt.visible = false; felt.name = 'felt_glb_hidden';
     table.add(feltNew, wood);
@@ -118,7 +131,7 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
     const inSlot = [];
     table.traverse(o => { if (!o.isMesh || !o.visible || o === feltNew || o === wood || KEEP.test(o.name) || /felt|table_slab|card_slot/.test(o.name)) return;
       o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
-      for (const sl of slots) if (b.max.y > floorY + 0.004 && b.min.x < sl.xb && b.max.x > sl.xa && (sl.side > 0 ? b.max.z > sl.zIn + 0.02 && b.min.z > sl.zIn : b.min.z < -sl.zIn - 0.02 && b.max.z < -sl.zIn)) { inSlot.push([o, b]); break; } });
+      for (const sl of slots) if (b.max.y > floorY + 0.004 && b.min.y > floorY - 0.02 && b.min.x < sl.xb && b.max.x > sl.xa && (sl.side > 0 ? b.max.z > sl.zIn + 0.02 && b.min.z > sl.zIn : b.min.z < -sl.zIn - 0.02 && b.max.z < -sl.zIn)) { inSlot.push([o, b]); break; } });
     for (const [o, b] of inSlot) {
       const keepL = new THREE.Plane(new THREE.Vector3(-1, 0, 0), xa), keepR = new THREE.Plane(new THREE.Vector3(1, 0, 0), -xb);
       const mats = (Array.isArray(o.material) ? o.material : [o.material]);

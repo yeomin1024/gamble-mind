@@ -1,4 +1,6 @@
-// VERSION: v1.9.0 — 2026-12-06 — shock staging (zap): the face dreads before the helmet drops, a pain grimace on the hit, the
+// VERSION: v1.10.0 — 2026-12-06 — 테이저건: raised upright like a pistol, aimed, one small electric round flies (no wires / white
+//   lines) and bursts on the target; same for the opponent's shot at me · card_hide_check: rays from the opponent's eyes to my cards
+// v1.9.0 — 2026-12-06 — shock staging (zap): the face dreads before the helmet drops, a pain grimace on the hit, the
 //   view cuts to black and back (opponent) / goes black and returns slowly from the centre, blurred (me), the helmet thuds,
 //   trembles, smokes · a standing magnifier never takes a click (it stood in front of the cells) · magnifier view higher
 // v1.8.0 — 2026-12-06 — items reworked (user 2026-12-06 list): 탐지기 reusable on any object (no ACTIVE) · 테이저건 fires
@@ -435,23 +437,64 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   let focus = null;
   const focusOn = (pos, target, fov, why) => { focus = { pos: pos.toArray(), target: target.toArray(), fov, why }; };
   const focusOff = () => { focus = null; };
-  // v1.8.0 테이저건 (user "번개가 나가는게 아니라 전기 충격 물체가 발사되서 맞으면 상대가 덜덜떠는거야"): two barbed probes fly out on thin
-  //   wires, stick, crackle for a moment (sparks at the barbs), then the wires drop away
-  const oppHit = () => { const f = SC.getObjectByName ? SC.getObjectByName('opponent_face') : null; return f ? f.getWorldPosition(V3(0, 0, 0)).add(V3(0, -0.12, 0.08)) : OPP_CHEST.clone(); };
-  async function probes(from, to, sec = 0.28) {
-    const mat = new THREE.MeshStandardMaterial({ color: '#c8c0b0', metalness: 0.8, roughness: 0.35 }), wireMat = new THREE.LineBasicMaterial({ color: '#8a8478' });
-    const darts = [-1, 1].map(sg => { const g = new THREE.Group(); g.name = 'taser_probe';
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.024, 8).rotateX(Math.PI / 2), mat), tip = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.014, 8).rotateX(Math.PI / 2), mat);
-      tip.position.z = 0.019; g.add(body, tip); g.userData.off = V3(sg * 0.04, sg * 0.025, 0); g.position.copy(from); SC.add(g);
-      const w = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, from.clone()]), wireMat); w.frustumCulled = false; SC.add(w); g.userData.wire = w; return g; });
-    const end = darts.map(d => to.clone().add(d.userData.off));
-    await tween(sec, k => darts.forEach((d, i) => { const p = from.clone().lerp(end[i], k); p.y += Math.sin(k * Math.PI) * 0.03; d.position.copy(p); d.lookAt(end[i].clone().add(end[i].clone().sub(from))); const a = d.userData.wire.geometry.attributes.position; a.setXYZ(1, p.x, p.y, p.z); a.needsUpdate = true; }), k => k);
-    log('GAME', { step: 'taser_probes', from: from.toArray().map(v => +v.toFixed(2)).join(','), to: to.toArray().map(v => +v.toFixed(2)).join(','), probes: 2 });
-    return {
-      async crackle(dur = 1.6) { const gl = end.map(() => { const g = glow('#bfe4ff', 0.05); SC.add(g); return g; });
-        await tween(dur, () => gl.forEach((g, i) => { g.position.copy(end[i]); g.visible = Math.random() > 0.35; g.scale.setScalar(0.03 + Math.random() * 0.04); }), k => k); for (const g of gl) SC.remove(g); },
-      async remove() { await tween(0.3, k => darts.forEach(d => { d.position.y -= 0.01 * k; })); for (const d of darts) { SC.remove(d.userData.wire); d.userData.wire.geometry.dispose(); SC.remove(d); } },
-    };
+  // v1.10.0 테이저건 (user "테이저건 세워서 상대 조준해서 쏘고 하얀줄기 같은거 삭제하고 작은 물체(전기충격)가 발사되도록 하라니까"):
+  //   the gun is raised upright like a pistol (grip down, barrel level) in front of the shooter, aims at the target, recoils, and
+  //   ONE small electric round flies out — a dark slug with a crackling blue tip, no wires — and bursts on the target
+  //   (the opponent shivers + pain face; me: flash + shake). Group frame of the model (items.js): barrel +x, gun top −z.
+  async function taserShot(it, seat) {
+    if (!it || it.gone) { await sleep(0.3); return; }
+    const grp = it.meshes[0].parent, Qg0 = grp.getWorldQuaternion(new THREE.Quaternion()), S = grp.getWorldScale(V3(1, 1, 1)).x;
+    const ctr0 = new THREE.Box3(); for (const o of it.meshes) ctr0.expandByObject(o);
+    const car = carry(it.meshes, it.prop); it.busy = true;
+    let eye = null;   // my eye (aim view) — outside try so finally can drop the focus
+    try {
+      const cLocal = ctr0.getCenter(V3(0, 0, 0)).sub(car.g.position);
+      const target = seat === 0 ? (FACE ? FACE.group.getWorldPosition(V3(0, 0, 0)).add(V3(0, -0.04, 0.08)) : V3(0, 1.5, -0.95)) : cam.position.clone().add(V3(0, -0.1, 0));
+      // me: the view turns to the opponent's face (aim view) and the gun is held in the lower right of it, like a pistol in a
+      //   first-person shooter, so its side and muzzle read; opponent: held up in front of the face, aimed at my eye
+      let hold;
+      if (seat === 0) { eye = cam.position.clone(); const v = target.clone().sub(eye).normalize(), r = v.clone().cross(V3(0, 1, 0)).normalize(), u = r.clone().cross(v);
+        hold = eye.clone().addScaledVector(v, 0.62).addScaledVector(r, 0.2).addScaledVector(u, -0.14);
+        focusOn(eye, target, 50, 'taser: aim at the opponent'); }
+      else hold = FACE ? FACE.group.getWorldPosition(V3(0, 0, 0)).add(V3(-0.22, -0.13, 0.55)) : V3(-0.22, 1.43, -0.5);   // beside the face, toward me
+      const f = target.clone().sub(hold).normalize(), up = V3(0, 1, 0).sub(f.clone().multiplyScalar(f.y)).normalize();
+      const Z = up.clone().negate(), Y = Z.clone().cross(f);
+      const Qd = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, Y, Z));
+      const Qc = Qd.clone().multiply(Qg0.clone().invert());
+      const at = hold.clone().sub(cLocal.clone().applyQuaternion(Qc));
+      log('GAME', { step: 'taser_raise', seat: seat === 0 ? 'me' : 'opponent', hold: hold.toArray().map(v => +v.toFixed(2)).join(','), aim: target.toArray().map(v => +v.toFixed(2)).join(',') });
+      await carTo(car, at.clone().add(V3(0, -0.12, 0.05)), 0.45, Qc); await carTo(car, at, 0.3);   // up, then settles on the aim
+      await sleep(0.3);
+      // fire: recoil kick + the round
+      const muzzle = hold.clone().addScaledVector(f, 0.115 * S), kick = at.clone().addScaledVector(f, -0.03).add(V3(0, 0.012, 0));
+      flash = Math.max(flash, seat === 0 ? 0.15 : 0.3);
+      const round = new THREE.Group(); round.name = 'taser_round';
+      const slugM = new THREE.MeshStandardMaterial({ color: '#2a2622', metalness: 0.6, roughness: 0.4 });
+      const slug = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.024, 10).rotateX(Math.PI / 2), slugM);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 10, 8), new THREE.MeshBasicMaterial({ color: '#cfe9ff', toneMapped: false })); tip.position.z = 0.014;
+      const halo = glow('#6fb8ff', 0.06); halo.position.z = 0.016; round.add(slug, tip, halo);
+      round.position.copy(muzzle); round.lookAt(target); SC.add(round);
+      const mf = glow('#bfe4ff', 0.09); mf.position.copy(muzzle); SC.add(mf); sleep(0.08).then(() => SC.remove(mf));   // muzzle spark
+      const zl = new THREE.PointLight('#8fcaff', 2.5, 0.8, 2); round.add(zl);
+      const dist = muzzle.distanceTo(target), dur = Math.max(0.16, dist * 0.11);
+      log('GAME', { step: 'taser_shot', seat: seat === 0 ? 'me' : 'opponent', from: muzzle.toArray().map(v => +v.toFixed(2)).join(','), to: target.toArray().map(v => +v.toFixed(2)).join(','), round: 'electric slug', wires: 0, flight_s: +dur.toFixed(2) });
+      await Promise.all([
+        carTo(car, kick, 0.06).then(() => carTo(car, at, 0.18)),
+        tween(dur, k => { round.position.lerpVectors(muzzle, target, k); round.position.y += Math.sin(k * Math.PI) * 0.015; halo.scale.setScalar(0.045 + Math.random() * 0.04); zl.intensity = 1.5 + Math.random() * 2; }, k => k),
+      ]);
+      SC.remove(round); slug.geometry.dispose(); tip.geometry.dispose();
+      // hit: a crackling burst where it struck
+      const burst = Array.from({ length: 6 }, (_, i) => { const g = glow(i % 2 ? '#bfe4ff' : '#6fb8ff', 0.06); g.position.copy(target); SC.add(g); return g; });
+      const hitL = new THREE.PointLight('#9fd2ff', 3, 0.5, 2); hitL.position.copy(target).addScaledVector(f, -0.15); SC.add(hitL);   // short range, in front of the target: lights the face, not the chair back
+      if (seat === 0) { OP?.jolt?.(2.2); FACE?.setExpr({ pain: 0.85 }, 10); } else { flash = 0.7; shake = Math.max(shake, 0.9); }
+      log('GAME', { step: 'taser_hit', target: seat === 0 ? 'opponent' : 'me', shiver_s: seat === 0 ? 2.2 : 1.6 });
+      await tween(seat === 0 ? 1.2 : 0.9, k => { burst.forEach(g => { g.visible = Math.random() > 0.4 * (1 + k); g.position.copy(target).add(V3((Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.05)); g.scale.setScalar((0.02 + Math.random() * 0.05) * (1 - k)); });
+        hitL.intensity = (1 - k) * (2 + Math.random() * 4); if (seat === 1) shake = Math.max(shake, 0.6 * (1 - k)); }, k => k);
+      for (const g of burst) SC.remove(g); SC.remove(hitL);
+      if (seat === 0) { await sleep(0.6); FACE?.setExpr({ pain: 0 }, 2); }
+      if (eye) focusOff();
+      await carTo(car, car.base, 0.6, new THREE.Quaternion());
+    } finally { if (eye) focusOff(); car.release(); it.busy = false; }
   }
   // v1.8.0 돋보기 stand (user "돋보기는 사용하면 상대 물건 나무판 앞으로 돋보기를 세우고 시점도 같이 이동해서 선택 가능한거 하얀선
   //   나왔다 안나왔다로 표시해"): the magnifier stands on its handle on the felt in front of the watched board, lens facing the board
@@ -523,16 +566,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     switch (skill) {
       case 'block': return myItem(it, async (car, side) => {   // v1.8.0 전파차단기: the button is pressed, its red lamps turn green (no wave)
         await showHeld(car, side, { pitch: 15 }); await press(side); setBlocker(it, true); await sleep(0.55); });
-      case 'bluff_limit': return myItem(it, async (car, side) => {   // 테이저건: wrist turns, the barrel points at the opponent's chest, fire
-        await showHeld(car, side, { pitch: 10, yaw: side === 'R' ? 12 : -12 }, V3(side === 'L' ? 0.08 : -0.08, 0.06, -0.08));
-        const body = car.g.children.find(o => /_body$/.test(o.name)) || car.g.children[0];
-        const toLocal = body.quaternion.clone();   // body's turn inside the carrier: barrel = the body's local +x (items.js)
-        const hit = oppHit();
-        await aimHeld(car, V3(1, 0, 0).applyQuaternion(toLocal), hit.clone().sub(car.g.getWorldPosition(V3(0, 0, 0))), 0.3);
-        await press(side);
-        const pr = await probes(car.top(), hit);   // v1.8.0 probes fly and stick, then the prisoner shivers (덜덜)
-        if (OP) OP.jolt(2.2); flash = 0.2; log('GAME', { step: 'taser_hit', target: 'opponent', shiver_s: 2.2 });
-        await pr.crackle(1.8); await pr.remove(); });
+      case 'bluff_limit': return taserShot(it, 0);   // v1.10.0 raised like a pistol, one electric round, no wires
       case 'swap': return myItem(it, async (car, side) => { await showHeld(car, side, { pitch: 15 }); await press(side); await sparks(car.top()); });
       case 'magnify': {   // v1.8.0 돋보기: the stand slides in front of the chosen object; the view goes back; it stays for the round
         const c = cellAt(1, ev.spot); if (!it) return;
@@ -619,14 +653,10 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       const bb = boardBox(0), x = c ? c.hit.getWorldPosition(V3(0, 0, 0)).x : 0, [p, q] = standTarget(car, V3(x, top, bb.min.z - 0.08), V3(0, 0, 1));
       await carTo(car, p, 0.8, q); log('GAME', { step: 'magnifier_watch', seat: 'opponent', spot: SN(ev.spot), stand_x: +x.toFixed(2) }); return;
     }
+    if (skill === 'bluff_limit') return taserShot(it, 1);   // v1.10.0 the opponent raises its taser and fires one round at me
     if (skill === 'swap') { await sleep(0.2); return; }   // v1.8.0 합선기: the opponent's activation is not shown to me (no scene, no ACTIVE)
     const t = await oppTool(it);
-    if (skill === 'bluff_limit') { if (t?.held !== false && t) { const body = t.car.g.children.find(o => /_body$/.test(o.name)) || t.car.g.children[0];
-        await aimHeld(t.car, V3(1, 0, 0).applyQuaternion(body.quaternion), MY_CHEST.clone().sub(t.car.g.getWorldPosition(V3(0, 0, 0))), 0.3); }
-      const pr = await probes((t?.car.top() || OPP_CHEST).clone(), MY_CHEST.clone().add(V3(0, -0.35, -0.25)), 0.3);
-      flash = 0.6; shake = Math.max(shake, 0.9); log('GAME', { step: 'taser_hit', target: 'me', shiver_s: 1.6 });
-      for (let i = 0; i < 4; i++) { shake = Math.max(shake, 0.7); await sleep(0.4); } await pr.remove(); }
-    else if (skill === 'block' && t) { await press(t.side, 1, OP); setBlocker(it, true); await sleep(0.4); }
+    if (skill === 'block' && t) { await press(t.side, 1, OP); setBlocker(it, true); await sleep(0.4); }
     else if (skill === 'swap' && t) { await press(t.side, 1, OP); await sparks(t.car.top(), 0.45); }
     else if (skill === 'attention' && t) { await press(t.side, 2, OP); await blink(t.car.top(), '#ff3020', 4, 0.12); }
     else if (skill === 'reset') { if (t) await press(t.side, 2, OP); await boardTo(1, -0.09, 0.45); ev.onDown && ev.onDown(); await sleep(0.2); await boardTo(1, 0, 0.45); }
@@ -696,6 +726,20 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   // ---------- match ----------
   let m = null, mode = null, swapReal = -1, peek = -1, played = [null, null], shake = 0, flash = 0, fake = '', disp = 'blank';
   const lostAt = [0, 0];
+  // v1.10.0 check: rays from the opponent's eyes to the corners + centre of every card I hold — any ray that reaches a card unblocked
+  //   means the opponent could see it (user "상대가 카드 하나도 안보일 각도로")
+  let hideChecked = false;
+  function cardHideCheck() { if (!FACE || hideChecked) return; hideChecked = true; try {
+    SC.updateMatrixWorld(true);
+    const eye = FACE.group.localToWorld(new THREE.Vector3(0, 0.06, 0.1)), rc = new THREE.Raycaster(), cardSet = new Set(racks[0].stacks.flatMap(st => st.layers.flatMap(L => { const a = []; L.traverse(o => o.isMesh && a.push(o)); return a; })));
+    const solid = []; SC.traverse(o => { let v = true; for (let q = o; q; q = q.parent) if (!q.visible) v = false; if (o.isMesh && v && !o.isSprite && !/opponent_face|helmet/.test(o.name) && !cardSet.has(o) && !/flash_frame|swap_frame|_dash|card_slot_floor/.test(o.name + (o.parent?.name || ''))) solid.push(o); });
+    let seen = 0, n = 0;
+    for (const st of racks[0].stacks) for (const L of st.layers) { if (!L.visible) continue; const b = new THREE.Box3().setFromObject(L);
+      for (const [x, z] of [[b.min.x, b.min.z], [b.max.x, b.min.z], [b.min.x, b.max.z], [b.max.x, b.max.z], [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2]]) {
+        const P = new THREE.Vector3(x, b.max.y, z), d = P.clone().sub(eye), len = d.length(); rc.set(eye, d.normalize()); rc.far = len - 0.004;
+        n++; if (!rc.intersectObjects(solid, false).length) seen++; } }
+    log('GAME', { step: 'card_hide_check', eye: eye.toArray().map(v => +v.toFixed(2)).join(','), points: n, visible_to_opponent: seen }, seen ? 'WARNING' : 'INFO');
+  } catch (e) { log('GAME', { step: 'card_hide_check', error: e.message }, 'WARNING'); } }
   function newMatch(seed = (Date.now() & 0x7fffffff)) {
     gen++; busy = 0; queue = Promise.resolve(); tweens.length = 0; timers.length = 0;   // old steps are dropped, never resumed
     pendingCard = [-1, -1];
@@ -714,6 +758,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     hud.over(null);
     m.start();
     syncScreens(); drawCells();
+    cardHideCheck();   // v1.10.0 once, with the cards in their slot
   }
   const syncScreens = () => {
     screens.setState({ stock: [m.hands[1], m.hands[0]], life: [m.hp[1], m.hp[0]], max: m.cfg.hp, lostAt: [lostAt[1], lostAt[0]] });

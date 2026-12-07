@@ -1,3 +1,4 @@
+// VERSION: v1.10.0 — 2026-12-06 — taser = raised gun + one electric round (taser_shot wires=0); card slot hidden from the opponent eye (card_hide_check=0)
 // VERSION: v1.9.0 — 2026-12-06 — shock staging checks (dread → helmet → blackout → pain → smoke/recover); the click aims again after the view settles
 // v1.8.0 — 2026-12-06 — taser probes, magnifier stand + view (wait for the camera before the cell click), 합선기 card
 //   borders, polygraph lamp + view, screenshots of each
@@ -52,7 +53,8 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await p.screenshot({ path: `${OUT}/01_tooltip.png` });
   // 3. taser + magnifier (one opponent cell) + 합선기
   await click(item('taser')); await p.waitForTimeout(2600); await p.screenshot({ path: `${OUT}/02a_taser.png` }); await free();
-  ok(logs.some(l => /step=taser_probes/.test(l)) && logs.some(l => /step=taser_hit target=opponent/.test(l)), 'taser: probes fly and hit (no lightning)');
+  ok(logs.some(l => /step=taser_shot seat=me .*wires=0/.test(l)) && logs.some(l => /step=taser_hit target=opponent/.test(l)), 'taser: raised, one round fired (no wires) and hits');
+  ok(logs.some(l => /step=card_hide_check .*visible_to_opponent=0/.test(l)), 'card slot: no card point visible from the opponent eye');
   ok(await p.evaluate(() => __gm.game.match.bluff_limit[1] !== null), 'taser → opponent 딴짓 limited');
   ok(logs.some(l => /step=item_scene seat=me item=taser/.test(l)) && logs.some(l => /step=taser_jolt/.test(l)), 'taser scene: hand + shot + opponent jolt');
   await click(item('magnifier')); await p.waitForTimeout(1300);   // v1.8.0 the view moves to the opponent's board first

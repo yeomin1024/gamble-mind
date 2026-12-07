@@ -1,4 +1,5 @@
-// VERSION: v1.9.0 — 2026-12-06 — shock staging: hud.black(v, core, blur) cut-to-black layer (#black) + canvas blur while my sight returns; the face goes to play.js (expressions)
+// VERSION: v1.10.0 — 2026-12-06 — __gm.stepDt test hook (fixed game step per frame) + __gm.face; taser aim view lives in play.js
+// v1.9.0 — 2026-12-06 — shock staging: hud.black(v, core, blur) cut-to-black layer (#black) + canvas blur while my sight returns; the face goes to play.js (expressions)
 // v1.8.0 — 2026-12-06 — clipping on (table slot), game camera focus blend (play.js focus), helmet sized from the bigger face
 // v1.7.0 — 2026-12-06 — line kit (lines.js) passed to tablefit + play (textured line marks, images 72–78)
 // v1.6.1 — 2026-12-06 — version bump (play.js usable-frame colour)
@@ -45,7 +46,7 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.9.0';
+export const VERSION = 'v1.10.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -527,8 +528,9 @@ async function main() {
     const view = b > 0.995 ? 'whole_table' : b < 0.005 ? 'seat' : null;
     if (view && view !== lastView) { log('CAMERA', { view, fov: cam.fov, eye: cam.position.toArray().map(v => +v.toFixed(2)).join(',') }); lastView = view; }
 
-    if (oppActor) oppActor.update(t * (reduce ? 0 : 1), dt * (window.__gm?.slow || 1));   // v1.5.0 game clock (hand blends match the scene timing)
-    if (handsActor) handsActor.update(dt * (window.__gm?.slow || 1));
+    const gs = (d) => window.__gm?.stepDt ?? d * (window.__gm?.slow || 1);   // v1.10.0 __gm.stepDt: test hook — fixed game step per frame (frame-exact screenshots)
+    if (oppActor) oppActor.update(t * (reduce ? 0 : 1), gs(dt));   // v1.5.0 game clock (hand blends match the scene timing)
+    if (handsActor) handsActor.update(gs(dt));
     if (oppFace?.ok) oppFace.update(t * (reduce ? 0 : 1));
     for (const h of helmets) h?.update(t);
     autoView(dt);
@@ -546,8 +548,8 @@ async function main() {
     W.lights.bulbGlow.intensity = 0.9 * glow;
     L.bulb.emissiveIntensity = 6 * glow;
     shaft.mat.uniforms.uStrength.value = 0.05 * glow;
-    gameT += Math.min(rawDt, 0.5) * (window.__gm?.slow || 1);   // __gm.slow: test hook (slow motion for screenshots); 1 in play
-    game.update(gameT, Math.min(rawDt, 0.5) * (window.__gm?.slow || 1));   // the match clock runs on real time (AI think time), not the 0.05 s look clamp
+    gameT += gs(Math.min(rawDt, 0.5));   // __gm.slow: test hook (slow motion for screenshots); 1 in play
+    game.update(gameT, gs(Math.min(rawDt, 0.5)));   // the match clock runs on real time (AI think time), not the 0.05 s look clamp
     renderer.toneMappingExposure = EXPOSURE * lightLevel * dark;
     if (game.shake > 0) { const a = game.shake * 0.03; cam.position.x += (Math.random() - 0.5) * a; cam.position.y += (Math.random() - 0.5) * a; }
     for (const f of W.anim) f(t, dt);
@@ -562,7 +564,7 @@ async function main() {
   status('완료', 1);
   log('LOAD', { stage: 'ready', total_ms: performance.now() - t0 });
   $('loader').classList.add('done');
-  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, game, ready: true, audit, hands: handsActor, opp: oppActor, helmets };
+  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, game, ready: true, audit, hands: handsActor, opp: oppActor, helmets, face: oppFace };
   game.newMatch();
   frame();
 }
