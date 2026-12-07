@@ -1,4 +1,5 @@
-// VERSION: v1.15.0 — 2026-12-07 — game-flow camera: clicks and the cup hover aim again until the view settles
+// VERSION: v1.16.0 — 2026-12-07 — result pits closed by their lids in dice mode
+// v1.15.0 — 2026-12-07 — game-flow camera: clicks and the cup hover aim again until the view settles
 // v1.12.0 — 2026-12-07 — result zoom on the dice
 //  v1.7.0 — 2026-12-06 — same 404 rule as e2e_play (pending ChatGPT images only)
 // v1.5.0 — 2026-12-06 — cheat wait 20 → 45 s: the hand now picks the object up and puts it back before the peek (≈3 s at 60 fps,
@@ -39,6 +40,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   const myTurn = () => idle(() => { const g = __gm.game, m = g.match; return !g.busy && (m.is_over() || (m.actor() === 0 && m.picked[0] === -1) || (m.ask && m.first === 0)); }, 150000);   // v1.5.0 the opponent picks things up by hand now (≈3 s each at 60 fps, far longer headless)
   await myTurn();
   ok(await p.evaluate(() => __gm.game.racks.every(r => !r.g.visible) && __gm.game.cups.every(c => c.holder.visible)), 'cards stay down, cups on the result spots');
+  ok(await p.evaluate(() => __gm.game.racks.every(r => !r.pit || (r.pit.lid && r.pit.lid.visible))), 'v1.16.0 dice: the carved result pits are closed by their felt lids (cups stand on them)');
   // tooltip on my cup
   await p.waitForTimeout(2500); let c0 = await at(myCup); for (let i = 0; i < 4; i++) { await p.mouse.move(c0.x, c0.y); await p.waitForTimeout(300); const c1 = await at(myCup); if (Math.hypot(c1.x - c0.x, c1.y - c0.y) < 3) break; c0 = c1; } await p.waitForTimeout(400);
   ok((await p.textContent('#tip b')) === '내 주사위 통', 'tooltip on my cup');

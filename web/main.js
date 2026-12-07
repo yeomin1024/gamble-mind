@@ -1,4 +1,6 @@
-// VERSION: v1.15.0 — 2026-12-07 — opening (intro.js: click the door, walk in, sit, the mask fades in; skip button; automated browsers
+// VERSION: v1.16.0 — 2026-12-07 — opening: no [건너뛰기]; handle → door sounds; the mask's 3 lines (#intro-talk, typed, click =
+//   next); coin toss (coin.js — 앞면/뒷면 call; right = I choose 먼저/나중에, wrong = the opponent chooses) → newMatch({ first, coin })
+// v1.15.0 — 2026-12-07 — opening (intro.js: click the door, walk in, sit, the mask fades in; skip button; automated browsers
 //   skip it, gm_intro=1 forces it) · sounds (sfx.js, 소리 button) · 게임 흐름 시점 button (gm_flowcam, default on) · camera roll for the
 //   fall · eyelids layer (hud.lids) · no game input during the opening
 // v1.14.0 — 2026-12-07 — opponent face pictures (pant / pain) to buildFloatingFace · camera to game.turnView on the opponent turn (자동 시점)
@@ -53,9 +55,10 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { buildIntro } from './intro.js';
 import { makeSfx } from './sfx.js';
+import { makeCoin } from './coin.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.15.0';
+export const VERSION = 'v1.16.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -359,6 +362,7 @@ async function main() {
   const showSound = () => { $('b-sound').textContent = '소리: ' + (sfx.on ? '켬' : '끔'); $('b-sound').setAttribute('aria-pressed', sfx.on); };
   $('b-sound').onclick = () => { sfx.set(!sfx.on); showSound(); log('INPUT', { action: 'sound', on: sfx.on }); }; showSound();
   const intro = buildIntro(scene, log);   // v1.15.0 the opening corridor + door hinge (built once, shown only while it plays)
+  const coin = makeCoin(scene, layout.table.top_y, sfx);   // v1.16.0 the opening coin toss (hidden until then)
   let handoff = null;   // v1.15.0 the opening's last camera, blended into the seat view
   // v1.4.0 automatic view (user 2026-12-06 "아이템이나 물건 선택할 수 있을 때 자동으로 테이블 전체 시점으로 변경되도록 하고 그 외 나머지는
   //   원래 시점으로"): the whole-table view while game.choosing (a usable item/object/dial frame is on, a target is being picked, or
@@ -581,7 +585,7 @@ async function main() {
         cam.position.lerp(fcam.position, k); cam.quaternion.slerp(fcam.quaternion, k); cam.fov = THREE.MathUtils.lerp(cam.fov, focusLast.fov || 45, k);
         if (focusLast.roll) cam.rotateZ(focusLast.roll * k);   // v1.15.0 a tipped view (my collapse)
         if ((focusK === 1) !== focusFull) { focusFull = focusK === 1; log('CAMERA', { step: 'game_focus', on: focusFull, why: focusLast.why || '-', eye: focusLast.pos.map(v => +v.toFixed(2)).join(',') }); } } }
-    if (introOn) intro.update(dt * (window.__gm?.introSpeed || 1), cam);   // v1.15.0 the opening owns the camera (__gm.introSpeed: test hook)
+    if (introOn) { intro.update(dt * (window.__gm?.introSpeed || 1), cam); coin.update(dt * (window.__gm?.introSpeed || 1)); }   // v1.15.0 the opening owns the camera (__gm.introSpeed: test hook) · v1.16.0 coin
     else if (handoff) { handoff.k = Math.max(0, handoff.k - dt / 1.4); const e = handoff.k * handoff.k * (3 - 2 * handoff.k);
       cam.position.lerp(handoff.pos, e); cam.quaternion.slerp(handoff.quat, e); cam.fov = THREE.MathUtils.lerp(cam.fov, handoff.fov, e); if (!handoff.k) handoff = null; }
     if (window.__gm?.freeCam) {   // debug/screenshot hook: { pos:[x,y,z], target:[x,y,z], fov }
@@ -629,21 +633,72 @@ async function main() {
   status('완료', 1);
   log('LOAD', { stage: 'ready', total_ms: performance.now() - t0 });
   $('loader').classList.add('done');
-  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, game, ready: true, audit, hands: handsActor, opp: oppActor, helmets, face: oppFace, intro, sfx };
+  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, game, ready: true, audit, hands: handsActor, opp: oppActor, helmets, face: oppFace, intro, sfx, coin };
   // v1.15.0 the opening (web/intro.js): on unless gm_intro = '0'; an automated browser (navigator.webdriver — the tests) skips it
-  //   unless gm_intro = '1'. The match starts when I sit down (or [건너뛰기]).
+  //   unless gm_intro = '1'.
+  // v1.16.0 (user "문에 문고리 추가하고 건너뛰기는 없애고 … 상대 얼굴 보이면 상대 대사 2~3개 정도 넘기면서 표시해보자 / 그 후 동전
+  //   던지기를 해서 앞면, 뒷면을 선택해 맞추면 먼저 순서를 정할 수 있게하고 게임으로 들어가는걸로 해"): no [건너뛰기]; the handle
+  //   click sounds the lever, the swing the door · once seated the mask speaks 3 lines (typed out; click = finish/next, or on
+  //   by itself) → the coin: I call 앞면/뒷면, the result is drawn (Math.random, logged) and the coin is tossed → right = I choose
+  //   먼저/나중에, wrong = the opponent chooses (a line) → the match starts with that order (game.newMatch opts.first / opts.coin).
   const introPref = (() => { try { return localStorage.getItem('gm_intro'); } catch (_) { return null; } })();
   const introWanted = introPref === '1' || (introPref !== '0' && !navigator.webdriver);
   log('INTRO', { step: 'decide', play: introWanted, pref: introPref ?? '-', automated: !!navigator.webdriver });
+  const OPP_LINES = ['…왔군. 앉아.', '규칙은 간단해. 속이든 말든 — 들키지만 않으면 돼.', '순서는 동전으로 정하지. 앞면, 뒷면 — 골라.'];
+  const KO = { heads: '앞면', tails: '뒷면' };
+  let matchOpts;   // { first, coin } once the toss is done
+  function sayLines(lines, done, { auto = true } = {}) {   // the opponent's subtitle box: typed out at 22 chars/s, click = complete / next
+    const box = $('intro-talk'), tx = box.querySelector('p'), foot = box.querySelector('small');
+    let i = -1, typed = 0, timer = 0, typing = 0;
+    const show = () => { tx.textContent = lines[i].slice(0, typed); };
+    const next = (how) => {
+      clearTimeout(timer); clearInterval(typing);
+      if (i >= 0 && typed < lines[i].length) { typed = lines[i].length; show(); log('INTRO', { step: 'line_complete', n: i + 1, by: how }); arm(); return; }
+      i++; if (i >= lines.length) { box.hidden = true; box.onclick = null; log('INTRO', { step: 'lines_done', count: lines.length }); done?.(); return; }
+      typed = 0; show(); foot.textContent = lines.length > 1 ? `${i + 1} / ${lines.length} · 클릭하면 넘어갑니다` : '';
+      log('INTRO', { step: 'line', n: i + 1, of: lines.length, by: how, text: lines[i] });
+      typing = setInterval(() => { typed++; show(); if (typed >= lines[i].length) { clearInterval(typing); arm(); } }, 45);
+    };
+    const arm = () => { if (auto) timer = setTimeout(() => next('auto'), 2200 + lines[i].length * 40); };
+    box.hidden = false; box.onclick = () => next('click'); next('start');
+  }
+  function choice(title, opts, pick) {   // the coin box: a title and buttons (none = a status line)
+    const box = $('intro-coin'); box.hidden = false; box.querySelector('b').textContent = title;
+    const row = box.querySelector('div'); row.textContent = '';
+    for (const [label, v] of opts) { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = label;
+      bt.onclick = () => { log('INPUT', { action: 'intro_choice', title, choice: label }); row.textContent = ''; pick(v); }; row.appendChild(bt); }
+  }
+  function startWith(first, chooser, guess, face) {
+    matchOpts = { first, coin: { guess, face, chooser } };
+    log('INTRO', { step: 'order', first: first === 0 ? 'me' : 'opponent', chooser, guess, face });
+    setTimeout(() => { $('intro-coin').hidden = true; coin.remove(); intro.finish(); }, 1400);
+  }
+  function coinToss() {
+    intro.coinView(); log('INTRO', { step: 'coin_call', options: '앞면/뒷면' });
+    choice('동전 — 앞면, 뒷면 중 하나를 고르세요', [['앞면', 'heads'], ['뒷면', 'tails']], async (guess) => {
+      const face = Math.random() < 0.5 ? 'heads' : 'tails', right = guess === face;
+      log('COIN', { step: 'toss_result', guess, face, right, rng: 'Math.random (decided before the flight)' });
+      choice(`${KO[guess]}을 골랐습니다 …`, [], null);
+      await coin.toss(face);
+      if (right) choice(`${KO[face]} — 맞혔습니다! 순서를 정하세요`, [['먼저 하기', 0], ['나중에 하기', 1]], (first) => { choice(first === 0 ? '내가 먼저 합니다' : '상대가 먼저 합니다', [], null); startWith(first, 'me', guess, face); });
+      else {
+        const first = Math.random() < 0.5 ? 1 : 0;   // the opponent's choice (logged)
+        choice(`${KO[face]} — 틀렸습니다. 상대가 순서를 정합니다`, [], null);
+        setTimeout(() => sayLines([first === 1 ? '틀렸군. 내가 먼저 하지.' : '틀렸군. 먼저 해 — 지켜보지.'], () => startWith(first, 'opponent', guess, face), { auto: true }), 700);
+      }
+    });
+  }
   if (introWanted) {
     introOn = true; document.body.classList.add('intro'); if (oppFace?.ok) oppFace.hide();
     intro.start({ face: oppFace?.ok ? oppFace : null,
-      onDoor: () => { $('intro-hint').hidden = true; sfx.play('door'); }, onStep: () => sfx.play('step'), onSit: () => sfx.play('sit'),
+      onDoor: () => { $('intro-hint').hidden = true; sfx.play('handle'); }, onSwing: () => sfx.play('door'),
+      onStep: () => sfx.play('step'), onSit: () => sfx.play('sit'),
       onSeated: (skipped) => { if (skipped && oppFace?.ok) oppFace.appear(0.6); },
+      onTalk: () => sayLines(OPP_LINES, coinToss),
       onDone: (skipped) => { introOn = false; document.body.classList.remove('intro'); $('intro-hint').hidden = true;
         handoff = skipped ? null : { pos: cam.position.clone(), quat: cam.quaternion.clone(), fov: cam.fov, k: 1 };
-        log('INTRO', { step: 'handoff', to: 'seat view', blend_s: skipped ? 0 : 1.4 }); game.newMatch(); } });
-    $('intro-hint').hidden = false; $('b-skip').onclick = () => { log('INPUT', { action: 'intro_skip' }); intro.skip(); };
+        log('INTRO', { step: 'handoff', to: 'seat view', blend_s: skipped ? 0 : 1.4 }); game.newMatch(undefined, matchOpts || {}); } });
+    $('intro-hint').hidden = false;
   } else game.newMatch();
   frame();
 }

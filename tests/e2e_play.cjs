@@ -1,4 +1,6 @@
-// VERSION: v1.15.0 — 2026-12-07 — game-flow camera order, collapse demos (나·상대 생명력 0), sound logs, opening skipped in automation,
+// VERSION: v1.16.0 — 2026-12-07 — cards in the carved result pits (rise from the pit, pick → centre → table), LED board in the
+//   card slot, detector English word, deep polygraph lamp, texture cell marks, raised pendant, recorded sounds loaded
+// v1.15.0 — 2026-12-07 — game-flow camera order, collapse demos (나·상대 생명력 0), sound logs, opening skipped in automation,
 //   both racks sink, alarm switch without a floating tag, glass filled with a solid column
 // v1.14.0 — 2026-12-07 — turn LED, cards sink outside my pick, magnifier stands at the watched object (picture in its place),
 //   detector rod colour, glass filled, deeper board sink, opponent-turn view, face pictures
@@ -177,7 +179,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     ok(logs.some(l => /step=expose_result by=0 .*result=round void/.test(l)), '연출 보기 탐지기: hit → round void');
     ok(!logs.some(l => /\[DEMO\].*step=(error|rules_refused)/.test(l)), '연출 보기: no script errors / refusals'); }
   // v1.14.0 cards sink · detector rod colour · deeper board sink · face pictures (pain on a shock)
-  ok(logs.some(l => /step=cards_sink seat=me state=under the table depth_m=0\.0\d+/.test(l)) && logs.some(l => /step=cards_sink seat=me state=up in the slot/.test(l)), 'my cards sink under the table outside my pick, come up on my turn');
+  ok(logs.some(l => /step=cards_sink seat=me state=under the table depth_m=0\.0\d+/.test(l)) && logs.some(l => /step=cards_sink seat=me state=up in the result pit/.test(l)), 'my cards sink under the table outside my pick, come up on my turn');
   ok(logs.some(l => /step=detector_rod seat=me colour=(red|green)/.test(l)), 'detector: rod above the grip lit red / green');
   ok(logs.some(l => /step=board_sink .*depth_m=0\.(2|3)/.test(l)), 'remote reset: board sinks deep enough to hide the tallest object');
   ok(logs.some(l => /step=picture from=\w+ to=pain/.test(l)), 'opponent face: pain picture on the shock');
@@ -195,6 +197,15 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   { const names = new Set(logs.filter(l => /\[SFX\].*step=play/.test(l)).map(l => (l.match(/ name=(\w+)/) || [])[1]));
     const want = ['card', 'result', 'dial', 'shock', 'scream_op', 'scream_me', 'pickup'];
     ok(want.every(n => names.has(n)), 'sounds played (logged): ' + [...names].join(',') + ' · missing ' + want.filter(n => !names.has(n)).join(',')); }
+  // v1.16.0 result pits · LED board · pick flow · detector word · polygraph colour · marks texture · lamp · recordings
+  ok(logs.some(l => /step=result_pits /.test(l)) && logs.some(l => /step=cards_in_result_pits /.test(l)), 'cards lie in the carved result pits');
+  ok(logs.some(l => /step=led_board where=card slots/.test(l)), 'card slot = LED board (both seats)');
+  ok(logs.some(l => /step=card_to_pit_centre seat=me /.test(l)) && logs.some(l => /step=card_risen seat=me .*face=down/.test(l)), 'pick: the card goes face down to the pit centre and rises to the table');
+  ok(logs.some(l => /step=detector_word seat=\w+ text=(CHEAT DETECTED|CLEAN) /.test(l)), 'detector: coloured English word');
+  ok(!logs.some(l => /step=polygraph_lamp /.test(l)) || logs.some(l => /step=polygraph_lamp .*look=deep untoned colour \+ glow/.test(l)), 'polygraph lamp: deep colour + glow');
+  ok(logs.some(l => /step=cell_mark look=texture mark_blood_paint\.jpg/.test(l)), 'cheat marks: red texture image (not code drawing)');
+  ok(logs.some(l => /step=pendant_raised by_m=0\.37/.test(l)), 'pendant lamp raised (opponent-table view)');
+  ok(logs.some(l => /\[SFX\].*step=recordings loaded=(\d+)/.test(l) && +l.match(/loaded=(\d+)/)[1] >= 28), 'recorded sounds loaded (CC0 mp3)');
   ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
   console.log(`[TEST] e2e_play pass=${pass} fail=${fail} rounds=${rounds}`);
   fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n'));

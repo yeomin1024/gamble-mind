@@ -1,4 +1,9 @@
-// VERSION: v1.14.0 — 2026-12-07 — returns the slot box { xa, xb, zIn } too (play.js puts the turn LED on the slot's inner wall)
+// VERSION: v1.16.0 — 2026-12-07 — (user "결과 카드 부분도 파서 거기에 카드를 놓자") a carved RESULT PIT per seat at the result spot:
+//   3 cards wide (the choice lies there now; the card slot at the edge becomes the LED board), its floor computed like the card
+//   slot's (v1.10): from the opponent's eye no card in my pit shows over the near lip; a dark wood liner (floor + 4 walls) because
+//   the hole goes below the wood layer; a felt lid per pit for the dice game (cups stand on it); the old painted result outlines
+//   are hidden · returns resultPits
+// v1.14.0 — 2026-12-07 — returns the slot box { xa, xb, zIn } too (play.js puts the turn LED on the slot's inner wall)
 // v1.10.0 — 2026-12-06 — the card slot floor is computed from the opponent's eye (user "카드 놓는곳 더 깊게 파 상대가 카드
 //   하나도 안보일 각도로"): the line from compact.hide_eye over the slot's inner lip must pass above the top of the farthest card
 //   stack (+ margin) → floor ≈ 0.62 m (was 0.80, 5 cm deep → now ~23 cm); when that is below the GLB slab, the slab is hidden and the
@@ -113,6 +118,13 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   const holes = [];
   // the shock-dial housing is flush with the felt (both tops at 0.85 → z-fighting patches): the felt gets a hole for it too
   const sc = layout.stake_control; if (sc) holes.push(pitPath(sc.position[0], sc.position[2], sc.size[0] + 0.004, sc.size[2] + 0.004, 0, 0));
+  // v1.16.0 result pits (3 cards side by side, the chosen one rises from the centre); floor hidden from the opponent's eye like the slot
+  const rpW = 3 * cs[0] + 2 * 0.03 + 0.04, rpD = cs[1] + 0.04;
+  const rpNear = 0.32 - rpD / 2, rpFarCard = 0.32 + cs[1] / 2;   // |z| (mirrored for the opponent): lip nearest the centre, far card end
+  const rpSlope = (E[1] - top) / (rpNear - E[2]), rpLine = top - rpSlope * (rpFarCard - rpNear);
+  const rpFloor = +(rpLine - stackH - (C.hide_margin ?? 0.012)).toFixed(4);
+  const resultPits = (layout.result_slots || []).map(r => ({ owner: r.id.startsWith('player') ? 'player' : 'opponent', x: r.position[0], z: r.position[2], w: rpW, d: rpD, floorY: rpFloor }));
+  for (const rp of resultPits) holes.push(pitPath(rp.x, rp.z, rp.w, rp.d, 0, 0));
   let feltNew = null, wood = null, railCut = [];
   if (felt && slab) {
     felt.geometry.computeBoundingBox(); slab.geometry.computeBoundingBox();
@@ -128,6 +140,22 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
       const f = new THREE.Mesh(new THREE.PlaneGeometry(sl.xb - sl.xa, d), new THREE.MeshStandardMaterial({ color: '#1a120c', roughness: 0.95 }));
       f.rotation.x = -Math.PI / 2; f.position.set((sl.xa + sl.xb) / 2, floorY + 0.0006, sl.side * (sl.zIn + d / 2)); f.name = `card_slot_floor_${sl.owner}`; f.receiveShadow = true; table.add(f);
     }
+    // v1.16.0 result pit liners + dice lids + hide the old painted outlines
+    const feltTop = fb.max.y, linerF = new THREE.MeshStandardMaterial({ color: '#2a1d12', roughness: 0.95 }), linerW = new THREE.MeshStandardMaterial({ color: '#2e2015', roughness: 0.9, side: THREE.DoubleSide });
+    for (const rp of resultPits) {
+      const g = new THREE.Group(); g.name = `result_pit_${rp.owner}`; table.add(g);
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(rp.w, rp.d), linerF); fl.rotation.x = -Math.PI / 2; fl.position.set(rp.x, rp.floorY, rp.z); fl.name = `result_pit_floor_${rp.owner}`; fl.receiveShadow = true; g.add(fl);
+      const h = feltTop - rp.floorY;
+      for (const [w, px, pz, ry] of [[rp.w, rp.x, rp.z - rp.d / 2, 0], [rp.w, rp.x, rp.z + rp.d / 2, Math.PI], [rp.d, rp.x - rp.w / 2, rp.z, Math.PI / 2], [rp.d, rp.x + rp.w / 2, rp.z, -Math.PI / 2]]) {
+        const wl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), linerW); wl.position.set(px, rp.floorY + h / 2, pz); wl.rotation.y = ry; wl.name = `result_pit_wall_${rp.owner}`; wl.receiveShadow = true; g.add(wl); }
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(rp.w + 0.004, 0.008, rp.d + 0.004), felt.material); lid.position.set(rp.x, feltTop - 0.004, rp.z); lid.name = `result_pit_lid_${rp.owner}`; lid.visible = false; lid.receiveShadow = true; table.add(lid);
+      // a small warm lamp hidden under the lip lights the cards on the dark floor (the room lamp cannot reach 29 cm down)
+      const lamp = new THREE.PointLight('#ffd6a0', rp.owner === 'player' ? 0.55 : 0.3, 0.7, 1.6); lamp.position.set(rp.x, rp.floorY + 0.17, rp.z + (rp.owner === 'player' ? -0.1 : 0.1)); lamp.name = `result_pit_lamp_${rp.owner}`; g.add(lamp);
+      rp.group = g; rp.lid = lid; rp.lamp = lamp;
+    }
+    let paintHidden = 0; table.traverse(o => { if (o.isMesh && /_result_paint/.test(o.name)) { o.visible = false; paintHidden++; } });
+    log('BUILD', { step: 'result_pits', pits: resultPits.length, size_m: `${rpW.toFixed(2)}x${rpD.toFixed(2)}`, floor_y: rpFloor, depth_m: +(top - rpFloor).toFixed(3),
+      why: `opponent eye ${E.join(',')} over the lip |z|=${rpNear.toFixed(2)} passes y=${rpLine.toFixed(3)} at the far card end`, old_outlines_hidden: paintHidden });
     // everything else standing above the slot floor inside the slot (the end rails + their trim): split in two by clipping
     const inSlot = [];
     table.traverse(o => { if (!o.isMesh || !o.visible || o === feltNew || o === wood || KEEP.test(o.name) || /felt|table_slab|card_slot/.test(o.name)) return;
@@ -157,5 +185,5 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   log('TEXTURE', { step: 'line_restyle', meshes: lines, look: lineKit?.has('lineGroove') ? 'image line_groove' : `flat #${groove.color.getHexString()}`, was: 'chalk white (emissive)' });
   log('BUILD', { step: 'table_compact', scale_z: S, squashed_meshes: list.length, table_depth_m: layout.table.size[2], felt_depth_m: layout.table.felt_size[2],
     card_slot_m: `x ${xa.toFixed(3)}..${xb.toFixed(3)} z ${zIn.toFixed(3)}..edge`, slot_depth_m: +(top - floorY).toFixed(3), rail_split: railCut.join('/') || 'none', cards_z: C.cards_z, felt: feltNew ? 'code (notched)' : 'glb' });
-  return { pits, floorY: felt && slab ? floorY : top, S, dz: +(1.35 * (1 - S)).toFixed(4), slot: felt && slab ? { xa, xb, zIn } : null };   // v1.14.0 slot box (play.js turn LED on its inner wall)
+  return { pits, floorY: felt && slab ? floorY : top, S, dz: +(1.35 * (1 - S)).toFixed(4), slot: felt && slab ? { xa, xb, zIn } : null, resultPits: felt && slab ? resultPits : [] };   // v1.16.0 result pits   // v1.14.0 slot box (play.js turn LED on its inner wall)
 }

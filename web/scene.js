@@ -1,4 +1,5 @@
-// VERSION: v1.12.0 — 2026-12-07 — BUILD.clock (시계, the 6th board cell)
+// VERSION: v1.16.0 — 2026-12-07 — the pendant lamp hangs 0.37 m higher (it covered the opponent-table view), spot × 1.46
+// v1.12.0 — 2026-12-07 — BUILD.clock (시계, the 6th board cell)
 // v1.6.0 — 2026-12-06 — shock dial knob scaled 0.76 about the dial centre (it covered its bezel and ticks)
 // v0.8.0 — 2026-12-05 — no tag/badge cloning (removed), stake face z-fight fix (flicker), returns slots + table for play.js
 // v0.7.0 — 2026-12-05 — table re-arrangement + board (arrange.js), new code-built items, wall fan rebuilt
@@ -529,6 +530,12 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   pendant.position.set(pc.x, ceilY, pc.z); root.add(pendant);
   for (const n of ['pendant_stem', 'pendant_shade', 'pendant_bulb', 'lamp_cage', 'lamp_cage_ring']) for (const o of byName(n)) pendant.attach(o);
   pendant.attach(spot); pendant.attach(bulbGlow); root.add(spot.target);
+  // v1.16.0 (user "상대 테이블 시점으로 하면 전등이 가리는데 천장을 높이던가 전등을 높이던가 해서 문제 해결해"): the whole pendant hangs
+  //   0.37 m higher, its shade just under the ceiling (cage bottom 2.54 → 2.91 m, above the opponent-table camera at 2.85 m, which
+  //   looks down 62° so nothing above it is in the frame); the spot is 0.37 m farther from the felt → intensity × 1.46 (16 → 23.4)
+  const LIFT = 0.37; pendant.position.y += LIFT; spot.intensity *= 1.46; bulbGlow.distance += LIFT;
+  pendant.updateMatrixWorld(true); { const bb = new THREE.Box3(); for (const n of ['pendant_shade', 'lamp_cage_ring']) for (const o of byName(n)) bb.expandByObject(o);
+    log('BUILD', { step: 'pendant_raised', by_m: LIFT, lamp_bottom_y: +bb.min.y.toFixed(3), lamp_top_y: +bb.max.y.toFixed(3), ceiling_y: ceilY, spot_intensity: +spot.intensity.toFixed(1) }); }
   lights.spot = spot; lights.bulbGlow = bulbGlow; lights.pendantCenter = pc;
   // red pilots / LEDs blink softly (each keeps its own image; only the emissive strength moves)
   anim.push((t) => { leds.forEach((o, i) => { o.material.emissiveIntensity = ((t + i * 0.7) % 2.2) < 1.5 ? 3 : 0.4; }); });

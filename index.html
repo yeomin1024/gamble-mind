@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gamble Mind 도박방</title>
-<!-- VERSION: v1.15.0 — 2026-12-07 — #intro-hint (문을 클릭하세요 · 건너뛰기) + body.intro hides the HUD · #lids (eyelids) · 게임 흐름 시점 · 소리 buttons -->
+<!-- VERSION: v1.16.0 — 2026-12-07 — [건너뛰기] removed · #intro-talk (opponent lines) · #intro-coin (앞면/뒷면 · 먼저/나중에) -->
+<!-- v1.15.0 — 2026-12-07 — #intro-hint (문을 클릭하세요 · 건너뛰기) + body.intro hides the HUD · #lids (eyelids) · 게임 흐름 시점 · 소리 buttons -->
 <!-- v1.13.0 — 2026-12-07 — 연출 보기 panel (#demo: every item / board object / shock / result / cheat scene on a button) + 테두리 밝기 slider · v1.9.0 — 2026-12-06 — #black layer (shock cut-to-black, sight returning from the centre) · v1.4.0 — 2026-12-06 — description box bottom-left (notes move above it), board-object menu (#obj-menu: 딴짓하기 / 1회용 속임수), 자동 시점 button · v1.3.0 — 2026-12-06 — horror-tinted type (Song Myung body, East Sea Dokdo titles — bundled OFL subsets in assets/fonts) and caption plates (soot + dried-blood edge, slight flicker); item description fixed at the bottom centre · v1.0.0 — 2026-12-06 — 게임 바꾸기 button (블라인드 다이스 / 가위바위보), peek panel shows dice too · v0.8.0 — 2026-12-05 — playable room: game HUD (banner, prompt, notices, tooltip, peeked card, result), 넘어가기/취소/새 경기 buttons. Code: web/ -->
 <!-- v0.3.0 — 2026-12-05 — player-seat web viewer of the latest room + table GLBs (cards, 20 items, stake dial) + look-down full-table view -->
 <style>
@@ -87,6 +88,17 @@ summary::-webkit-details-marker{display:none}
 /* v1.15.0 the opening: hint + skip, the game HUD hidden while it plays */
 #intro-hint{position:fixed;left:50%;bottom:9vh;transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:10px 18px;border-radius:3px;background:rgba(10,8,7,.72);border:1px solid var(--blood);color:#e8dccb;font-size:18px;letter-spacing:.06em;z-index:30}
 #intro-hint[hidden]{display:none}#intro-hint button{font-size:13px}
+/* v1.16.0 the opponent's lines (click anywhere = next) and the coin call */
+#intro-talk{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8vh;cursor:pointer}
+#intro-talk[hidden],#intro-coin[hidden]{display:none}
+#intro-talk section{min-width:min(640px,86vw);max-width:86vw;padding:14px 22px 10px;background:rgba(8,6,5,.8);border-top:2px solid var(--blood);border-bottom:1px solid rgba(160,30,20,.35)}
+#intro-talk em{display:block;font-style:normal;font-size:13px;letter-spacing:.2em;color:#c9443a;margin-bottom:6px}
+#intro-talk p{margin:0;min-height:1.5em;font-size:24px;line-height:1.5;color:#efe4d2;text-shadow:0 2px 6px #000}
+#intro-talk small{display:block;margin-top:8px;font-size:12px;color:#9c8f80;text-align:right}
+#intro-coin{position:fixed;left:50%;top:12vh;transform:translateX(-50%);z-index:41;display:flex;flex-direction:column;gap:12px;align-items:center;padding:14px 22px;background:rgba(10,8,7,.8);border:1px solid var(--blood);color:#efe4d2}
+#intro-coin b{font-size:20px;font-weight:600;letter-spacing:.04em}
+#intro-coin div{display:flex;gap:14px}#intro-coin div:empty{display:none}
+#intro-coin button{font-size:18px;padding:8px 22px;min-width:120px}
 body.intro .bar,body.intro #hint,body.intro #game,body.intro #game-notes,body.intro #b-demo,body.intro header{opacity:0;pointer-events:none}
 #lids{position:fixed;inset:0;pointer-events:none;--k:0}#lids i{position:absolute;left:-5%;width:110%;height:calc(var(--k)*52%);background:#000;box-shadow:0 0 60px 40px #000;opacity:min(1,calc(var(--k)*30))}#lids i:first-child{top:0;border-radius:0 0 50% 50%/0 0 30% 30%}#lids i:last-child{bottom:0;border-radius:50% 50% 0 0/30% 30% 0 0}
 #match-over{position:fixed;inset:0;display:grid;place-content:center;gap:10px;text-align:center;background:rgba(0,0,0,.55)}
@@ -133,7 +145,9 @@ body.intro .bar,body.intro #hint,body.intro #game,body.intro #game-notes,body.in
 <div id="black"></div>
 <div id="lids"><i></i><i></i></div>
 <div id="match-over" hidden><h2></h2><p></p><div><button id="b-again" type="button" class="act">다시 하기</button></div></div>
-<div id="intro-hint" hidden><b>문을 클릭하세요</b><button id="b-skip" type="button">건너뛰기</button></div>
+<div id="intro-hint" hidden><b>문을 클릭하세요</b></div>
+<div id="intro-talk" hidden><section><em>상대</em><p></p><small></small></section></div>
+<div id="intro-coin" hidden><b></b><div></div></div>
 <div id="hint">드래그로 둘러보기 · 물건에 커서를 올리면 설명 · 클릭으로 카드·아이템 사용 · Esc 취소</div>
 <nav class="bar" aria-label="게임·보기 조작">
   <button id="b-pass" type="button" class="act" hidden>넘어가기</button>

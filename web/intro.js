@@ -1,4 +1,9 @@
-// VERSION: v1.15.0 — 2026-12-07 — new: the opening (user "맨처음 게임 시작하면 내시점에서 문을 클릭해서 문을 열고 방으로 들어가서 자리에
+// VERSION: v1.16.0 — 2026-12-07 — (user "문에 문고리 추가하고 건너뛰기는 없애고 … 상대 대사 2~3개 … 동전 던지기") a lever handle on both
+//   faces of the steel door (rosette + lever, swings with the door); the click presses the lever down (0.55 s, cb.onDoor = the handle sound) before
+//   the door swings (cb.onSwing) · after the face appears the opening holds: 'talk' (looking at the face — main.js shows the lines)
+//   → coinView() ('coin': looking down at the table centre for the toss) → finish() hands over to the game · skip() kept for code
+//   only (the [건너뛰기] button is gone)
+// v1.15.0 — 2026-12-07 — new: the opening (user "맨처음 게임 시작하면 내시점에서 문을 클릭해서 문을 열고 방으로 들어가서 자리에
 //   앉고(시점 실제 걸어서 앉듯이 실감나게) 상대가 서서히 나타나는 연출로해서 게임 시작하는걸로해")
 // I stand in a short dark corridor outside the room's steel door (+Z wall, the room already has the door opening: player_wall /
 // player_wall.001 / door_header). Click the door → it swings inward on its left hinge → I walk in (head bob, a little sway, the
@@ -14,6 +19,7 @@ const DOOR_AT = new THREE.Vector3(0, 1.35, 3.3);
 // walk path (eye x, z) after the door is open: through the opening, behind my chair, round its right side, to its side
 const PATH = [[0, 5.6], [0, 4.4], [0.02, 3.45], [0.1, 2.75], [0.62, 2.35], [0.68, 1.8]];
 const SEAT_LOOK = new THREE.Vector3(0, 1.15, -1.55);   // the opponent's seat (its face hangs above the chair)
+const COIN_LOOK = new THREE.Vector3(0.2, 0.9, 0.1);     // v1.16.0 the felt right of the dial, where the coin lands (coin.js COIN.land)
 
 function noiseTex(base, seed) {   // a small concrete-like grain texture made in code (no image needed for 4 surfaces)
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -49,10 +55,27 @@ export function buildIntro(scene, log) {
     hinge.position.set(bb.min.x, 0, (bb.min.z + bb.max.z) / 2); hinge.updateMatrixWorld(true);
     for (const o of parts) hinge.attach(o); doorOk = true; }
   log('BUILD', { step: 'intro', corridor_m: `${W}x${H}x${L.toFixed(1)}`, door_parts: parts.map(o => o.name).join('/') || 'none', hinge_x: +hinge.position.x.toFixed(2), start_eye: START.toArray().join(','), path_points: PATH.length });
+  // v1.16.0 the door handle: a worn-brass rosette and lever on each face, near the free edge, parented to the hinge
+  const handles = [];
+  if (doorOk) { const bb = new THREE.Box3(); for (const o of parts) bb.expandByObject(o);
+    const hm = new THREE.MeshStandardMaterial({ color: '#7a6543', metalness: 0.85, roughness: 0.42 });
+    for (const [z, dir] of [[bb.max.z, 1], [bb.min.z, -1]]) {
+      const root = new THREE.Group(); root.name = dir > 0 ? 'door_handle_outside' : 'door_handle_inside';
+      const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.038, 0.012, 24), hm); rose.rotation.x = Math.PI / 2; rose.position.z = dir * 0.006; root.add(rose);
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2, 0.008), hm); plate.position.set(0, -0.06, dir * 0.004); root.add(plate);
+      const key = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.01, 12), new THREE.MeshStandardMaterial({ color: '#0c0b0a' })); key.rotation.x = Math.PI / 2; key.position.set(0, -0.12, dir * 0.009); root.add(key);
+      const lever = new THREE.Group(); lever.position.z = dir * 0.03; root.add(lever);   // pivot on the spindle
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.045, 12), hm); neck.rotation.x = Math.PI / 2; neck.position.z = -dir * 0.012; lever.add(neck);
+      const bar = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.11, 4, 10), hm); bar.rotation.z = Math.PI / 2; bar.position.x = -0.06; lever.add(bar);   // points toward the hinge
+      root.position.set(bb.max.x - 0.13, 1.05, z); scene.add(root); hinge.attach(root); handles.push({ root, lever });
+      for (const o of [rose, plate, neck, bar]) { o.castShadow = true; parts.push(o); }
+    }
+    log('BUILD', { step: 'door_handle', faces: handles.length, at: `x=${(bb.max.x - 0.13).toFixed(2)} y=1.05`, look: 'worn brass rosette + lever, presses down on the click' });
+  }
   if (!doorOk) log('BUILD', { step: 'intro', result: 'steel_door not found', next: 'the door does not swing (walk still plays)' }, 'WARNING');
 
   const look = new THREE.PerspectiveCamera(), tmp = new THREE.Vector3();   // a camera: lookAt turns its −z to the target
-  let state = 'off', t = 0, cb = {}, flick = 0, from = null;
+  let state = 'off', t = 0, cb = {}, flick = 0, from = null, swung = false;
   const curve = new THREE.CatmullRomCurve3(PATH.map(([x, z]) => new THREE.Vector3(x, STAND, z)), false, 'catmullrom', 0.4), walkLen = curve.getLength();
   const ease = (k) => k * k * (3 - 2 * k);
   const setCam = (cam, pos, target, roll = 0, fov = 62) => { cam.position.copy(pos); look.position.copy(pos); look.lookAt(target); cam.quaternion.copy(look.quaternion); if (roll) cam.rotateZ(roll); cam.fov = fov; };
@@ -60,15 +83,19 @@ export function buildIntro(scene, log) {
     group: g, hinge,
     get state() { return state; },
     /** begin: the camera stands in the corridor facing the closed door; cb = { onSeated(), onDone(), face } */
-    start(c) { cb = c || {}; state = 'wait'; t = 0; g.visible = true; hinge.rotation.y = 0; log('INTRO', { step: 'start', hint: '문을 클릭하세요' }); },
+    start(c) { cb = c || {}; state = 'wait'; t = 0; swung = false; g.visible = true; hinge.rotation.y = 0; log('INTRO', { step: 'start', hint: '문을 클릭하세요' }); },
     /** a click while waiting: true when it hit the door (or anywhere near it) */
     click(ray) {
       if (state !== 'wait') return false;
       const hit = ray.intersectObjects(parts, false)[0];
       const near = ray.ray.distanceToPoint(DOOR_AT) < 1.0;
       if (!hit && !near) { log('INTRO', { step: 'click', on: 'not the door' }); return false; }
-      state = 'open'; t = 0; log('INTRO', { step: 'door_open', by: hit ? hit.object.name : 'near the door' }); cb.onDoor?.(); return true;
+      state = 'open'; t = 0; log('INTRO', { step: 'door_open', by: hit ? hit.object.name : 'near the door', handle: handles.length ? 'pressed' : 'none' }); cb.onDoor?.(); return true;
     },
+    /** v1.16.0 after the lines: look down at the coin */
+    coinView() { if (state !== 'talk') return; state = 'coin'; t = 0; log('INTRO', { step: 'coin_view', look: COIN_LOOK.toArray().join(',') }); },
+    /** v1.16.0 the order is decided: hand over to the game view */
+    finish() { if (state !== 'talk' && state !== 'coin') return; state = 'done'; g.visible = false; log('INTRO', { step: 'done', next: 'game view + new match' }); cb.onDone?.(false); },
     skip() { if (state === 'off' || state === 'done') return; log('INTRO', { step: 'skip', at: state }); hinge.rotation.y = 0; state = 'done'; g.visible = false; cb.onSeated?.(true); cb.onDone?.(true); },
     /** per frame while it runs: drives the camera; returns false once done */
     update(dt, cam) {
@@ -76,10 +103,14 @@ export function buildIntro(scene, log) {
       t += dt; flick -= dt; if (flick < 0) { flick = 0.05 + Math.random() * (Math.random() < 0.1 ? 0.1 : 1.4); bulb.intensity = Math.random() < 0.12 ? 1.5 : 7; }
       const breathe = Math.sin(t * 1.3) * 0.006;
       if (state === 'wait') { setCam(cam, START.clone().add(tmp.set(Math.sin(t * 0.4) * 0.01, breathe, 0)), DOOR_AT, 0, 62); return true; }
-      if (state === 'open') {   // the door swings in (1.6 s), I take half a step forward
-        const k = Math.min(1, t / 1.6); if (doorOk) hinge.rotation.y = 1.75 * (1 - Math.pow(1 - k, 2.4));
+      if (state === 'open') {   // v1.16.0 the lever goes down (0.55 s), then the door swings in (1.6 s), I take half a step forward
+        const hp = Math.min(1, t / 0.25) * (t < 0.55 ? 1 : Math.max(0, 1 - (t - 0.55) / 0.3));
+        for (const h of handles) h.lever.rotation.z = (h.root.name.endsWith('inside') ? -1 : 1) * 0.55 * hp;
+        if (t < 0.55) { setCam(cam, START.clone().add(tmp.set(0, breathe, 0)), DOOR_AT, 0, 62); return true; }
+        if (!swung) { swung = true; cb.onSwing?.(); }
+        const k = Math.min(1, (t - 0.55) / 1.6); if (doorOk) hinge.rotation.y = 1.75 * (1 - Math.pow(1 - k, 2.4));
         setCam(cam, START.clone().add(tmp.set(0, breathe, -0.15 * ease(k))), DOOR_AT, 0, 62);
-        if (k >= 1) { state = 'walk'; t = 0; log('INTRO', { step: 'walk', path_m: +walkLen.toFixed(2), speed_mps: 0.95 }); cb.onWalk?.(); }
+        if (k >= 1) { state = 'walk'; t = 0; for (const h of handles) h.lever.rotation.z = 0; log('INTRO', { step: 'walk', path_m: +walkLen.toFixed(2), speed_mps: 0.95 }); cb.onWalk?.(); }
         return true;
       }
       if (state === 'walk') {   // 0.95 m/s; head bob 2 steps per s; I look a little ahead along the path, then at my seat
@@ -99,9 +130,13 @@ export function buildIntro(scene, log) {
         if (k >= 1) { state = 'appear'; t = 0; cb.face?.appear?.(2.4); log('INTRO', { step: 'opponent_appears', seconds: 2.4 }); cb.onAppear?.(); }
         return true;
       }
-      if (state === 'appear') {   // I look at the empty seat while the face fades in, then hand over to the game view
+      if (state === 'appear' || state === 'talk') {   // I look at the seat while the face fades in; then it speaks (main.js lines)
         setCam(cam, tmp.set(0, SIT + breathe, 1.85), SEAT_LOOK, 0, 62);
-        if (t >= 3.0) { state = 'done'; g.visible = false; log('INTRO', { step: 'done', next: 'game view + new match' }); cb.onSeated?.(false); cb.onDone?.(false); }
+        if (state === 'appear' && t >= 3.0) { state = 'talk'; t = 0; g.visible = false; log('INTRO', { step: 'talk', next: 'opponent lines, then the coin toss' }); cb.onSeated?.(false); cb.onTalk?.(); }
+        return true;
+      }
+      if (state === 'coin') {   // v1.16.0 eyes down to the table centre where the coin is tossed (0.9 s)
+        const e = ease(Math.min(1, t / 0.9)); setCam(cam, tmp.set(0, SIT + breathe, 1.85), SEAT_LOOK.clone().lerp(COIN_LOOK, e), 0, 62);
         return true;
       }
       return false;
