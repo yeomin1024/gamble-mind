@@ -1,4 +1,11 @@
-// VERSION: v1.17.0 — 2026-12-07 — the shock control (dial + ⚡ face + housing) moved onto the middle of the life board
+// VERSION: v1.18.0 — 2026-12-07 — (user "카드랑 전광판 위치 변경하고 전광판을 각도를 세우고 크기는 줄이자 결과 카드 놓을 공간
+//   마련해야하니까 / 결과 카드 공간은 전광판, 카드 크기 조절해서 적절하게 마련해 / 상대, 나 경계 나무선 끊어져 있으니 다시 잇고 /
+//   전기충격 조절기 세로로하지말고 가로로해"): cards × compact.card_scale (0.85) — the edge slot is sized for them again (the cards
+//   go back there); the RESULT PIT holds ONE card now (card + 3.5 cm, at |z| compact.result_z = 0.19, was 3 cards wide at 0.32) and
+//   layout.result_slots follow it (dice cups, the played card); the centre divider is bridged where the old dial stood (one
+//   continuous wood line); the shock control lies along x again (as it was at the centre: ⚡ face left, knob right) on the life
+//   board's middle, scaled to the board's width + 5 cm each side
+// v1.17.0 — 2026-12-07 — the shock control (dial + ⚡ face + housing) moved onto the middle of the life board
 //   (moveDialToLife), no felt hole for it at the table centre any more
 // v1.16.0 — 2026-12-07 — (user "결과 카드 부분도 파서 거기에 카드를 놓자") a carved RESULT PIT per seat at the result spot:
 //   3 cards wide (the choice lies there now; the card slot at the edge becomes the LED board), its floor computed like the card
@@ -88,7 +95,7 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   table.traverse(o => { if (o.isMesh && !KEEP.test(o.name) && !KEEP.test(o.parent?.name || '')) list.push([o, o.matrixWorld.clone()]); });
   let felt = null, slab = null;
   // v1.10.0 hide-from-opponent depth: eye E, inner lip L (z = zIn, y = top), farthest card top P (z = cards_z + length/2)
-  const cs0 = layout.table.card_size, zIn0 = (C.cards_z ?? 0.77) - (cs0[1] + 0.02) / 2 - (C.slot_margin ?? 0.035);
+  const CK = C.card_scale ?? 1, cs0 = [layout.table.card_size[0] * CK, layout.table.card_size[1] * CK, layout.table.card_size[2]], zIn0 = (C.cards_z ?? 0.77) - (cs0[1] + 0.02) / 2 - (C.slot_margin ?? 0.035);
   const E = C.hide_eye || [0, 1.62, -0.95], zFar = (C.cards_z ?? 0.77) + cs0[1] / 2, stackH = 3 * cs0[2] + 0.002;
   const slope = (E[1] - top) / (zIn0 - E[2]), lineAtFar = top - slope * (zFar - zIn0);
   const needFloor = lineAtFar - stackH - (C.hide_margin ?? 0.012);
@@ -108,7 +115,7 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   for (const mon of layout.monitors) mon.size = [mon.size[0], mon.size[1], +(mon.size[2] * S).toFixed(4)];
 
   // card pits: one per card type and side, at x of layout.cards, z = ±compact.cards_z
-  const cs = layout.table.card_size, pw = cs[0] + 0.02, pd = cs[1] + 0.02, notch = C.notch_r ?? 0.045;
+  const cs = cs0, pw = cs[0] + 0.02, pd = cs[1] + 0.02, notch = C.notch_r ?? 0.045;
   const pits = layout.cards.map(c => ({ id: c.id, owner: c.owner, choice: c.choice, x: c.position[0] * (C.cards_x_scale ?? 1), z: Math.sign(c.position[2]) * (C.cards_z ?? Math.abs(c.position[2])) }));
   // v1.8.0 (user 2026-12-06 "카드 모양대로 파지 말고 테이블을 내가 첨부한 그림처럼 파라고" — sketch: one rectangle cut into the table
   //   from the owner's edge): per seat ONE rectangular slot, open to that seat's table edge (felt, wood layer and the raised end rail
@@ -121,9 +128,11 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   // the shock-dial housing is flush with the felt (both tops at 0.85 → z-fighting patches): the felt gets a hole for it too
   // v1.17.0 the shock dial moved onto the life board (moveDialToLife) — no hole for it in the felt any more
   const sc = layout.stake_control; void sc;
-  // v1.16.0 result pits (3 cards side by side, the chosen one rises from the centre); floor hidden from the opponent's eye like the slot
-  const rpW = 3 * cs[0] + 2 * 0.03 + 0.04, rpD = cs[1] + 0.04;
-  const rpNear = 0.32 - rpD / 2, rpFarCard = 0.32 + cs[1] / 2;   // |z| (mirrored for the opponent): lip nearest the centre, far card end
+  // v1.16.0 result pits; floor hidden from the opponent's eye like the slot
+  // v1.18.0 one card wide (the 3 stacks are back in the edge slot; only the chosen card comes here), at |z| = compact.result_z
+  const RZ = C.result_z ?? 0.32, rpW = cs[0] + 0.035, rpD = cs[1] + 0.035;
+  const rpNear = RZ - rpD / 2, rpFarCard = RZ + cs[1] / 2;   // |z| (mirrored for the opponent): lip nearest the centre, far card end
+  for (const r of layout.result_slots || []) { r.position = [0, r.position[1], Math.sign(r.position[2]) * RZ]; r.size = [+rpW.toFixed(4), r.size[1], +rpD.toFixed(4)]; }
   const rpSlope = (E[1] - top) / (rpNear - E[2]), rpLine = top - rpSlope * (rpFarCard - rpNear);
   const rpFloor = +(rpLine - stackH - (C.hide_margin ?? 0.012)).toFixed(4);
   const resultPits = (layout.result_slots || []).map(r => ({ owner: r.id.startsWith('player') ? 'player' : 'opponent', x: r.position[0], z: r.position[2], w: rpW, d: rpD, floorY: rpFloor }));
@@ -189,7 +198,8 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   log('BUILD', { step: 'table_compact', scale_z: S, squashed_meshes: list.length, table_depth_m: layout.table.size[2], felt_depth_m: layout.table.felt_size[2],
     card_slot_m: `x ${xa.toFixed(3)}..${xb.toFixed(3)} z ${zIn.toFixed(3)}..edge`, slot_depth_m: +(top - floorY).toFixed(3), rail_split: railCut.join('/') || 'none', cards_z: C.cards_z, felt: feltNew ? 'code (notched)' : 'glb' });
   const dialOnLife = moveDialToLife(table, layout, log);   // v1.17.0
-  return { dialOnLife, pits, floorY: felt && slab ? floorY : top, S, dz: +(1.35 * (1 - S)).toFixed(4), slot: felt && slab ? { xa, xb, zIn } : null, resultPits: felt && slab ? resultPits : [] };   // v1.16.0 result pits   // v1.14.0 slot box (play.js turn LED on its inner wall)
+  bridgeDivider(table, log);   // v1.18.0
+  return { cardScale: CK, dialOnLife, pits, floorY: felt && slab ? floorY : top, S, dz: +(1.35 * (1 - S)).toFixed(4), slot: felt && slab ? { xa, xb, zIn } : null, resultPits: felt && slab ? resultPits : [] };   // v1.16.0 result pits   // v1.14.0 slot box (play.js turn LED on its inner wall)
 }
 
 // v1.17.0 (user "전기충격 조절기는 생명 전광판 중간에 놓자"): the whole shock control (housing, ⚡ number face, bezel, ticks, the dial
@@ -210,16 +220,35 @@ function moveDialToLife(table, layout, log) {
   if (face) {   // counter-turn the number face about its own centre (and a little smaller so it stays inside the turned housing)
     const fc = new THREE.Box3().setFromObject(face).getCenter(new THREE.Vector3());
     const fg = new THREE.Group(); fg.name = 'stake_face_turn'; g.add(fg); fg.position.copy(g.worldToLocal(fc.clone())); fg.updateMatrixWorld(true);
-    fg.attach(face); fg.rotation.y = Math.PI / 2; fg.scale.setScalar(0.8);
+    fg.attach(face); fg.rotation.y = 0; fg.scale.setScalar(1);   // v1.18.0 lying along x as built: no counter-turn
   }
-  const width = sb.max.x - sb.min.x, K = Math.min(1, (width - 0.03) / sc.size[2]);
-  g.rotation.y = -Math.PI / 2; g.scale.setScalar(K);
+  // v1.18.0 (user "전기충격 조절기 세로로하지말고 가로로해"): no −90° turn — the long side runs left-right (⚡ face left, knob right),
+  //   scaled so it spans the board's width + 5 cm on each side (was turned along the board, 0.23 × 0.52 m)
+  const width = sb.max.x - sb.min.x, K = Math.min(1, (width + 0.1) / sc.size[0]);
+  g.rotation.y = 0; g.scale.setScalar(K);
   g.position.set((sb.min.x + sb.max.x) / 2, sc.position[1], (sb.min.z + sb.max.z) / 2); g.updateMatrixWorld(true);
   const gb = new THREE.Box3().setFromObject(g); g.position.y += sb.max.y + 0.0015 - gb.min.y; g.updateMatrixWorld(true);
   const fb = new THREE.Box3().setFromObject(g), len = sb.max.z - sb.min.z;
   const gapFrac = Math.min(0.5, (fb.max.z - fb.min.z + 0.05) / len);
   log('BUILD', { step: 'dial_on_life_board', parts: parts.length, at: `${g.position.x.toFixed(3)},${fb.min.y.toFixed(3)},${g.position.z.toFixed(3)}`,
-    size_m: `${(fb.max.x - fb.min.x).toFixed(3)}x${(fb.max.z - fb.min.z).toFixed(3)}x${(fb.max.y - fb.min.y).toFixed(3)}`, scale: +K.toFixed(3), turn_deg: -90,
-    knob: 'toward me', number_face: 'counter-turned (reads upright)', life_board_len_m: +len.toFixed(3), free_band: +gapFrac.toFixed(3), was: 'table centre (0,0.85,0), flush in a felt hole' });
+    size_m: `${(fb.max.x - fb.min.x).toFixed(3)}x${(fb.max.z - fb.min.z).toFixed(3)}x${(fb.max.y - fb.min.y).toFixed(3)}`, scale: +K.toFixed(3), turn_deg: 0, lies: 'along x (가로)',
+    knob: 'right (outer side)', number_face: 'left, as built', overhang_m: +(((fb.max.x - fb.min.x) - width) / 2).toFixed(3), life_board_len_m: +len.toFixed(3), free_band: +gapFrac.toFixed(3), was: 'v1.17 turned −90° along the board (세로)' });
   return { gapFrac };
+}
+
+// v1.18.0 (user "상대, 나 경계 나무선 끊어져 있으니 다시 잇고"): the GLB centre divider is two bars (x ±0.975, 1.43 m each) with a
+//   0.52 m gap where the shock control used to stand; the dial is on the life board now, so a bar of the same wood fills the gap
+function bridgeDivider(table, log) {
+  const bars = []; table.traverse(o => { if (o.isMesh && /^divider/.test(o.name) && !/bridge/.test(o.name)) bars.push(o); });
+  if (bars.length < 2) { log('BUILD', { step: 'divider_bridge', result: 'skipped', bars: bars.length, next: 'divider stays as in the model' }, 'WARNING'); return null; }
+  table.updateMatrixWorld(true);
+  const bb = bars.map(o => new THREE.Box3().setFromObject(o)).sort((a, b) => a.min.x - b.min.x);
+  const L = bb[0], Rb = bb[bb.length - 1], x0 = L.max.x, x1 = Rb.min.x;
+  if (x1 - x0 < 0.002) { log('BUILD', { step: 'divider_bridge', result: 'no gap', gap_m: +(x1 - x0).toFixed(3) }); return null; }
+  const mat = Array.isArray(bars[0].material) ? bars[0].material[0] : bars[0].material;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 0.004, L.max.y - L.min.y, L.max.z - L.min.z), mat);
+  b.position.copy(table.worldToLocal(new THREE.Vector3((x0 + x1) / 2, (L.min.y + L.max.y) / 2, (L.min.z + L.max.z) / 2)));
+  b.name = 'divider_bridge'; b.castShadow = b.receiveShadow = true; table.add(b);
+  log('BUILD', { step: 'divider_bridge', gap_x: `${x0.toFixed(3)}..${x1.toFixed(3)}`, gap_m: +(x1 - x0).toFixed(3), bar_m: `${(L.max.y - L.min.y).toFixed(3)}x${(L.max.z - L.min.z).toFixed(3)}`, result: 'one continuous line' });
+  return { gap: x1 - x0 };
 }

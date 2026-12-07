@@ -1,4 +1,10 @@
-// VERSION: v1.17.0 — 2026-12-07 — (user "탐지 차단 스티커 선택하면 먼저 들고 선택하도록 하고 나무판 통과되는데 그러지 않도록 해 /
+// VERSION: v1.18.0 — 2026-12-07 — (user "카드랑 전광판 위치 변경하고 전광판을 각도를 세우고 크기는 줄이자 … 느낌표는 띄우지말고
+//   빨간 테두리 깜박이는걸로 변경해 그리고 내가 딴짓, 속임수할 때는 표시안돼 수정해 / 탐지기 결과 텍스트를 탐지 막대기(손잡이 위에
+//   있는)에 표시하라고 물건이 아니라 / 돋보기는 사용하면 시점 전환하지마"): cards (× 0.85) back in the edge slot; the LED board stands
+//   on the felt between the one-card result pit and the slot (65°, 0.50 × 0.12 m, two columns); a played card goes up out of the
+//   slot, over the board, down into the result pit, then rises; a mark = the object's red outline blinking 0.4/0.3 s (no 「!」
+//   sprite — mine was hidden from my seat); the detector word is a panel on the paddle face; the magnifier scene keeps the view
+// v1.17.0 — 2026-12-07 — (user "탐지 차단 스티커 선택하면 먼저 들고 선택하도록 하고 나무판 통과되는데 그러지 않도록 해 /
 //   돋보기 … 그림 물체 돋보기랑 크기 같도록 … 시점 이동되지 말고 바로 물건 앞에 돋보기 세운 후 … 딱 선택한 물건 앞에 / 테이저건은
 //   일반 시점에서 … 불꺼지면 그냥 다 안보이게 검은화면으로 해 / 상대 테이블 시점은 너무 높게 … / 느낌표는 물건 앞 중앙에")
 //   sticker lifted at the click (stickerHold), put back on Esc · out-of-reach things hop over boards/objects (clearHop/hopTo) instead
@@ -109,15 +115,15 @@ import { CUP, DIE_SIZE } from './dice.js';
 const SPOT_KO = { glass: '술잔', bottle: '술병', cigarette_pack: '담뱃갑', lighter: '라이터', notebook: '수첩', clock: '시계' };   // v1.12.0 + 시계
 const ITEM_INFO = {
   device_detector: ['탐지기', '밝혀내기 — 내가 먼저 내고 진 판마다(계속 쓸 수 있음), 상대 나무판 물건 하나를 골라 검사합니다. 진짜 속임수면 그 판은 무효(같은 판 다시)이고 상대는 그 뒤로 그 포인트로 속임수를 못 씁니다.'],
-  magnifier: ['돋보기', '집중조사 — 내가 먼저 낼 때(카드 고르기 전) 상대 나무판 한 칸을 지켜봅니다. 그 칸에 「!」가 뜨면 진짜 속임수인지 딴짓인지 바로 압니다.'],
+  magnifier: ['돋보기', '집중조사 — 내가 먼저 낼 때(카드 고르기 전) 상대 나무판 한 칸을 지켜봅니다. 그 칸에 빨간 테두리가 깜박이면 진짜 속임수인지 딴짓인지 바로 압니다.'],
   polygraph: ['거짓말탐지기', '손을 얹게 해 묻습니다 — 내가 먼저 내고 진 판에, 상대가 이번 판 속임수를 썼는지만 알려 줍니다. 램프 초록 = 안 씀 · 빨강 = 씀.'],
   short_circuiter: ['합선기', '바꿔치기 — 내가 먼저 낼 때, 최종 확인될 카드를 먼저 고르고 다른 종류의 카드를 냅니다. 결과 직전 불이 꺼지며 바뀝니다.'],
   short_circuiter_dice: ['합선기', '바꿔치기 — 내가 먼저 굴릴 때(굴리기 전), 상대가 엿보면 보일 가짜 결과를 고릅니다: 약하게 1·2 / 강하게 6·6. 결과 직전 불이 꺼지며 진짜 주사위로 돌아옵니다.'],
   signal_blocker: ['전파차단기', '속임수 사용금지 — 내가 먼저 낼 때, 이번 판 상대의 속임수·시선 끌기를 막습니다 (딴짓은 됨).'],
   taser: ['테이저건', '행동 제한 — 맞은 상대는 2턴(이번 판 + 다음 판) 동안 속임수·딴짓·아이템 사용을 합쳐 2번만 할 수 있습니다.'],
-  alarm_switch: ['경보 스위치', '시선끌기 — 내가 나중에 낼 때 누르면 상대가 뒤를 돌아봅니다. 그동안 속임수·딴짓·1회용 속임수는 「!」 표시 없이 씁니다. 다시 누르면 경보기 끄기.'],
-  alarm_switch_dice: ['경보 스위치', '시선끌기 — 내가 나중에 굴릴 때, 「!」 표시 없이 속임수를 씁니다 (상대 주사위를 봄).'],
-  magnifier_dice: ['돋보기', '집중조사 — 내가 먼저 굴릴 때(굴리기 전) 상대 나무판 한 칸을 지켜봅니다. 그 칸에 「!」가 뜨면 진짜 속임수인지 딴짓인지 바로 압니다.'],
+  alarm_switch: ['경보 스위치', '시선끌기 — 내가 나중에 낼 때 누르면 상대가 뒤를 돌아봅니다. 그동안 속임수·딴짓·1회용 속임수는 빨간 테두리 없이 씁니다. 다시 누르면 경보기 끄기.'],
+  alarm_switch_dice: ['경보 스위치', '시선끌기 — 내가 나중에 굴릴 때, 빨간 테두리 없이 속임수를 씁니다 (상대 주사위를 봄).'],
+  magnifier_dice: ['돋보기', '집중조사 — 내가 먼저 굴릴 때(굴리기 전) 상대 나무판 한 칸을 지켜봅니다. 그 칸에 빨간 테두리가 깜박이면 진짜 속임수인지 딴짓인지 바로 압니다.'],
   signal_blocker_dice: ['전파차단기', '속임수 사용금지 — 내가 먼저 굴릴 때, 이번 판 상대의 속임수·시선 끌기를 막습니다 (딴짓은 됨).'],
   block_sticker_dice: ['탐지 차단 스티커', '1곳 탐지 금지 — 내가 나중에 굴릴 때 내 나무판 한 칸에 붙입니다. 이번 판 그 칸은 탐지기로 검사해도 아무것도 안 나옵니다. 스티커는 제자리에 남고, 어디에 붙였는지는 드러나지 않습니다.'],
   remote_dice: ['리모컨', '속임수 포인트 위치 리셋 — 내가 나중에 굴릴 때(속임수 전) 내 포인트를 다른 칸으로 무작위로 옮깁니다. 들킨 포인트도 풀립니다. 상대 돋보기가 지켜보는 판에는 못 씁니다.'],
@@ -267,6 +273,11 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
       if (ms.length) { const cx = (bb.min.x + bb.max.x) / 2, yB = Math.max(bb.min.y + 0.008, (bb.min.y + bb.max.y) / 2 - 0.0425);
         c.bang.position.copy(table.worldToLocal(new THREE.Vector3(cx, yB, bb.max.z + 0.015))); }
       else c.bang.position.set(s.position[0], s.base_y + 0.01, s.position[2] + 0.05); c.bang.userData.y0 = c.bang.position.y; c.bang.visible = false; table.add(c.bang);
+      // v1.18.0 (user "느낌표는 띄우지말고 빨간 테두리 깜박이는걸로 변경해 그리고 내가 딴짓, 속임수할 때는 표시안돼 수정해"): the sprite
+      //   is never drawn any more (c.bang.visible only keeps the "marked this turn" state); the object itself gets a RED outline that
+      //   blinks on/off (outlines() → post.js red group) — the same outline whoever made the mark, so my own 딴짓 / 속임수 shows too
+      //   (my sprite sat low in front of my own objects and was hidden from my seat)
+      c.bang.material.visible = false;
       cells.push(c);
       for (const m of [c.hit, ...ms]) { hitList.push(m); hitInfo.set(m, { kind: 'cell', cell: c }); }
     } else if (s.prop) {
@@ -331,6 +342,40 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   // v1.16.0 anchor = above the checked object (where the view is) — the paddle in my hand sits below the seat view's bottom edge
   //   (measured: word at y 1.27 z 0.67, camera looking at the opponent table → off screen). If the point is still outside the
   //   view when it shows, the word floats 0.9 m in front of the camera instead (log place=camera_front).
+  // v1.18.0 a dark readout panel with the coloured word on the detector's paddle face (the rod above the grip). The panel lies on the
+  //   face's broad side that looks at the camera, its long edge along the paddle, text left → right on screen; height = the face's
+  //   width, but at least 3.5 % of the camera distance so it stays readable (it may then reach past the paddle's edges)
+  function rodWord(ms, text, col) {
+    const face = ms.find(o => /paddle_face/.test(o.name)) || ms[0]; if (!face?.geometry) return null;
+    face.geometry.computeBoundingBox(); const gb = face.geometry.boundingBox, sz = gb.getSize(V3(0, 0, 0)), ctr = gb.getCenter(V3(0, 0, 0));
+    const [thin, a1, a2] = ['x', 'y', 'z'].sort((a, b) => sz[a] - sz[b]), U = (a) => V3(+(a === 'x'), +(a === 'y'), +(a === 'z'));
+    face.updateMatrixWorld(true);
+    const pr = (v) => face.localToWorld(v.clone()).project(cam), c0 = pr(ctr);
+    const scr = (a) => { const q = pr(ctr.clone().addScaledVector(U(a), sz[a] / 2)); return { dx: q.x - c0.x, dy: q.y - c0.y }; };
+    // text runs along the broad-side axis that looks most horizontal on screen (the paddle often stands upright)
+    const s1 = scr(a1), s2 = scr(a2), hAx = Math.abs(s1.dx) / (Math.abs(s1.dy) + 1e-6) >= Math.abs(s2.dx) / (Math.abs(s2.dy) + 1e-6) ? a1 : a2, vAx = hAx === a1 ? a2 : a1;
+    let X = U(hAx), Y = U(vAx), Z = X.clone().cross(Y);
+    if (face.worldToLocal(cam.position.clone()).sub(ctr).dot(Z) < 0) { Y.negate(); Z.negate(); }   // the side facing the camera
+    if (pr(ctr.clone().addScaledVector(X, sz[hAx] / 2)).x < c0.x) { X.negate(); Y.negate(); }   // reads left → right (Z kept)
+    const ws = face.getWorldScale(V3(0, 0, 0)).x || 1, dist = face.localToWorld(ctr.clone()).distanceTo(cam.position);
+    const lines = text.includes(' ') ? text.split(' ') : [text];
+    const c = document.createElement('canvas'), x = c.getContext('2d'), F = 120, LH = F * 1.02;
+    x.font = `900 ${F}px Impact, "Arial Black", sans-serif`; const tw = Math.max(...lines.map(l => x.measureText(l).width));
+    c.width = Math.ceil(tw + 50); c.height = Math.ceil(LH * lines.length + 30);
+    x.fillStyle = 'rgba(6,6,6,0.9)'; x.fillRect(0, 0, c.width, c.height);
+    x.font = `900 ${F}px Impact, "Arial Black", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = col; x.shadowColor = col; x.shadowBlur = 22;
+    lines.forEach((l, i) => x.fillText(l, c.width / 2, 15 + LH * (i + 0.5)));
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide });
+    // height: the paddle face's extent across the text, but each line at least 3 % of the camera distance (readable); it may reach past the edges
+    const hL = Math.max(sz[vAx] * 0.9, lines.length * dist * 0.03 / ws), wL = hL * c.width / c.height;   // local units of the face
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); pl.name = 'detector_rod_word'; pl.renderOrder = 6;
+    pl.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); pl.scale.set(wL, hL, 1);
+    pl.position.copy(ctr).addScaledVector(Z, sz[thin] / 2 + 0.0015 / ws); face.add(pl);
+    log('GAME', { step: 'detector_word', text, colour: col, place: 'on the rod (paddle face)', panel_m: `${(wL * ws).toFixed(3)}x${(hL * ws).toFixed(3)}`, paddle_face_m: `${(sz[a2] * ws).toFixed(3)}x${(sz[a1] * ws).toFixed(3)}`,
+      text_axis: hAx === a2 ? 'paddle length' : 'paddle width', lines: lines.length, cam_dist_m: +dist.toFixed(2), at: face.localToWorld(ctr.clone()).toArray().map(v => +v.toFixed(2)).join(','), was: 'v1.17 floating word above the checked object' });
+    return { fade(k) { mat.opacity = Math.max(0, Math.min(1, 1 - k)); }, remove() { face.remove(pl); tex.dispose(); mat.dispose(); pl.geometry.dispose(); } };
+  }
   async function detectorGlow(it, hit, sec = 1.6, anchor = null) {
     S('detector_hit', { hit: !!hit });   // v1.15.0 탐지기 결과음 (high alarm = cheat, low = clean)
     const ms = (it?.meshes || []).filter(o => /_paddle/.test(o.name)); if (!ms.length) return sleep(sec);
@@ -339,17 +384,14 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     for (const o of ms) { const gm = o.userData.glowMat; gm.color.copy(col).multiplyScalar(0.3); gm.emissive.copy(col); gm.emissiveIntensity = 0; gm.toneMapped = false; gm.map = null; gm.needsUpdate = true; o.material = gm; }   // untoned, no image: a saturated lamp colour
     log('GAME', { step: 'detector_rod', seat: it.seat === 0 ? 'me' : 'opponent', colour: hit ? 'red (cheat)' : 'green (clean)', meshes: ms.map(o => o.name.replace(/^.*device_detector_/, '')).join('/') });
     const word = hit ? 'CHEAT DETECTED' : 'CLEAN', wcol = hit ? '#ff2414' : '#2cff5c';
-    let place = anchor ? 'object' : 'paddle', h = it.seat === 0 ? 0.075 : 0.1;
-    let at = anchor ? anchor.clone() : (() => { const bb = boxOf(ms); return bb.getCenter(V3(0, 0, 0)).setY(bb.max.y + 0.05); })();
-    if (cam) { const n = at.clone().project(cam); if (!(Math.abs(n.x) < 0.85 && n.y > -0.8 && n.y < 0.85 && n.z < 1)) {
-      const f = V3(0, 0, -1).applyQuaternion(cam.quaternion), u = V3(0, 1, 0).applyQuaternion(cam.quaternion);
-      at = cam.position.clone().addScaledVector(f, 0.9).addScaledVector(u, 0.06); place = 'camera_front'; h = 0.07; } }
-    if (place !== 'camera_front' && cam) h = Math.min(0.26, Math.max(h, cam.position.distanceTo(at) * 0.06));   // v1.17.0 readable at any distance (was 0.075 m ≈ 17 px at 3 m)
-    resultWord.show(word, wcol, at, h);
-    log('GAME', { step: 'detector_word', seat: it.seat === 0 ? 'me' : 'opponent', text: word, colour: wcol, place, height_m: +h.toFixed(3), at: at.toArray().map(v => +v.toFixed(2)).join(',') });
-    await tween(0.25, k => { for (const o of ms) o.material.emissiveIntensity = 0.95 * k; });
+    void anchor;   // v1.18.0 no word over the object any more
+    // v1.18.0 (user "탐지기 결과 텍스트를 탐지 막대기(손잡이 위에 있는)에 표시하라고 물건이 아니라"): the word is a panel ON the paddle
+    //   face (child of it — it moves with the rod), turned to the camera side of the paddle and to read left → right
+    const lab = rodWord(ms, word, wcol);
+    await tween(0.25, k => { for (const o of ms) o.material.emissiveIntensity = 0.95 * k; lab?.fade(1 - k); });
     await sleep(sec);
-    await tween(0.35, k => { for (const o of ms) o.material.emissiveIntensity = 0.95 * (1 - k); resultWord.fade(k); });
+    await tween(0.35, k => { for (const o of ms) o.material.emissiveIntensity = 0.95 * (1 - k); lab?.fade(k); });
+    lab?.remove();
     for (const o of ms) o.material = o.userData.mat0;
   }
   const boardBox = (seat) => new THREE.Box3().setFromObject(W.root.getObjectByName((seat === 0 ? 'player' : 'opponent') + '_board_wood') || W.root.getObjectByName((seat === 0 ? 'player' : 'opponent') + '_board'));
@@ -358,7 +400,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   // the GLB rack is hidden; each type's card meshes are laid flat (my cards face up, the opponent's face down) in their pit, with
   // 2 copies under them — the stack shows how many of that type are left (top card = the click target).
   const PIT = W.compact || { pits: [], floorY: top };
-  const CARD_T = layout.table.card_size[2], LAY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+  const CARD_K = PIT.cardScale ?? 1, CARD_T = layout.table.card_size[2], LAY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   const racks = [0, 1].map(seat => {
     const owner = seat === 0 ? 'player' : 'opponent';
     const g = new THREE.Group(); g.name = `${owner}_card_pits`; table.add(g);
@@ -370,11 +412,10 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
       const top0 = new THREE.Group(); top0.name = `${owner}_${CARD_KEYS[i]}_stack_top`; g.add(top0); top0.position.copy(table.worldToLocal(bb.getCenter(new THREE.Vector3()))); top0.updateMatrixWorld(true);
       for (const o of ms) top0.attach(o);
       top0.quaternion.premultiply(LAY);   // standing → lying (world X turn: the player's face goes up, the opponent's back goes up)
-      // v1.16.0 (user "가위바위보 카드 놓는곳을 … 전광판으로 하고 결과 카드 부분도 파서 거기에 카드를 놓자"): the stacks lie in the RESULT
-      //   pit (tablefit.js resultPits) side by side — left / centre / right by the old pit's side — not in the edge slot any more
-      const rp = (PIT.resultPits || []).find(q => q.owner === owner);
-      const side = pit ? Math.sign(Math.round(pit.x * 100)) : i - 1, gapX = layout.table.card_size[0] + 0.03;
-      const at = rp ? new THREE.Vector3(rp.x + side * gapX, rp.floorY, rp.z) : pit ? new THREE.Vector3(pit.x, PIT.floorY, pit.z) : top0.position.clone();
+      top0.scale.setScalar(CARD_K);   // v1.18.0 cards × compact.card_scale (room for the result pit and the LED board)
+      // v1.16.0 the stacks lay in the result pit · v1.18.0 (user "카드랑 전광판 위치 변경"): back in the edge slot (tablefit.js pits),
+      //   the LED board moved to the old result place and the result pit holds only the chosen card
+      const at = pit ? new THREE.Vector3(pit.x, PIT.floorY, pit.z) : top0.position.clone();
       const layers = [top0];
       for (let k = 1; k < 3; k++) { const c = top0.clone(true); c.name = `${owner}_${CARD_KEYS[i]}_stack_${k}`; c.rotation.y += (k % 2 ? 1 : -1) * 0.03 * k; g.add(c); layers.push(c); }
       return { at, layers };
@@ -382,7 +423,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     for (const [i, ms] of cards.entries()) for (const m of ms) { hitList.push(m); hitInfo.set(m, { kind: 'card', seat, card: i }); }
     return { seat, g, rack, cards, stacks, up: 1, centre: new THREE.Vector3(), pit: (PIT.resultPits || []).find(q => q.owner === owner) || null };
   });
-  log('BUILD', { step: 'cards_in_result_pits', pits: racks.filter(r => r.pit).length, floor_y: racks[0].pit?.floorY ?? '-', stacks_x: racks[0].stacks.map(st => +st.at.x.toFixed(3)).join('/'), z: racks.map(r => +(r.stacks[0]?.at.z ?? 0).toFixed(2)).join('/') });
+  log('BUILD', { step: 'cards_in_slot', card_scale: CARD_K, card_m: `${(layout.table.card_size[0] * CARD_K).toFixed(3)}x${(layout.table.card_size[1] * CARD_K).toFixed(3)}`, slot_floor_y: +PIT.floorY.toFixed(3), result_pit: racks[0].pit ? `${racks[0].pit.w.toFixed(3)}x${racks[0].pit.d.toFixed(3)} at z ±${Math.abs(racks[0].pit.z).toFixed(2)}` : '-', was: 'v1.16 3 stacks in the result pit', stacks_x: racks[0].stacks.map(st => +st.at.x.toFixed(3)).join('/'), z: racks.map(r => +(r.stacks[0]?.at.z ?? 0).toFixed(2)).join('/') });
   const lifts = new Map();   // v1.11.0 hover lifts: thing → { meshes, cur, want, card, cup } (see liftStep)
   let pendingCard = [-1, -1];   // a played card leaves its stack until the round settles (a draw puts it back)
   function syncCards() {
@@ -399,7 +440,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   // v1.8.0 합선기 card borders (user "카드 테두리 파란색으로 나왔다 안나왔다로 표시하고 선택한 카드 테두리 빨간색으로 표시해"):
   //   while choosing the real card my 3 stacks get a breathing blue border; the chosen one keeps a steady red border until the round ends
   const cardFrames = racks[0].stacks.map((st, i) => {
-    const cs = layout.table.card_size, w = cs[0] + 0.016, d = cs[1] + 0.016, lw = 0.008;
+    const cs = layout.table.card_size, w = cs[0] * CARD_K + 0.016, d = cs[1] * CARD_K + 0.016, lw = 0.008;
     const mat = new THREE.MeshBasicMaterial({ color: '#3aa0ff', transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
     const g = new THREE.Group(); g.name = `player_${CARD_KEYS[i]}_swap_frame`; g.visible = false;
     for (const [px, pz, sx, sz] of [[-w / 2, 0, lw, d + lw], [w / 2, 0, lw, d + lw], [0, -d / 2, w, lw], [0, d / 2, w, lw]]) {
@@ -420,7 +461,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   function sinkStep(dt) {
     for (const r of racks) { if (r.sink === r.sinkWant) continue;
       r.sink = r.sink < r.sinkWant ? Math.min(r.sinkWant, r.sink + SINK_RATE * dt) : Math.max(r.sinkWant, r.sink - SINK_RATE * dt); syncCards();
-      if (r.sink === r.sinkWant) log('GAME', { step: 'cards_sink', seat: r.seat === 0 ? 'me' : 'opponent', state: r.sink ? 'under the table' : 'up in the result pit', depth_m: +(r.sink * SINK_DEPTH).toFixed(3) }); }
+      if (r.sink === r.sinkWant) log('GAME', { step: 'cards_sink', seat: r.seat === 0 ? 'me' : 'opponent', state: r.sink ? 'under the table' : 'up in the slot', depth_m: +(r.sink * SINK_DEPTH).toFixed(3) }); }
   }
   // v1.14.0 (user "파인 공간에서 카드와 맞닿아있고 내 시점에서 보이는 세로면 면에 전광판으로 턴 표시"): an LED dot-matrix board on the inner
   //   wall of my card slot (the vertical face the cards touch, facing me). Two lines: big = whose turn, small = what to do.
@@ -430,8 +471,14 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   //   The opponent's slot gets the same board mirrored (it faces the opponent). Turn colours as before.
   const turnLed = (() => {
     const sl = PIT.slot; if (!sl) { log('BUILD', { step: 'led_board', result: 'no card slot', next: 'turn shown in the HUD only' }, 'WARNING'); return null; }
-    const w = sl.xb - sl.xa - 0.04, yHi = top - 0.012, yLo = PIT.floorY + 0.03, run = 0.4, h = Math.hypot(run, yHi - yLo);
-    const COLS = 220, ROWS = Math.round(COLS * h / w), PX = 7;
+    // v1.18.0 (user "카드랑 전광판 위치 변경하고 전광판을 각도를 세우고 크기는 줄이자 결과 카드 놓을 공간 마련해야하니까"): the board
+    //   leaves the card slot (the cards are back there) and stands on the felt between the one-card result pit and the slot lip,
+    //   leaning back 65° from the table (was 25°, lying in the slot) and smaller (0.50 × 0.12 m, was 0.83 × 0.44): its foot 2 cm in
+    //   front of the slot lip, a back strut holds it; two columns — left: whose turn / what to do, right: what the pointer is on
+    const rpZ = PIT.resultPits?.[0] ? Math.abs(PIT.resultPits[0].z) + PIT.resultPits[0].d / 2 : 0.35;
+    const TILT = 65 * Math.PI / 180, w = 0.5, h = 0.12, feltY = top + 0.012, zFoot = Math.max(rpZ + h * Math.cos(TILT) + 0.04, sl.zIn - 0.06);
+    const run = h * Math.cos(TILT), rise = h * Math.sin(TILT), yLo = feltY, yHi = feltY + rise;
+    const COLS = 300, ROWS = Math.round(COLS * h / w), PX = 6;
     const cv = document.createElement('canvas'); cv.width = COLS * PX; cv.height = ROWS * PX; const cx = cv.getContext('2d');
     const lo = document.createElement('canvas'); lo.width = COLS; lo.height = ROWS; const lx = lo.getContext('2d', { willReadFrequently: true });
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
@@ -441,10 +488,14 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
       const bez = new THREE.Mesh(new THREE.BoxGeometry(w + 0.03, h + 0.03, 0.012), new THREE.MeshStandardMaterial({ color: '#0b0a09', roughness: 0.55, metalness: 0.5 }));
       bez.position.z = -0.007; bez.name = g.name + '_bezel';
       const scr = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); scr.name = g.name + '_screen'; scr.renderOrder = 2;
-      g.add(bez, scr); table.add(g);
-      const zA = side * (sl.zIn + 0.012), zB = side * (sl.zIn + 0.012 + run);
-      g.position.set((sl.xa + sl.xb) / 2, (yHi + yLo) / 2, (zA + zB) / 2);
-      const n = new THREE.Vector3(0, run, side * (yHi - yLo)).normalize();   // up and towards that seat
+      // a back strut from the board's top edge down to the felt (behind the bezel)
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(w * 0.6, 0.008, Math.hypot(0.05, rise)), bez.material); strut.name = g.name + '_strut'; strut.castShadow = true;
+      g.add(bez, scr); table.add(g, strut);
+      const zA = side * zFoot, zB = side * (zFoot - run);   // foot (toward that seat) → top edge (toward the centre): leans back
+      g.position.set((sl.xa + sl.xb) / 2, (yHi + yLo) / 2 + 0.008, (zA + zB) / 2);
+      const n = new THREE.Vector3(0, run, side * rise).normalize();   // up and towards that seat
+      { const T = new THREE.Vector3(g.position.x, yHi, side * (zFoot - run - 0.01)), B = new THREE.Vector3(g.position.x, feltY, side * (zFoot - run - 0.06));   // top-back edge → felt behind
+        strut.position.copy(T).add(B).multiplyScalar(0.5); strut.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), T.clone().sub(B).normalize()); }
       table.updateMatrixWorld(true); const wc = table.localToWorld(g.position.clone()); g.lookAt(wc.add(n));
       return g;
     });
@@ -454,19 +505,19 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     const wrap = (text, font, maxW, lines) => { lx.font = font; const out = []; let line = '';
       for (const ch of [...String(text || '')]) { const t2 = line + ch; if (lx.measureText(t2).width > maxW && line) { out.push(line); line = ch.trimStart(); if (out.length === lines) break; } else line = t2; }
       if (out.length < lines && line) out.push(line); if (out.length === lines && lx.measureText(out[lines - 1]).width > maxW - 4) out[lines - 1] = out[lines - 1].slice(0, -1) + '…'; return out; };
-    function draw() {
-      const col = new THREE.Color(COLOR[cur.state] || '#ffb21e'), infoCol = '#ffd27a';
+    function draw() {   // v1.18.0 two columns on the wide, short board
+      const col = new THREE.Color(COLOR[cur.state] || '#ffb21e'), infoCol = '#ffd27a', LW = Math.round(COLS * 0.42), RX = LW + 6, RW = COLS - RX - 4;
       lx.clearRect(0, 0, COLS, ROWS); lx.textAlign = 'center'; lx.textBaseline = 'middle';
       lx.fillStyle = '#' + col.getHexString();
-      lx.font = `900 ${Math.round(ROWS * 0.2)}px sans-serif`; lx.fillText(cur.a, COLS / 2, ROWS * 0.14, COLS - 8);
-      lx.font = `700 ${Math.round(ROWS * 0.12)}px sans-serif`; lx.fillText(cur.b, COLS / 2, ROWS * 0.33, COLS - 8);
-      lx.fillRect(6, Math.round(ROWS * 0.44), COLS - 12, 1);
-      lx.fillStyle = infoCol;
+      lx.font = `900 ${Math.round(ROWS * 0.36)}px sans-serif`; lx.fillText(cur.a, LW / 2, ROWS * 0.3, LW - 6);
+      lx.font = `700 ${Math.round(ROWS * 0.19)}px sans-serif`; lx.fillText(cur.b, LW / 2, ROWS * 0.74, LW - 6);
+      lx.fillRect(LW, 4, 1, ROWS - 8);
+      lx.fillStyle = infoCol; lx.textAlign = 'left';
       if (info) {
-        lx.font = `800 ${Math.round(ROWS * 0.12)}px sans-serif`; lx.fillText(info.title, COLS / 2, ROWS * 0.55, COLS - 8);
-        const body = wrap(info.body, `600 ${Math.round(ROWS * 0.095)}px sans-serif`, COLS - 10, 3);
-        body.forEach((ln, k) => lx.fillText(ln, COLS / 2, ROWS * (0.69 + k * 0.12), COLS - 8));
-      } else { lx.font = `600 ${Math.round(ROWS * 0.09)}px sans-serif`; lx.fillText('아이템·물건에 마우스를 올리면 여기에 설명이 나옵니다', COLS / 2, ROWS * 0.7, COLS - 8); }
+        lx.font = `800 ${Math.round(ROWS * 0.2)}px sans-serif`; lx.fillText(info.title, RX, ROWS * 0.16, RW);
+        const body = wrap(info.body, `600 ${Math.round(ROWS * 0.15)}px sans-serif`, RW, 4);
+        body.forEach((ln, k) => lx.fillText(ln, RX, ROWS * (0.38 + k * 0.19), RW));
+      } else { lx.font = `600 ${Math.round(ROWS * 0.16)}px sans-serif`; lx.fillText('아이템·물건에 마우스를', RX, ROWS * 0.36, RW); lx.fillText('올리면 설명이 나옵니다', RX, ROWS * 0.62, RW); }
       const px = lx.getImageData(0, 0, COLS, ROWS).data;
       cx.fillStyle = '#050404'; cx.fillRect(0, 0, cv.width, cv.height);
       const off = '#' + col.clone().multiplyScalar(0.09).getHexString();
@@ -478,7 +529,9 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
       tex.needsUpdate = true; glow.color.copy(col); glow.intensity = 0.18;
       return lit;
     }
-    log('BUILD', { step: 'led_board', where: 'card slots (both seats), sloping towards each seat', size_m: `${w.toFixed(3)}x${h.toFixed(3)}`, tilt_deg: +(Math.atan2(yHi - yLo, run) * 180 / Math.PI).toFixed(1), dots: `${COLS}x${ROWS}`, was: 'v1.14 small wall LED + cards in the slot' });
+    { const E = new THREE.Vector3(...(actors.seatEye || [0, 2.18, 2.17])), k = (yHi + 0.008 - top) / (E.y - top), zt = (zFoot - run - k * E.z) / (1 - k);   // my result card hidden behind my board from my seat: |z| > zt
+      log('BUILD', { step: 'led_board', where: 'on the felt between the result pit and the card slot (both seats), leaning back toward each seat', size_m: `${w.toFixed(3)}x${h.toFixed(3)}`, tilt_deg: 65, height_m: +(rise + 0.008).toFixed(3),
+        foot_z: +zFoot.toFixed(3), top_edge_z: +(zFoot - run).toFixed(3), result_pit_outer_z: +rpZ.toFixed(3), my_card_hidden_beyond_z: +zt.toFixed(3), dots: `${COLS}x${ROWS}`, layout: '2 columns (turn | info)', was: 'v1.16 0.83×0.44 m lying 25° in the card slot' }); }
     return {
       g: boards[0], mat,
       set(state, a, b) { if (cur.state === state && cur.a === a && cur.b === b) return; cur = { state, a, b }; const lit = draw();
@@ -905,7 +958,9 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   }
   // v1.14.0 my own scenes always play in my normal view (the opponent-turn view steps aside while one runs)
   let myScene = 0;
-  async function itemScene(skill, seat, ev) { const sv = seat === 0 || skill === 'bluff_limit'; if (sv) myScene++; try { return await itemSceneRun(skill, seat, ev); } finally { if (sv) myScene--; } }   // v1.17.0 the opponent's taser too (normal view)
+  // v1.18.0 (user "돋보기는 사용하면 시점 전환하지마"): the magnifier scene no longer forces the seat view — the view stays where it is
+  //   (whole table on my turn, the opponent half on its turn) while the magnifier walks to its place
+  async function itemScene(skill, seat, ev) { const sv = (seat === 0 && skill !== 'magnify') || skill === 'bluff_limit'; if (skill === 'magnify') log('CAMERA', { step: 'magnifier_view', seat: seat === 0 ? 'me' : 'opponent', view: 'kept (' + (flow || '-') + ')', why: 'no view switch for the magnifier' }); if (sv) myScene++; try { return await itemSceneRun(skill, seat, ev); } finally { if (sv) myScene--; } }   // v1.17.0 the opponent's taser too (normal view)
   async function objectScene(seat, spot) { if (seat === 0) myScene++; try { return await objectSceneRun(seat, spot); } finally { if (seat === 0) myScene--; } }
   async function itemSceneRun(skill, seat, ev) {
     const it = itemOf(seat, skill === 'attention_item' ? 'attention' : skill);
@@ -1305,7 +1360,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     // clone in stand pose: attach keeps world transform
     for (const o of src) { const cl = o.clone(); cl.visible = true; noOutline(cl); o.parent.add(cl); cl.updateMatrixWorld(true); g.attach(cl); o.parent.remove(cl); }
     pendingCard[seat] = card; syncCards();   // leaves its stack
-    const rs = layout.result_slots.find(x => x.id === (seat === 0 ? 'player_result' : 'opponent_result'));
+    const rs = layout.result_slots.find(x => x.id === (seat === 0 ? 'player_result' : 'opponent_result'));   // v1.18.0 follows the one-card pit (tablefit.js)
     const to = new THREE.Vector3(rs.position[0], rs.position[1] + 0.006, rs.position[2]);
     const p0 = g.position.clone();
     const p = { seat, card, g, stand, angle: a0, a0 };
@@ -1316,9 +1371,14 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     //   lands on the pit floor, then rises like a lift to the table top at the result spot
     r.sinkWant = 1;
     if (!r.pit) return tween(0.5, k => { g.position.lerpVectors(p0, to, k); g.position.y += Math.sin(k * Math.PI) * 0.12; p.setAngle(a0 + (Math.PI / 2 - a0) * k); }).then(() => p);
-    const low = new THREE.Vector3(r.pit.x, r.pit.floorY + CARD_T * 0.5 + 0.001, r.pit.z);
-    log('GAME', { step: 'card_to_pit_centre', seat: seat === 0 ? 'me' : 'opponent', card: CARD_NAMES[card], others: 'sink', then: `rise ${(to.y - low.y).toFixed(3)} m to the table` });
-    return tween(0.5, k => { g.position.lerpVectors(p0, low, k); g.position.y += Math.sin(k * Math.PI) * 0.1; p.setAngle(a0 + (Math.PI / 2 - a0) * k); })
+    // v1.18.0 the card starts in the edge slot (cards back there): straight up out of the slot, over the LED board (its top is
+    //   ≈ 13 cm above the table → the card passes 18 cm up), turning face down, then down into the one-card result pit, then the lift
+    const low = new THREE.Vector3(r.pit.x, r.pit.floorY + CARD_T * 0.5 + 0.001, r.pit.z), HI = top + 0.18;
+    const up = p0.clone().setY(HI), over = low.clone().setY(HI);
+    log('GAME', { step: 'card_to_pit_centre', seat: seat === 0 ? 'me' : 'opponent', card: CARD_NAMES[card], from: 'edge slot', path: `up to y ${HI.toFixed(2)} (over the LED board) → result pit z ${low.z.toFixed(2)}`, others: 'sink', then: `rise ${(to.y - low.y).toFixed(3)} m to the table` });
+    return tween(0.22, k => { g.position.lerpVectors(p0, up, k * (2 - k)); })
+      .then(() => tween(0.42, k => { g.position.lerpVectors(up, over, k); g.position.y += Math.sin(k * Math.PI) * 0.03; p.setAngle(a0 + (Math.PI / 2 - a0) * k); }))
+      .then(() => tween(0.28, k => { g.position.lerpVectors(over, low, k * k); }))
       .then(() => sleep(0.12)).then(() => tween(0.75, k => { g.position.lerpVectors(low, to, k); }))
       .then(() => { log('GAME', { step: 'card_risen', seat: seat === 0 ? 'me' : 'opponent', y: +g.position.y.toFixed(3), face: 'down' }); return p; });
   }
@@ -1415,19 +1475,19 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
           log('GAME', { step: 'alarm_off', seat: ev.seat === 0 ? 'me' : 'opponent', why: ev.why, face: 'back to the front' });
           if (ev.why === 'off') N('경보기를 껐습니다 — 상대가 다시 봅니다', 'info'); }
       }); break;
-      case 'mark_unseen': enqueue(async () => { await objectScene(ev.seat, ev.spot); if (ev.seat === 0) N(`상대가 뒤를 보는 사이 — ${ev.why === 'bluff' ? '딴짓' : '속임수'}에 「!」가 뜨지 않았습니다`, 'good');   // v1.15.0
+      case 'mark_unseen': enqueue(async () => { await objectScene(ev.seat, ev.spot); if (ev.seat === 0) N(`상대가 뒤를 보는 사이 — ${ev.why === 'bluff' ? '딴짓' : '속임수'}에 빨간 테두리가 뜨지 않았습니다`, 'good');   // v1.15.0
         log('GAME', { step: 'mark_unseen', seat: ev.seat === 0 ? 'me' : 'opponent', spot: SN(ev.spot), why: ev.why, bang: 'none (alarm ringing)' }); }); break;
       case 'mark': enqueue(async () => { const c = cellAt(ev.seat, ev.spot); await objectScene(ev.seat, ev.spot); c.bang.visible = true; c.bang.userData.t0 = now; await sleep(0.25); }); break;
       case 'cheat': enqueue(async () => {
         if (ev.way === 'attention') { await itemScene('attention', ev.seat, ev); markUsed(itemOf(ev.seat, 'attention')); }   // the AI's one-step 시선 끌기
-        if (ev.quiet && ev.seat === 0) N('상대가 뒤를 보는 사이 — 「!」 없이 속임수', 'good');
+        if (ev.quiet && ev.seat === 0) N('상대가 뒤를 보는 사이 — 빨간 테두리 없이 속임수', 'good');
         if (ev.way === 'oneshot' && ev.seat === 0) { N(`1회용 속임수 — 이번 턴 내 ${J(SN(m.oneshot_spot), '이', '가')} 임시 포인트 (경기당 1번)`, 'good'); drawCells(); log('GAME', { step: 'oneshot_mark', spot: SN(m.oneshot_spot), look: 'red square border' }); }
         if (ev.seat === 0 && gameMode === 'dice') { peek = ev.card; hud.peek(ev.card); N(`엿봤습니다 — 상대 주사위: ${DICE.label(ev.card)}`, 'good'); await peekCup(1); }
         else if (ev.seat === 0) { peek = ev.card; hud.peek(ev.card); N(`엿봤습니다 — 상대 카드: ${CARD_NAMES[ev.card]}`, 'good'); log('GAME', { step: 'peek', seat: 'me', card_lift: 'none (v1.15.0 — the card stays face down, the peek shows in the HUD only)' }); await sleep(0.6); }   // v1.15.0 (user "엿볼때 카드 들추는 연출 넣지마 그냥 냅둬")
         else if (ev.way === 'attention') N('경보가 울렸습니다 — 상대가 시선을 돌린 틈에 뭔가 했습니다', 'warn');
       }); break;
       case 'magnify_hit': enqueue(async () => {
-        if (ev.by === 0) { cellAt(1, ev.spot).memo = ev.real ? 'point' : 'clear'; N(`돋보기: 상대 ${SN(ev.spot)}의 「!」 = ${ev.real ? '진짜 속임수!' : '딴짓'}`, ev.real ? 'good' : 'info'); }
+        if (ev.by === 0) { cellAt(1, ev.spot).memo = ev.real ? 'point' : 'clear'; N(`돋보기: 상대 ${SN(ev.spot)}의 빨간 테두리 = ${ev.real ? '진짜 속임수!' : '딴짓'}`, ev.real ? 'good' : 'info'); }
         else N(`상대 돋보기가 내 ${J(SN(ev.spot), '을', '를')} 봤습니다 (${ev.real ? '진짜' : '딴짓'})`, ev.real ? 'bad' : 'info');
         await inspected(cellAt(1 - ev.by, ev.spot), ev.real, ev.by);
       }); break;
@@ -1645,7 +1705,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     const can = it.act && it.act !== 'memo' ? (it.w === '' ? '지금 클릭해서 사용' : '지금은 못 함 — ' + why(it.w)) : '';
     if (h.kind === 'item') {
       const [name, desc] = ITEM_INFO[h.item.prop + (m.dice && ITEM_INFO[h.item.prop + '_dice'] ? '_dice' : '')] || [h.item.prop, ''];
-      if (it.act === 'alarm_off') return { title: '경보기 끄기', body: '상대가 뒤를 보고 있습니다 — 그동안 속임수·딴짓은 「!」가 뜨지 않습니다. 누르면 경보를 끕니다.', foot: can };
+      if (it.act === 'alarm_off') return { title: '경보기 끄기', body: '상대가 뒤를 보고 있습니다 — 그동안 속임수·딴짓은 빨간 테두리가 뜨지 않습니다. 누르면 경보를 끕니다.', foot: can };
       return { title: (h.item.seat === 1 ? '상대의 ' : '') + name, body: desc, foot: h.item.seat === 0 ? can : '상대가 쓸 수 있는 아이템 (쓰면 사라짐)' };
     }
     if (h.kind === 'card') {
@@ -1655,10 +1715,10 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     if (h.kind === 'cell') {
       const c = h.cell;
       if (c.spot < 0) return { title: '빈 칸', body: '아무것도 없는 칸입니다.' };
-      const nm = SN(c.spot), bang = c.bang.visible ? ' · 이번 차례 「!」' : '';
+      const nm = SN(c.spot), bang = c.bang.visible ? ' · 이번 차례 빨간 테두리' : '';
       if (c.seat === 1) return { title: `상대의 ${nm}`, body: `상대가 속임수를 숨길 수 있는 곳${bang}. 내 메모: ${MEMO_KO[c.memo]}`, foot: mode === 'magnify' || mode === 'expose' ? (it.w ? '못 함 — ' + why(it.w) : '클릭해서 검사') : '클릭 = 메모 (의심 → 아님 → 포인트 → 지움)' };
       const pt = m.point[0] === c.spot;
-      return { title: `내 ${nm}${pt ? ' — 내 속임수 포인트' : ''}`, body: `${pt ? `여기에 손대면 속임수(상대 ${m.dice ? '주사위' : '카드'}를 봄)` : '클릭하면 메뉴 — 딴짓하기(가짜 「!」) · 1회용 속임수(이번 턴만 이 물건을 임시 포인트로, 경기당 1번)'}${bang}. 상대가 아는 것: ${MEMO_KO[c.know]}`,
+      return { title: `내 ${nm}${pt ? ' — 내 속임수 포인트' : ''}`, body: `${pt ? `여기에 손대면 속임수(상대 ${m.dice ? '주사위' : '카드'}를 봄)` : '클릭하면 메뉴 — 딴짓하기(가짜 빨간 테두리) · 1회용 속임수(이번 턴만 이 물건을 임시 포인트로, 경기당 1번)'}${bang}. 상대가 아는 것: ${MEMO_KO[c.know]}`,
         foot: mode === 'sticker' ? (it.w ? '못 함 — ' + why(it.w) : '클릭해서 스티커 붙이기') : it.act === 'object_menu' ? (it.w === '' ? '지금 클릭해서 메뉴 열기' : '지금은 못 함 — ' + why(it.w)) : can };
     }
     if (h.kind === 'cup') return { title: h.seat === 0 ? '내 주사위 통' : '상대의 주사위 통', body: '블라인드 다이스 — 주사위 2개를 가린 채 굴립니다. 둘 다 굴리면 함께 열어 합이 큰 쪽이 이기고, 같으면 비깁니다 (굴린 사람도 결과를 모름).', foot: h.seat === 0 ? (it.w === '' ? '지금 클릭해서 굴리기' : '지금은 못 함 — ' + why(it.w)) : '' };
@@ -1688,7 +1748,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   // v1.4.0 "흰색 선 깜빡이지 말고 그냥 나타났다 사라지게": plain on/off (v1.3.0 pulsed 9×/s); items in use: a solid line blinking on/off (v1.7.0)
   let flashT = 0, flashCount = -1;
   // v1.11.0 outline groups (post.js): blue = can be chosen now · yellow = in use · red = the chosen real card (합선기)
-  let olKey = null;
+  let olKey = null, olLogKey = null, olMarked = '';
   const visMeshes = (list) => list.filter(o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; });
   const topCard = (i) => meshesIn(racks[0].stacks[i].layers[0]);
   function outlines() {
@@ -1696,13 +1756,18 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     for (const it of items) { if (it.frame.on) { blue.push(...it.meshes); tag.push('b:' + it.prop); } if (it.dash.on) { yellow.push(...(it.stand && it.ghost ? [it.ghost] : it.meshes)); tag.push('y:' + (it.seat ? 'opp_' : '') + it.prop + (it.stand && it.ghost ? '@picture' : '')); } }
     for (const c of cells) if (c.frame.on && !c.gone && c.meshes.length) { blue.push(...c.meshes); tag.push('b:' + (c.seat ? 'opp_' : '') + SN(c.spot)); }
     if (dialFrame.on) { blue.push(...dialMeshes); tag.push('b:dial'); }
+    // v1.18.0 marked objects (「!」 before): red outline blinking 0.4 s on / 0.3 s off from the moment of the mark
+    const marked = [];
+    for (const c of cells) if (c.bang.visible && !c.gone && c.meshes.length) { const nm = (c.seat ? 'opp_' : 'me_') + SN(c.spot); marked.push(nm); const a = (now - (c.bang.userData.t0 || 0)) % 0.7; if (a < 0.4) { red.push(...c.meshes); tag.push('r:!' + nm); } }
     if (m && gameMode !== 'dice' && racks[0].g.visible) for (let i = 0; i < CARD_KEYS.length; i++) {
       const st = cardFrames[i].state; if (st === 'red') { red.push(...topCard(i)); tag.push('r:' + CARD_NAMES[i]); continue; }
       const t = st === 'blue' ? { w: '' } : intent({ kind: 'card', seat: 0, card: i }); if (st === 'blue' || (t && t.act === 'pick' && t.w === '')) { blue.push(...topCard(i)); tag.push('b:' + CARD_NAMES[i]); } }
     if (m && gameMode === 'dice') { const t = intent({ kind: 'cup', seat: 0 }); if (t && t.act === 'roll' && t.w === '') { blue.push(...meshesIn(cups[0].cup)); tag.push('b:cup'); } }
     const key = tag.join(' '); if (key === olKey) return; olKey = key;
     outline({ blue: visMeshes(blue), yellow: visMeshes(yellow), red: visMeshes(red) });
-    log('GAME', { step: 'outlines', style: 'breathing outline', blue: tag.filter(x => x[0] === 'b').map(x => x.slice(2)).join('/') || '-', yellow: tag.filter(x => x[0] === 'y').map(x => x.slice(2)).join('/') || '-', red: tag.filter(x => x[0] === 'r').map(x => x.slice(2)).join('/') || '-' });
+    const logKey = tag.filter(x => !x.startsWith('r:!')).join(' ') + '|' + marked.join('/'); if (logKey === olLogKey) return; olLogKey = logKey;   // v1.18.0 the blink phase alone is not logged
+    if (marked.join('/') !== olMarked) { olMarked = marked.join('/'); log('GAME', { step: 'mark_outline', objects: olMarked || '-', look: 'red outline blinking 0.4 s on / 0.3 s off', was: '「!」 sprite' }); }
+    log('GAME', { step: 'outlines', style: 'breathing outline', blue: tag.filter(x => x[0] === 'b').map(x => x.slice(2)).join('/') || '-', yellow: tag.filter(x => x[0] === 'y').map(x => x.slice(2)).join('/') || '-', red: tag.filter(x => x[0] === 'r' && x[2] !== '!').map(x => x.slice(2)).join('/') || '-', marked: marked.join('/') || '-' });
   }
   // v1.11.0 hover = the thing rises a little in place (user "커서 올려놓을 때는 아이템 그자리에서 살짝 드는 걸로"): items, board
   //   objects, my top cards, my cup. Each lift moves the meshes straight up in world space (cur → want at LIFT_RATE); scenes that
@@ -1758,7 +1823,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     menu = { c };
     menuEl.querySelector('em').textContent = '내 ' + SN(c.spot);
     const set = (id, w, ok) => { const b = menuEl.querySelector(id); b.disabled = !!w; b.querySelector('small').textContent = w ? why(w) : ok; };
-    set('#m-bluff', t.wb, '가짜 「!」를 띄웁니다' + (m.bluffs_room ? ` · 이번 차례 ${m.bluffs_room(0)}번 더` : ''));
+    set('#m-bluff', t.wb, '가짜 빨간 테두리를 띄웁니다' + (m.bluffs_room ? ` · 이번 차례 ${m.bluffs_room(0)}번 더` : ''));
     set('#m-oneshot', t.wo, '이번 턴만 여기를 임시 포인트로 — 상대를 엿봄 (경기당 1번)');
     const p = c.bang.getWorldPosition(new THREE.Vector3()).project(cam), r = canvas.getBoundingClientRect();
     const x = r.left + (p.x + 1) / 2 * r.width, y = r.top + (1 - p.y) / 2 * r.height;
@@ -1897,8 +1962,8 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     L.push({ id: 'zap_me', group: '전기충격', label: '나 (−2)' }, { id: 'zap_op', group: '전기충격', label: '상대 (−2)' }, { id: 'die_me', group: '전기충격', label: '나 — 생명력 0 (쓰러짐)' }, { id: 'die_op', group: '전기충격', label: '상대 — 생명력 0 (쓰러짐)' }, { id: 'dial_zap', group: '전기충격', label: '다이얼 3 → 내가 짐' });
     L.push({ id: 'res_win', group: '결과 확인', label: '카드 — 내가 이김' }, { id: 'res_lose', group: '결과 확인', label: '카드 — 내가 짐 (넘어가기)' }, { id: 'res_draw', group: '결과 확인', label: '카드 — 비김' },
       { id: 'res_dice', group: '결과 확인', label: '주사위 공개' });
-    L.push({ id: 'cheat_me', group: '속임수·딴짓', label: '내 속임수 (엿보기)' }, { id: 'cheat_op', group: '속임수·딴짓', label: '상대 속임수 「!」' },
-      { id: 'bluff_me', group: '속임수·딴짓', label: '내 딴짓 「!」' }, { id: 'bluff_op', group: '속임수·딴짓', label: '상대 딴짓 「!」' },
+    L.push({ id: 'cheat_me', group: '속임수·딴짓', label: '내 속임수 (엿보기)' }, { id: 'cheat_op', group: '속임수·딴짓', label: '상대 속임수 빨간 테두리' },
+      { id: 'bluff_me', group: '속임수·딴짓', label: '내 딴짓 빨간 테두리' }, { id: 'bluff_op', group: '속임수·딴짓', label: '상대 딴짓 빨간 테두리' },
       { id: 'oneshot_me', group: '속임수·딴짓', label: '1회용 속임수 (나)' }, { id: 'magnify_hit', group: '속임수·딴짓', label: '돋보기 칸에 상대 딴짓' });
     return L;
   }
@@ -1995,6 +2060,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     get turnView() { return turnView === 'opp' && !myScene ? OPP_VIEW : null; },
     /** v1.15.0 the game-flow view: 'opp' | 'seat' | 'table' | 'result' (main.js [게임 흐름 시점]); my own item scene keeps the seat */
     get flowView() { return myScene && flow !== 'result' ? 'seat' : flow; },
+    debugMarks: () => cells.filter(c => c.bang.visible).map(c => (c.seat ? 'opp_' : 'me_') + SN(c.spot)),   // v1.18.0 test hook: which objects carry the red mark now
     debugBangs: (on = true) => cells.filter(c => c.spot >= 0).map(c => { c.bang.visible = on; c.bang.userData.t0 = now; const w = c.bang.getWorldPosition(new THREE.Vector3()), bb = new THREE.Box3(); for (const m of c.meshes || []) bb.expandByObject(m);
       return { seat: c.seat, spot: SN(c.spot), bang: w.toArray().map(v => +v.toFixed(3)), obj_x: [+bb.min.x.toFixed(3), +bb.max.x.toFixed(3)], obj_front_z: +bb.max.z.toFixed(3) }; }),   // v1.17.0 test hook: every 「!」 at once + where it sits vs its object
     debugStickerHold: () => { stickerHold(); return !!stickerHeld; }, debugStickerDrop: () => stickerDrop('debug'),   // v1.17.0 test/screenshot hook: the lifted sticker alone

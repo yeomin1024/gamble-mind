@@ -1,4 +1,6 @@
-// VERSION: v1.17.0 — 2026-12-07 — dial on the life board, magnifier picture = its own size + stands at the object front (no view
+// VERSION: v1.18.0 — 2026-12-07 — cards back in the edge slot (× 0.85), one-card result pit, LED board standing between them (65°),
+//   divider bridged, dial along x, marks = red blinking outline (mine too), detector word on the rod, magnifier keeps the view
+// v1.17.0 — 2026-12-07 — dial on the life board, magnifier picture = its own size + stands at the object front (no view
 //   move), lights out = black layer, taser without the aim view, 「!」 at the object front, sticker hop (no board clipping)
 // v1.16.0 — 2026-12-07 — cards in the carved result pits (rise from the pit, pick → centre → table), LED board in the
 //   card slot, detector English word, deep polygraph lamp, texture cell marks, raised pendant, recorded sounds loaded
@@ -181,7 +183,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     ok(logs.some(l => /step=expose_result by=0 .*result=round void/.test(l)), '연출 보기 탐지기: hit → round void');
     ok(!logs.some(l => /\[DEMO\].*step=(error|rules_refused)/.test(l)), '연출 보기: no script errors / refusals'); }
   // v1.14.0 cards sink · detector rod colour · deeper board sink · face pictures (pain on a shock)
-  ok(logs.some(l => /step=cards_sink seat=me state=under the table depth_m=0\.0\d+/.test(l)) && logs.some(l => /step=cards_sink seat=me state=up in the result pit/.test(l)), 'my cards sink under the table outside my pick, come up on my turn');
+  ok(logs.some(l => /step=cards_sink seat=me state=under the table depth_m=0\.0\d+/.test(l)) && logs.some(l => /step=cards_sink seat=me state=up in the slot/.test(l)), 'my cards sink under the table outside my pick, come up on my turn');
   ok(logs.some(l => /step=detector_rod seat=me colour=(red|green)/.test(l)), 'detector: rod above the grip lit red / green');
   ok(logs.some(l => /step=board_sink .*depth_m=0\.(2|3)/.test(l)), 'remote reset: board sinks deep enough to hide the tallest object');
   ok(logs.some(l => /step=picture from=\w+ to=pain/.test(l)), 'opponent face: pain picture on the shock');
@@ -200,16 +202,19 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     const want = ['card', 'result', 'dial', 'shock', 'scream_op', 'scream_me', 'pickup'];
     ok(want.every(n => names.has(n)), 'sounds played (logged): ' + [...names].join(',') + ' · missing ' + want.filter(n => !names.has(n)).join(',')); }
   // v1.16.0 result pits · LED board · pick flow · detector word · polygraph colour · marks texture · lamp · recordings
-  ok(logs.some(l => /step=result_pits /.test(l)) && logs.some(l => /step=cards_in_result_pits /.test(l)), 'cards lie in the carved result pits');
-  ok(logs.some(l => /step=led_board where=card slots/.test(l)), 'card slot = LED board (both seats)');
+  ok(logs.some(l => /step=result_pits pits=2 size_m=0\.22x0\.32 /.test(l)) && logs.some(l => /step=cards_in_slot card_scale=0\.85 card_m=0\.187x0\.289 /.test(l)), 'v1.18.0 cards (× 0.85) in the edge slot · one-card result pit');
+  ok(logs.some(l => /step=led_board where=on the felt between the result pit and the card slot .*tilt_deg=65/.test(l)), 'v1.18.0 LED board stands between the result pit and the slot, 65°');
   ok(logs.some(l => /step=card_to_pit_centre seat=me /.test(l)) && logs.some(l => /step=card_risen seat=me .*face=down/.test(l)), 'pick: the card goes face down to the pit centre and rises to the table');
-  ok(logs.some(l => /step=detector_word seat=\w+ text=(CHEAT DETECTED|CLEAN) /.test(l)), 'detector: coloured English word');
+  ok(logs.some(l => /step=detector_word text=(CHEAT DETECTED|CLEAN) colour=#\w+ place=on the rod/.test(l)), 'v1.18.0 detector: coloured English word on the rod');
   ok(!logs.some(l => /step=polygraph_lamp /.test(l)) || logs.some(l => /step=polygraph_lamp .*look=deep untoned colour \+ glow/.test(l)), 'polygraph lamp: deep colour + glow');
   ok(logs.some(l => /step=cell_mark look=texture mark_blood_paint\.jpg/.test(l)), 'cheat marks: red texture image (not code drawing)');
   ok(logs.some(l => /step=pendant_raised by_m=0\.37/.test(l)), 'pendant lamp raised (opponent-table view)');
   ok(logs.some(l => /\[SFX\].*step=recordings loaded=(\d+)/.test(l) && +l.match(/loaded=(\d+)/)[1] >= 28), 'recorded sounds loaded (CC0 mp3)');
   // v1.17.0 dial on the life board · magnifier picture/stand · lights out black · taser in the normal view · 「!」 at the object front
-  ok(logs.some(l => /step=dial_on_life_board parts=\d+ at=1\.8/.test(l)), 'shock dial stands on the middle of the life board');
+  ok(logs.some(l => /step=dial_on_life_board parts=\d+ at=1\.8.* turn_deg=0 lies=along x/.test(l)), 'v1.18.0 shock dial on the middle of the life board, lying along x');
+  ok(logs.some(l => /step=divider_bridge .*result=one continuous line/.test(l)), 'v1.18.0 centre divider is one continuous line');
+  ok(logs.some(l => /step=mark_outline objects=\S*(me_|opp_)/.test(l)), 'v1.18.0 a mark shows as a red blinking outline on the object');
+  ok(logs.some(l => /step=magnifier_view seat=me view=kept/.test(l)), 'v1.18.0 magnifier scene keeps the view (no seat view forced)');
   ok(logs.filter(l => /step=magnifier_picture .*size_m=0\.1\d\dx0\.2\d\d/.test(l)).length === 2, 'magnifier picture = the magnifier\'s own footprint (both seats)');
   ok(logs.some(l => /step=magnifier_view .*view=unchanged/.test(l)) && !logs.some(l => /why=magnifier: choose a place/.test(l)), 'magnifier: no camera move while choosing');
   ok(logs.some(l => /step=magnifier_watch seat=me .*object_front_z=/.test(l)), 'magnifier stands right in front of the chosen object');
