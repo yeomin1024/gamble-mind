@@ -1,4 +1,6 @@
-// VERSION: v1.13.0 — 2026-12-07 — 연출 보기 panel (scenes on buttons), outline brightness slider, blue outline in 탐지기 choice mode
+// VERSION: v1.14.0 — 2026-12-07 — turn LED, cards sink outside my pick, magnifier stands at the watched object (picture in its place),
+//   detector rod colour, glass filled, deeper board sink, opponent-turn view, face pictures
+// v1.13.0 — 2026-12-07 — 연출 보기 panel (scenes on buttons), outline brightness slider, blue outline in 탐지기 choice mode
 // v1.12.0 — 2026-12-07 — clock on both boards, marbled notebook, object scenes without hands, result zoom, opponent
 //   health face + looks at the items it uses
 // v1.11.0 — 2026-12-07 — outlines (blue usable / yellow in use / red chosen) instead of line frames, hover lift, magnifier +
@@ -70,8 +72,11 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await p.screenshot({ path: `${OUT}/02b_magnify_choose.png` });
   await click(cell(1, 1)); await free();
   await p.mouse.move(640, 360); await p.waitForTimeout(1200);   // the seat view follows the mouse: back to the middle before the next item
-  ok(await p.evaluate(() => { const i = __gm.game.items.find(i => i.seat === 0 && i.prop === 'magnifier'); return !__gm.game.focus && !i.stand && i.used; }), 'magnifier stays in its place (in use), view back');
+  // v1.14.0 the magnifier stands in front of the watched object; a magnifier picture (yellow outline) holds its place
+  ok(await p.evaluate(() => { const i = __gm.game.items.find(i => i.seat === 0 && i.prop === 'magnifier'); return !__gm.game.focus && !!i.stand && i.used && !!i.ghost?.visible; }) && logs.some(l => /step=outlines .*yellow=\S*magnifier@picture/.test(l)), 'magnifier stands at the watched object, picture (yellow) in its place, view back');
   ok(await p.evaluate(() => __gm.game.match.magnify?.spot === 1), 'magnifier watches opponent 술병');
+  ok(logs.some(l => /step=turn_led state=mine/.test(l)), 'turn LED on the card slot wall: my turn');
+  ok(logs.some(l => /step=glass_filled/.test(l)), 'glass is filled');
   await click(item('short_circuiter')); await p.waitForTimeout(700);
   ok(await p.evaluate(() => __gm.game.items.find(i => i.seat === 0 && i.prop === 'short_circuiter').dash.on), '합선기: in use at once');
   await p.screenshot({ path: `${OUT}/02c_swap_blue.png` });
@@ -163,11 +168,16 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
       g.debugAct({ kind: 'item', prop: 'device_detector' }); await new Promise(r => setTimeout(r, 1500));
       return { mode: g.selMode, tags: g.outlineTags, w: g.debugIntent({ kind: 'cell', seat: 1, spot: 0 }).w }; });
     ok(r.mode === 'expose' && r.w === '' && /b:opp_/.test(r.tags), `탐지기 under a taser: choice mode, opponent objects outlined blue (${r.mode} · ${r.tags} · w=${r.w})`); }
-  { const ids = ['obj_op_5', 'me_expose', 'zap_op'];
+  { const ids = ['obj_op_5', 'me_expose', 'zap_op', 'me_reset'];   // v1.14.0 + 리모컨 (deeper board sink)
     const r = await p.evaluate(async (ids) => { const out = []; for (const id of ids) { const t0 = performance.now(); out.push([id, await __gm.game.demo(id), Math.round(performance.now() - t0)]); } return out; }, ids);
     ok(r.every(x => x[1] === true) && ids.every(id => logs.some(l => new RegExp('\\[DEMO\\].*step=end id=' + id + ' ').test(l))), '연출 보기: ' + r.map(x => x.join(':')).join(' '));
     ok(logs.some(l => /step=expose_result by=0 .*result=round void/.test(l)), '연출 보기 탐지기: hit → round void');
     ok(!logs.some(l => /\[DEMO\].*step=(error|rules_refused)/.test(l)), '연출 보기: no script errors / refusals'); }
+  // v1.14.0 cards sink · detector rod colour · deeper board sink · face pictures (pain on a shock)
+  ok(logs.some(l => /step=cards_sink seat=me state=under the table depth_m=0\.035/.test(l)) && logs.some(l => /step=cards_sink seat=me state=up in the slot/.test(l)), 'my cards sink under the table outside my pick, come up on my turn');
+  ok(logs.some(l => /step=detector_rod seat=me colour=(red|green)/.test(l)), 'detector: rod above the grip lit red / green');
+  ok(logs.some(l => /step=board_sink .*depth_m=0\.(2|3)/.test(l)), 'remote reset: board sinks deep enough to hide the tallest object');
+  ok(logs.some(l => /step=picture from=\w+ to=pain/.test(l)), 'opponent face: pain picture on the shock');
   ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
   console.log(`[TEST] e2e_play pass=${pass} fail=${fail} rounds=${rounds}`);
   fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n'));

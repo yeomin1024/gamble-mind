@@ -1,4 +1,8 @@
-// VERSION: v1.13.0 — 2026-12-07 — (user 2026-12-07 "아래 내용 버튼으로 쉽게 확인할 수 있도록 해봐 … 탐지기 사용해서 물건 선택할 때 물건
+// VERSION: v1.14.0 — 2026-12-07 — (user 2026-12-07 "파인 공간에서 카드와 맞닿아있고 내 시점에서 보이는 세로면 면에 전광판으로 턴 표시 …") turn LED on my card slot wall (my turn green / opponent red / chosen amber) ·
+//   my cards sink under the table outside my pick · detector rod above the grip red (cheat) / green (clean) · reset board sinks to the
+//   tallest object + 2 cm · sticker marked in use · glass filled · magnifier picture in its place while it stands at the watched object ·
+//   no alarm-off scene · cigarette taken out → mouth → into the body · opponent-turn view (turnView)
+// v1.13.0 — 2026-12-07 — (user 2026-12-07 "아래 내용 버튼으로 쉽게 확인할 수 있도록 해봐 … 탐지기 사용해서 물건 선택할 때 물건
 //   파란색으로 테두리 깜박이게 … 선택하는 기능 있으면 그런식으로 모두") 연출 보기: demo(id) / demos() — 46 scenes on buttons (items both
 //   seats, board objects both seats, shock me / opponent, card / dice results, cheats and 「!」) played through the real presenter on a
 //   sandbox match (newMatch opts { first, ai: false, mode }); while a target is chosen (돋보기 · 스티커 · 탐지기 · 합선기 · object
@@ -145,6 +149,27 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       update(t) { line.visible = false; g.visible = D.on; } };
     dashes.push(D); return D;
   };
+  // v1.14.0 (user "돋보기는 사용중 자리에 돋보기 그림만 넣고 이전에 했던 연출(사용 물건 앞에 돋보기 놓는거) 그대로 해"): while the magnifier
+  //   stands in front of the watched object (the v1.8.0 scene), its own place shows a flat picture of a magnifier (bone-coloured, like
+  //   the board engravings) and the yellow in-use outline goes on that picture
+  let magPicMat = null;
+  function magnifierPicture(s) {
+    if (!magPicMat) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
+      const draw = (col, w) => { x.strokeStyle = col; x.lineWidth = w; x.lineCap = 'round';
+        x.beginPath(); x.arc(108, 108, 62, 0, Math.PI * 2); x.stroke();                                   // rim
+        x.beginPath(); x.moveTo(152, 152); x.lineTo(222, 222); x.stroke(); };                             // handle
+      draw('rgba(10,8,6,0.85)', 34); draw('#d9c79c', 20);
+      x.lineWidth = 30; x.strokeStyle = '#d9c79c'; x.beginPath(); x.moveTo(176, 176); x.lineTo(222, 222); x.stroke();   // thick grip
+      x.strokeStyle = 'rgba(255,248,225,0.55)'; x.lineWidth = 6; x.beginPath(); x.arc(108, 108, 40, Math.PI * 1.1, Math.PI * 1.55); x.stroke();   // lens glint
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+      magPicMat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, color: '#bdb29a', polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, name: 'magnifier_picture' });
+    }
+    const sz = Math.min(s.size[0], s.size[2]) * 0.82;
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz), magPicMat); pic.rotation.x = -Math.PI / 2; pic.rotation.z = s.owner === 'player' ? 0 : Math.PI;
+    pic.position.set(s.position[0], (s.base_y ?? top) + 0.003, s.position[2]); pic.name = s.id + '_magnifier_picture'; pic.visible = false; pic.renderOrder = 3; table.add(pic);
+    return pic;
+  }
   let itemOutlinesHidden = 0, notebookTinted = 0;
   let nbArt = null;   // v1.12.0 one shared material for both board notebooks' marbled cover
   function notebookArt() {
@@ -191,6 +216,15 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
           o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, art = new THREE.Mesh(new THREE.PlaneGeometry(b.max.x - b.min.x - 0.002, b.max.z - b.min.z - 0.002), notebookArt());
           art.rotation.x = -Math.PI / 2; art.position.set((b.min.x + b.max.x) / 2, b.max.y + 0.0005, (b.min.z + b.max.z) / 2); art.name = o.name + '_art'; art.receiveShadow = true; o.add(art); notebookTinted++; }
         else if (/_notebook_paper$/.test(o.name)) { o.material = o.material.clone(); o.material.color.set('#fff4dc'); o.material.emissive?.set('#2a2418'); }
+      // v1.14.0 (user "술잔은 술이 차있는 상태로 해"): the tumbler's liquid (GLB, 6 cm ≈ 43 % of the glass) is raised to ~85 % of the glass
+      //   height and made a deeper, denser amber so it reads as a poured drink from the seat (bottle bottles keep theirs)
+      if (s.prop === 'glass') { const sh = ms.find(o => /_glass_shell$/.test(o.name)), lq = ms.find(o => /_liquid$/.test(o.name));
+        if (sh && lq) { lq.geometry = lq.geometry.clone(); lq.geometry.computeBoundingBox(); sh.geometry.computeBoundingBox();
+          const gb = new THREE.Box3().setFromObject(sh), lb = new THREE.Box3().setFromObject(lq), wantTop = gb.min.y + (gb.max.y - gb.min.y) * 0.85;
+          const f = (wantTop - lb.min.y) / Math.max(1e-3, lb.max.y - lb.min.y), b0 = lq.geometry.boundingBox.min.y;
+          lq.geometry.translate(0, -b0, 0); lq.geometry.scale(1, f, 1); lq.geometry.translate(0, b0, 0); lq.geometry.computeBoundingBox(); lq.geometry.computeBoundingSphere();
+          lq.material = lq.material.clone(); lq.material.color.set('#b8661e'); lq.material.opacity = 0.9; lq.material.emissive?.set('#3a1a04'); lq.material.name = 'liquid_amber_full';
+          log('BUILD', { step: 'glass_filled', cell: s.id, fill: '85%', was_top_y: +lb.max.y.toFixed(3), top_y: +new THREE.Box3().setFromObject(lq).max.y.toFixed(3), glass_top_y: +gb.max.y.toFixed(3) }); } }
       // '!' sprite over the object
       c.bang = makeBang(); const bb = new THREE.Box3(); for (const m of ms) bb.expandByObject(m);
       const yTop = ms.length ? bb.max.y : s.base_y + 0.05;
@@ -203,6 +237,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       for (const o of meshesOf(s.id + '_').filter(m => /_paint_\d/.test(m.name))) { o.visible = false; itemOutlinesHidden++; }
       it.frame = makeFrame(s, s.base_y ?? top, s.size[0] * 0.92, s.size[2] * 0.92);
       it.dash = makeDash(s, s.base_y ?? top, s.size[0] * 0.92, s.size[2] * 0.92); it.used = false;
+      if (it.skill === 'magnify') it.ghost = magnifierPicture(s);   // v1.14.0 shown in its place while it stands at the watched object
       items.push(it);
       for (const m of ms) { hitList.push(m); hitInfo.set(m, { kind: 'item', item: it }); }
     }
@@ -228,6 +263,19 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     const L = it?.lamp; if (!L) return; const col = v === 'red' ? '#ff2a1a' : v === 'green' ? '#2aff5a' : null;
     L.material.color.set(col || '#4a4a40'); L.material.emissive.set(col || '#000000'); L.material.emissiveIntensity = col ? 4 : 0;
     if (v) log('GAME', { step: 'polygraph_lamp', seat: it.seat === 0 ? 'me' : 'opponent', lamp: v });
+  }
+  // v1.14.0 (user "탐지기는 속임수 없으면 초록, 있으면 빨강색으로 손잡이 위에 봉 부분에 색깔로 표시되도록 해"): the detector's paddle (the
+  //   rod above the grip) lights up — green = no cheat at that place, red = cheat found — instead of a 「탐지!」/「없음」 label
+  async function detectorGlow(it, hit, sec = 1.6) {
+    const ms = (it?.meshes || []).filter(o => /_paddle/.test(o.name)); if (!ms.length) return sleep(sec);
+    for (const o of ms) if (!o.userData.glowMat) { o.userData.mat0 = o.material; o.userData.glowMat = o.material.clone(); }
+    const col = new THREE.Color(hit ? '#ff2a1a' : '#2aff5a');
+    for (const o of ms) { const gm = o.userData.glowMat; gm.color.copy(col).multiplyScalar(0.3); gm.emissive.copy(col); gm.emissiveIntensity = 0; gm.toneMapped = false; gm.map = null; gm.needsUpdate = true; o.material = gm; }   // untoned, no image: a saturated lamp colour
+    log('GAME', { step: 'detector_rod', seat: it.seat === 0 ? 'me' : 'opponent', colour: hit ? 'red (cheat)' : 'green (clean)', meshes: ms.map(o => o.name.replace(/^.*device_detector_/, '')).join('/') });
+    await tween(0.25, k => { for (const o of ms) o.material.emissiveIntensity = 0.95 * k; });
+    await sleep(sec);
+    await tween(0.35, k => { for (const o of ms) o.material.emissiveIntensity = 0.95 * (1 - k); });
+    for (const o of ms) o.material = o.userData.mat0;
   }
   const boardBox = (seat) => new THREE.Box3().setFromObject(W.root.getObjectByName((seat === 0 ? 'player' : 'opponent') + '_board_wood') || W.root.getObjectByName((seat === 0 ? 'player' : 'opponent') + '_board'));
   // ---------- cards (v1.6.0): lying in carved pits (tablefit.js), a stack of up to 3 per type ----------
@@ -263,7 +311,8 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       for (const [i, st] of r.stacks.entries()) {
         const n = m ? Math.max(0, Math.min(3, m.hands[r.seat][i] - (pendingCard[r.seat] === i ? 1 : 0))) : 3;
         // bottom layer first: the top card (click target) is always the highest one shown
-        st.layers.forEach((L, k) => { const lvl = n - 1 - k; L.visible = lvl >= 0; L.position.set(st.at.x, st.at.y + CARD_T * (0.5 + Math.max(0, lvl)) + 0.0008 + (k === 0 ? lifts.get(st)?.cur || 0 : 0), st.at.z); });   // v1.11.0 + hover lift on the top card
+        const dn = (r.sink || 0) * SINK_DEPTH, gone = (r.sink || 0) > 0.995;   // v1.14.0 sunk under the slot floor
+        st.layers.forEach((L, k) => { const lvl = n - 1 - k; L.visible = lvl >= 0 && !gone; L.position.set(st.at.x, st.at.y + CARD_T * (0.5 + Math.max(0, lvl)) + 0.0008 + (k === 0 ? lifts.get(st)?.cur || 0 : 0) - dn, st.at.z); });   // v1.11.0 + hover lift on the top card
       }
     }
   }
@@ -279,6 +328,70 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     return { g, mat, a: 0, state: '' };
   });
   log('GAME', { step: 'card_pits', per_type_shown: 3, pits: PIT.pits.length, floor_y: PIT.floorY, cards: racks.map(r => r.stacks.length).join('/') });
+  // v1.14.0 (user "내 턴이 아닐 때, 선택 완료 후 카드는 테이블 안으로 사라지게 해"): my cards rise from under the slot floor only while it
+  //   is my pick; otherwise (the opponent's pick, after I picked, results) they sink below the floor and are hidden. rackTo() sets it.
+  const SINK_DEPTH = CARD_T * 3.5 + 0.014, SINK_RATE = 2.6;   // m below the floor · 1/s (≈ 0.4 s)
+  racks[0].sink = 1; racks[0].sinkWant = 1; racks[1].sink = 0; racks[1].sinkWant = 0;   // the opponent's stacks stay (its own pit)
+  function sinkStep(dt) {
+    for (const r of racks) { if (r.sink === r.sinkWant) continue;
+      r.sink = r.sink < r.sinkWant ? Math.min(r.sinkWant, r.sink + SINK_RATE * dt) : Math.max(r.sinkWant, r.sink - SINK_RATE * dt); syncCards();
+      if (r.sink === r.sinkWant) log('GAME', { step: 'cards_sink', seat: r.seat === 0 ? 'me' : 'opponent', state: r.sink ? 'under the table' : 'up in the slot', depth_m: +(r.sink * SINK_DEPTH).toFixed(3) }); }
+  }
+  // v1.14.0 (user "파인 공간에서 카드와 맞닿아있고 내 시점에서 보이는 세로면 면에 전광판으로 턴 표시"): an LED dot-matrix board on the inner
+  //   wall of my card slot (the vertical face the cards touch, facing me). Two lines: big = whose turn, small = what to do.
+  const turnLed = (() => {
+    const sl = PIT.slot; if (!sl) { log('BUILD', { step: 'turn_led', result: 'no card slot', next: 'turn shown in the HUD only' }, 'WARNING'); return null; }
+    const w = sl.xb - sl.xa - 0.05, y0 = PIT.floorY + CARD_T * 3 + 0.012, y1 = top - 0.012, h = y1 - y0;
+    const COLS = 168, ROWS = Math.max(16, Math.round(COLS * h / w)), PX = 8;
+    const cv = document.createElement('canvas'); cv.width = COLS * PX; cv.height = ROWS * PX; const cx = cv.getContext('2d');
+    const lo = document.createElement('canvas'); lo.width = COLS; lo.height = ROWS; const lx = lo.getContext('2d', { willReadFrequently: true });
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+    const g = new THREE.Group(); g.name = 'turn_led';
+    const bez = new THREE.Mesh(new THREE.BoxGeometry(w + 0.024, h + 0.024, 0.008), new THREE.MeshStandardMaterial({ color: '#0c0b0a', roughness: 0.6, metalness: 0.4 }));
+    bez.position.z = 0.004; bez.name = 'turn_led_bezel';
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); scr.position.z = 0.0085; scr.name = 'turn_led_screen'; scr.renderOrder = 2;
+    g.add(bez, scr); g.position.set((sl.xa + sl.xb) / 2, (y0 + y1) / 2, sl.zIn); table.add(g);   // the plane faces +z = me
+    const glow = new THREE.PointLight('#ffffff', 0, 0.5, 2); glow.position.set(0, 0, 0.08); g.add(glow);   // a little light on the cards below
+    const COLOR = { mine: '#46ff6e', opp: '#ff3a26', done: '#ffb21e', result: '#ffb21e', idle: '#c8901a' };
+    let cur = { state: '', a: '', b: '' };
+    function draw(state, a, b) {
+      const col = new THREE.Color(COLOR[state] || '#ffb21e');
+      lx.clearRect(0, 0, COLS, ROWS); lx.fillStyle = '#fff'; lx.textAlign = 'center'; lx.textBaseline = 'middle';
+      const big = Math.round(ROWS * 0.5), small = Math.round(ROWS * 0.3);
+      lx.font = `900 ${big}px sans-serif`; lx.fillText(a, COLS / 2, ROWS * 0.33, COLS - 6);
+      lx.font = `700 ${small}px sans-serif`; lx.fillText(b, COLS / 2, ROWS * 0.77, COLS - 6);
+      const px = lx.getImageData(0, 0, COLS, ROWS).data;
+      cx.fillStyle = '#060504'; cx.fillRect(0, 0, cv.width, cv.height);
+      const on = `#${col.getHexString()}`, off = `#${col.clone().multiplyScalar(0.1).getHexString()}`;
+      let lit = 0;
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        const v = px[(r * COLS + c) * 4 + 3] > 110; lit += v;
+        cx.fillStyle = v ? on : off; cx.beginPath(); cx.arc(c * PX + PX / 2, r * PX + PX / 2, PX * (v ? 0.42 : 0.34), 0, Math.PI * 2); cx.fill();
+      }
+      tex.needsUpdate = true; glow.color.copy(col); glow.intensity = 0.1;
+      return lit;
+    }
+    log('BUILD', { step: 'turn_led', wall: 'my card slot inner wall (faces me)', size_m: `${w.toFixed(3)}x${h.toFixed(3)}`, dots: `${COLS}x${ROWS}`, y_m: `${y0.toFixed(3)}..${y1.toFixed(3)}`, z_m: +sl.zIn.toFixed(3) });
+    return {
+      g, mat,
+      set(state, a, b) { if (cur.state === state && cur.a === a && cur.b === b) return; cur = { state, a, b }; const lit = draw(state, a, b);
+        log('GAME', { step: 'turn_led', state, text: `${a} / ${b}`, lit_dots: lit }); },
+      get text() { return { ...cur }; },
+      update(t) { const k = cur.state === 'mine' ? 0.78 + 0.22 * Math.sin(t * 4.2) : 1; mat.color.setScalar(k); glow.intensity = 0.1 * k; },
+    };
+  })();
+  // v1.14.0 (user "상대턴일 때 상대쪽 테이블만 보이도록 시점 전환"): while the opponent picks, the automatic view (main.js, 자동 시점 on)
+  //   looks down at the opponent's half of the table only; an item scene's focus still wins. Set with the LED (ledTurn / reveal / new match).
+  const OPP_VIEW = { pos: [0, top + 2.0, 0.4], target: [0, top, -0.68], fov: 52, why: 'opponent turn: its half of the table' };
+  let turnView = null;
+  const ledTurn = (seat) => {
+    const tv = seat === 1 ? 'opp' : null; if (tv !== turnView) { turnView = tv; log('CAMERA', { step: 'turn_view', view: tv ? 'opponent half' : 'normal', seat: seat === 1 ? 'opponent' : 'me' }); }
+    if (!turnLed) return;
+    if (seat === 0) turnLed.set('mine', '내 차례', gameMode === 'dice' ? '주사위 통을 굴리세요' : '카드를 고르세요');
+    else if (seat === 1) turnLed.set('opp', '상대 차례', gameMode === 'dice' ? '상대가 주사위를 굴리는 중' : '상대가 카드를 고르는 중');
+  };
+  const led = (state, a, b) => turnLed?.set(state, a, b);
   // ---------- 블라인드 다이스: one cup (upside down) + 2 dice per player on the result spot ----------
   const cups = [0, 1].map(seat => {
     const rs = layout.result_slots.find(x => x.id === (seat === 0 ? 'player_result' : 'opponent_result'));
@@ -584,6 +697,17 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     log('GAME', { step: 'magnifier_view', seat: 'me', item_moves: false, view: 'opponent board' });
   }
   async function magnifyCancel() { focusOff(); }
+  // v1.14.0 the magnifier (of either seat) stands on the felt in front of the watched object on `board` (the other seat's board),
+  //   lens toward it, until its in-use time ends (sinkUsed sinks the stand; release puts the meshes back for the next match)
+  async function magnifierStand(it, board, spot) {
+    if (!it || it.gone) return;
+    const c = cellAt(board, spot), car = it.stand || carry(it.meshes, it.prop); it.stand = car; it.busy = true;
+    const bb = boardBox(board), x = c ? c.hit.getWorldPosition(V3(0, 0, 0)).x : (bb.min.x + bb.max.x) / 2;
+    const [p, q] = standTarget(car, V3(x, top, board === 1 ? bb.max.z + 0.08 : bb.min.z - 0.08), V3(0, 0, board === 1 ? -1 : 1));
+    if (it.ghost) it.ghost.visible = true;
+    await carTo(car, p, 0.7, q); it.busy = false;
+    log('GAME', { step: 'magnifier_watch', seat: it.seat === 0 ? 'me' : 'opponent', spot: SN(spot), stand_x: +x.toFixed(2), place: 'picture shown' });
+  }
   // the board of one seat sinks into the table and comes back (리모컨)
   function boardParts(seat) {
     const out = []; const bg = W.root.getObjectByName((seat === 0 ? 'player' : 'opponent') + '_board'); if (bg) out.push(bg);
@@ -591,6 +715,10 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     return out;
   }
   let boardDy = [0, 0];
+  // v1.14.0 (user "리모컨 사용할 때 물건들 테이블 안쪽으로 들어갈 때 더 깊숙하게 들어가서 모든 물건 안보이게 해"): the board goes down by the
+  //   height of its tallest thing + 2 cm (was a fixed 9 cm — the bottle and glass stuck out), so everything is under the felt
+  const boardSink = (seat) => { const b = new THREE.Box3(); for (const o of boardParts(seat)) if (o.visible !== false) b.expandByObject(o);
+    const d = b.isEmpty() ? 0.09 : Math.max(0.09, b.max.y - top + 0.02); log('GAME', { step: 'board_sink', seat: seat === 0 ? 'me' : 'opponent', depth_m: +d.toFixed(3), was_m: 0.09, tallest_top_y: b.isEmpty() ? '-' : +b.max.y.toFixed(3) }); return -d; };
   const boardTo = (seat, dy, dur) => { const from = boardDy[seat], parts = boardParts(seat);
     return tween(dur, k => { const v = from + (dy - from) * k, d = v - boardDy[seat]; for (const o of parts) o.position.y += d; boardDy[seat] = v; }); };
   // the opponent's own item use (v1.5.0): its nearer hand really grabs the thing (grip data), lifts and turns it, then puts it back.
@@ -618,7 +746,11 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   /** hold up in front of me: hand to SHOW (+ offset) with an orientation change on top of the grip one */
   const showHeld = (car, side, add = {}, off = V3(0, 0, 0), dur = 0.5) => { const o = car.pickOrient;
     return Promise.all([handTo(side, SHOW[side].clone().add(off), dur), setHand(HA, side, { orient: { roll: o.roll + (add.roll || 0), pitch: o.pitch + (add.pitch || 0), yaw: o.yaw + (add.yaw || 0) } }, dur)]); };
-  async function itemScene(skill, seat, ev) {
+  // v1.14.0 my own scenes always play in my normal view (the opponent-turn view steps aside while one runs)
+  let myScene = 0;
+  async function itemScene(skill, seat, ev) { if (seat === 0) myScene++; try { return await itemSceneRun(skill, seat, ev); } finally { if (seat === 0) myScene--; } }
+  async function objectScene(seat, spot) { if (seat === 0) myScene++; try { return await objectSceneRun(seat, spot); } finally { if (seat === 0) myScene--; } }
+  async function itemSceneRun(skill, seat, ev) {
     const it = itemOf(seat, skill === 'attention_item' ? 'attention' : skill);
     if (seat === 1) return oppScene(skill, it, ev);
     log('GAME', { step: 'item_scene', seat: 'me', item: it?.prop || skill, hands: !!HA });
@@ -627,14 +759,14 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
         await showHeld(car, side, { pitch: 15 }); await press(side); setBlocker(it, true); await sleep(0.55); });
       case 'bluff_limit': return taserShot(it, 0);   // v1.10.0 raised like a pistol, one electric round, no wires
       case 'swap': log('GAME', { step: 'short_circuiter', seat: 'me', motion: 'none (stays in its place)' }); await sleep(0.15); return;   // v1.11.0 user "합선기는 그자리에 그냥 있으면 돼 동작하는 연출하지말고"
-      case 'magnify': {   // v1.11.0 돋보기 stays in its place; the view goes back
+      case 'magnify': {   // v1.14.0 the v1.8.0 stand again: the magnifier moves to stand in front of the chosen object; its place shows a picture
         focusOff(); if (!it) return;
-        log('GAME', { step: 'magnifier_watch', seat: 'me', spot: SN(ev.spot), item_moves: false }); await sleep(0.3); return;
+        await magnifierStand(it, 1, ev.spot); return;
       }
       case 'reset': return myItem(it, async (car, side) => {   // 리모컨: turned toward me, the thumb presses — my board sinks and comes back clean
         await showHeld(car, side, { roll: 20, pitch: 35 }, V3(0, 0.05, -0.05));
         await press(side, 2); blink(car.top(), '#ff4a3a', 2, 0.05);
-        await boardTo(0, -0.09, 0.45); ev.onDown && ev.onDown(); await sleep(0.25); await boardTo(0, 0, 0.45); });
+        await boardTo(0, boardSink(0), 0.6); ev.onDown && ev.onDown(); await sleep(0.3); await boardTo(0, 0, 0.6); });
       case 'sticker':   // v1.8.0 (user "그 자리에서 없어지지 말고 있도록 하고 어디에 붙였는지 티내지 않도록 해"): it is lifted,
         //   the backing is peeled (a pinch), it goes back to its own place — nothing moves to the chosen object
         return myItem(it, async (car, side) => { await showHeld(car, side, { pitch: 20 }); await press(side, 2); await sleep(0.25); });
@@ -672,7 +804,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
             await Promise.all([handTo(other, mid.clone().add(V3(other === 'R' ? 0.12 : -0.12, 0, 0.05)), 0.55), handTo(side, mid.clone().add(V3(side === 'R' ? 0.16 : -0.16, 0.08, 0.12)), 0.55)]);
           } else await handTo(side, mid.clone().add(V3(-0.12, 0, 0.05)), 0.55);
           const t = HA.arms[side].target.clone(); await tween(0.7, k => { HA.arms[side].target.copy(t).add(V3(Math.sin(k * Math.PI * 3) * 0.04, 0, -Math.sin(k * Math.PI) * 0.03)); });
-          await popLabel(car.top().add(V3(0, 0.04, 0)), ev.hit ? '탐지!' : '없음', ev.hit ? '#b3160c' : '#2e2a26', 1.1);
+          await detectorGlow(it, ev.hit, 1.4);   // v1.14.0 the rod shows the result (was a 「탐지!」/「없음」 label)
           if (obj && obj.held) await release(HA, other, obj);
         });
       }
@@ -696,18 +828,18 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       if (HA) await handHome(side, 0.45);
       await carTo(car, car.base, 0.9, r0); car.release(); return;
     }
-    if (skill === 'magnify' && it) { log('GAME', { step: 'magnifier_watch', seat: 'opponent', spot: SN(ev.spot), item_moves: false }); await sleep(0.3); return; }   // v1.11.0 stays in its place
+    if (skill === 'magnify' && it) { await magnifierStand(it, 0, ev.spot); return; }   // v1.14.0 stands in front of my watched object
     if (skill === 'bluff_limit') return taserShot(it, 1);   // v1.10.0 the opponent raises its taser and fires one round at me
     if (skill === 'swap') { await sleep(0.2); return; }   // v1.8.0 합선기: the opponent's activation is not shown to me (no scene, no ACTIVE)
     const t = await oppTool(it);
     if (skill === 'block' && t) { await press(t.side, 1, OP); setBlocker(it, true); await sleep(0.4); }
     else if (skill === 'swap' && t) { await press(t.side, 1, OP); await sparks(t.car.top(), 0.45); }
     else if (skill === 'attention' && t) { await press(t.side, 2, OP); await blink(t.car.top(), '#ff3020', 4, 0.12); }
-    else if (skill === 'reset') { if (t) await press(t.side, 2, OP); await boardTo(1, -0.09, 0.45); ev.onDown && ev.onDown(); await sleep(0.2); await boardTo(1, 0, 0.45); }
+    else if (skill === 'reset') { if (t) await press(t.side, 2, OP); await boardTo(1, boardSink(1), 0.6); ev.onDown && ev.onDown(); await sleep(0.3); await boardTo(1, 0, 0.6); }
     else if (skill === 'sticker' && t) { await press(t.side, 2, OP); }   // v1.8.0 stays in its place; where it went is not shown
     else if (skill === 'expose' && t) { const c = cellAt(0, ev.spot), obj = c && c.meshes.length ? carry(c.meshes, c.slot.prop) : null;
       if (obj) { await carTo(obj, obj.base.clone().add(V3(0, 0.14, -0.12)), 0.5); await tween(0.5, k => { obj.g.rotation.y = Math.sin(k * Math.PI * 4) * 0.2; }); }
-      await popLabel(t.car.top().add(V3(0, 0.05, 0)), ev.hit ? '탐지!' : '없음', ev.hit ? '#b3160c' : '#2e2a26', 1.0);
+      await detectorGlow(it, ev.hit, 1.3);   // v1.14.0 rod colour
       if (obj) { await carTo(obj, obj.base, 0.4, new THREE.Quaternion()); obj.release(); } }
     else await sleep(0.3);
     if (t) await t.done();
@@ -759,7 +891,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       s.visible = true; s.position.copy(at).add(V3(s.userData.dx * a * 2 + dr * a * 0.26, a * 0.26 * sz, s.userData.dz * a * 2)); s.scale.setScalar((0.035 + a * 0.16) * sz); s.material.opacity = 0.6 * Math.sin(a * Math.PI); } }, k => k);
     for (const s of list) s.visible = false;
   }
-  async function objectScene(seat, spot) {
+  async function objectSceneRun(seat, spot) {
     const c = cellAt(seat, spot); if (!c || !c.meshes.length || c.gone) return;
     const prop = c.slot.prop, opp = seat === 1, V = viewerOf(seat), car = carry(c.meshes, prop), base = car.base.clone(), q0 = new THREE.Quaternion();
     const up = (h) => base.clone().add(V3(0, h, 0)), extra = [];
@@ -817,17 +949,26 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
           log('GAME', { step: 'object_lighter', seat: opp ? 'opponent' : 'me', flame_s: 1.0, smoke_puffs: 9 });
           break;
         }
-        case 'cigarette_pack': {   // stood up in front of the face, a cigarette slides out of the top (filter first) and back in
+        case 'cigarette_pack': {   // v1.14.0 (user "담뱃값은 담배를 꺼내서 몸에 넣는걸로 해"): a cigarette slides out of the top, is taken out,
+          //   goes to the mouth and into the body (it shrinks away into the mouth) — the pack goes back with one less in it
           const cig = PFX.cig, away = V.toward.clone().negate(), mid = V3(0, car.h / 2, 0);
-          car.g.add(cig); cig.position.copy(mid); cig.quaternion.setFromUnitVectors(V3(0, 0, -1), away); cig.visible = true; extra.push(cig);
+          car.g.add(cig); cig.position.copy(mid); cig.quaternion.setFromUnitVectors(V3(0, 0, -1), away); cig.scale.setScalar(1); cig.visible = true; extra.push(cig);
           const p = V.front.clone().add(V3(opp ? 0.04 : -0.05, 0, 0));
           if (opp) FACE?.lookAt(p);
           await carTo(car, p, 0.55, tiltQ(V.toward, 78));
           await tween(0.45, k => cig.position.copy(mid).addScaledVector(away, 0.06 * k));
-          await tween(0.35, k => cig.position.copy(mid).addScaledVector(away, 0.06 + 0.05 * k));
-          await sleep(0.45);
-          await tween(0.45, k => cig.position.copy(mid).addScaledVector(away, 0.11 * (1 - k)));
-          log('GAME', { step: 'object_cigarette_pack', seat: opp ? 'opponent' : 'me', cigarette: 'slid out 11 cm, back in' });
+          await tween(0.35, k => cig.position.copy(mid).addScaledVector(away, 0.06 + 0.06 * k));   // pulled clear of the pack
+          SC.attach(cig);   // taken out: now it moves on its own
+          const c0 = cig.position.clone(), q0c = cig.quaternion.clone(), mouth = V.mouth.clone().addScaledVector(V.toward, -0.04);
+          const qm = new THREE.Quaternion().setFromUnitVectors(V3(0, 0, -1), V.toward.clone().negate());   // filter end toward the mouth
+          if (opp) FACE?.lookAt(mouth);
+          await tween(0.55, k => { cig.position.lerpVectors(c0, mouth, k); cig.position.y += Math.sin(k * Math.PI) * 0.04; cig.quaternion.slerpQuaternions(q0c, qm, k); });
+          const into = opp ? V.E.clone().add(V3(0, -0.15, 0.06)) : mouth.clone().addScaledVector(V.toward, 0.08);   // the opponent's mouth is on its face plane
+          await tween(0.5, k => { cig.position.lerpVectors(mouth, into, k); cig.scale.setScalar(1 - k * k); });   // into the mouth
+          cig.visible = false; cig.scale.setScalar(1);
+          if (opp) FACE?.lookAt(p);
+          await sleep(0.25);
+          log('GAME', { step: 'object_cigarette_pack', seat: opp ? 'opponent' : 'me', cigarette: 'taken out, to the mouth, gone into the body' });
           break;
         }
         case 'notebook': {   // held up toward the reader, the cover opens over the spine (reader's left), three pages turn, closed again
@@ -884,7 +1025,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     log('GAME', { step: 'sink_used', why, items: list.map(i => (i.seat ? 'opp:' : 'me:') + i.prop).join('/'), stands: st.length });
     await tween(0.8, k => { for (const it of list) if (!it.stand) for (const o of it.meshes) o.position.y = o.userData.y0 - k * 0.16;
       for (const s of st) s.it.stand.g.position.y = s.y - k * 0.3; });
-    for (const it of list) for (const o of it.meshes) o.visible = false;
+    for (const it of list) { for (const o of it.meshes) o.visible = false; if (it.ghost) it.ghost.visible = false; }   // v1.14.0 + the magnifier picture
     for (const s of st) { s.it.stand.release(); s.it.stand = null; s.it.busy = false; }
   }
   function resetActors() {
@@ -901,6 +1042,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   //   means the opponent could see it (user "상대가 카드 하나도 안보일 각도로")
   let hideChecked = false;
   function cardHideCheck() { if (!FACE || hideChecked) return; hideChecked = true; try {
+    const sk = racks[0].sink; racks[0].sink = 0; syncCards();   // v1.14.0 measured with my cards up (they start sunk)
     SC.updateMatrixWorld(true);
     const eye = FACE.group.localToWorld(new THREE.Vector3(0, 0.06, 0.1)), rc = new THREE.Raycaster(), cardSet = new Set(racks[0].stacks.flatMap(st => st.layers.flatMap(L => { const a = []; L.traverse(o => o.isMesh && a.push(o)); return a; })));
     const solid = []; SC.traverse(o => { let v = true; for (let q = o; q; q = q.parent) if (!q.visible) v = false; if (o.isMesh && v && !o.isSprite && !/opponent_face|helmet/.test(o.name) && !cardSet.has(o) && !/flash_frame|swap_frame|_dash|card_slot_floor/.test(o.name + (o.parent?.name || ''))) solid.push(o); });
@@ -910,6 +1052,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
         const P = new THREE.Vector3(x, b.max.y, z), d = P.clone().sub(eye), len = d.length(); rc.set(eye, d.normalize()); rc.far = len - 0.004;
         n++; if (!rc.intersectObjects(solid, false).length) seen++; } }
     log('GAME', { step: 'card_hide_check', eye: eye.toArray().map(v => +v.toFixed(2)).join(','), points: n, visible_to_opponent: seen }, seen ? 'WARNING' : 'INFO');
+    racks[0].sink = sk; syncCards();
   } catch (e) { log('GAME', { step: 'card_hide_check', error: e.message }, 'WARNING'); } }
   // v1.13.0 opts (연출 보기 sandbox): { first: 0|1 who starts, ai: false = the opponent waits for scripted moves, mode: 'rps'|'dice' }
   function newMatch(seed = (Date.now() & 0x7fffffff), opts = {}) {
@@ -923,14 +1066,15 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     m = new GambleMatch();
     m.setup(seed, null, new AiBrain('mid'), { spot_names: spotNames, per_type: PER_TYPE, hp: 5, mode: gameMode });   // v1.6.0 3 of each card (was 6)
     setMode(gameMode);
-    resetActors(); closeMenu(); focusOff(); FACE?.lookAway?.(false); if (alarmSprite) alarmSprite.visible = false;
-    for (const it of items) { it.stand = null; it.busy = false; it.spent = false; it.hiddenUse = false; setBlocker(it, false); setLamp(it, null); }
+    myScene = 0; resetActors(); closeMenu(); focusOff(); FACE?.lookAway?.(false); if (alarmSprite) alarmSprite.visible = false;
+    for (const it of items) { it.stand = null; it.busy = false; it.spent = false; it.hiddenUse = false; setBlocker(it, false); setLamp(it, null); if (it.ghost) it.ghost.visible = false; }
     liftDrop(() => true);   // v1.11.0 every lifted thing is put down before the places are reset
     for (const it of items) { it.gone = false; it.used = false; it.stuck = false; it.dash.on = false; for (const o of it.meshes) { o.visible = true; o.position.y = o.userData.y0 ?? (o.userData.y0 = o.position.y); } }
     for (const c of cells) { c.memo = 'none'; c.know = 'none'; c.found = null; restoreCell(c); }
     for (const p of played) if (p) table.remove(p.g);
     played = [null, null]; mode = null; swapReal = -1; peek = -1; fake = '';
     hud.over(null);
+    racks[0].sink = racks[0].sinkWant = 1; led('idle', '대기', '곧 시작합니다'); turnView = null;   // v1.14.0 my cards start under the table
     if (opts.first === 0 || opts.first === 1) m.start_first = opts.first;
     if (opts.ai === false) { sandboxBrain = m.brains[1]; m.brains[1] = null; }
     if (opts.first !== undefined || opts.ai === false) log('DEMO', { step: 'sandbox_match', seed, first: m.start_first, opponent_ai: opts.ai === false ? 'off (scripted)' : 'on', mode: gameMode });
@@ -966,7 +1110,12 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   const bangsOff = () => { for (const c of cells) c.bang.visible = false; };
 
   // ---------- card animation ----------
-  const rackTo = () => { syncCards(); return Promise.resolve(); };   // v1.6.0 no rack: the cards lie in their pits
+  // v1.14.0 rackTo(seat, up): my cards rise for my pick and sink after it / on the opponent's pick; the turn LED follows (waits ≤ 0.5 s)
+  const rackTo = (seat, up) => {
+    if (seat === 0) racks[0].sinkWant = up ? 0 : 1; else if (seat === 1 && up) racks[0].sinkWant = 1;
+    if (up) ledTurn(seat); else if (seat === 0) led('done', '선택 완료', m && m.first === 0 && m.picked[1] === -1 ? '상대 차례를 기다립니다' : '결과를 기다립니다');
+    syncCards(); return seat === 0 ? sleep(0.42) : Promise.resolve();
+  };
   // a played card: copies of the rack card meshes, flying to the result spot, face down
   function playCard(seat, card) {
     const r = racks[seat];
@@ -1032,7 +1181,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       case 'phase': enqueue(async () => { await rackTo(ev.actor, 1); }); break;
       case 'pick': enqueue(async () => {
         if (gameMode === 'dice') {
-          await rollCup(ev.seat, ev.shown);
+          await rollCup(ev.seat, ev.shown); if (ev.seat === 0) await rackTo(0, 0);   // v1.14.0 LED: 선택 완료
           N(ev.seat === 0 ? '주사위를 굴려 통을 덮었습니다 — 나도 결과를 모릅니다' : m.first === 1 ? '상대가 주사위를 굴려 통을 덮었습니다' : '상대도 주사위를 굴렸습니다', ev.seat === 0 ? 'info' : undefined);
           return;
         }
@@ -1066,8 +1215,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
           // v1.12.0 (user "탐지차단 스티커 사용한 물건에 딴짓처럼 느낌표 표시"): my stuck object shows the same 「!」 as a 딴짓. Not for the
           //   opponent's sticker: the AI always sticks it on its real point, so a 「!」 there would hand me its point.
           if (skill === 'sticker' && me) { const sc = cellAt(0, ev.spot); if (sc) { sc.bang.visible = true; sc.bang.userData.t0 = now; log('GAME', { step: 'sticker_bang', spot: SN(ev.spot), bang: 'shown like a 딴짓' }); } }
-          if (skill === 'sticker') it.spent = true;   // v1.8.0 the sticker stays on the table (no ACTIVE, no sinking) — used up all the same
-          else markUsed(it, skill === 'swap' && !me);
+          markUsed(it, skill === 'swap' && !me);   // v1.14.0 the sticker too (user "탐지 차단 스티커도 사용중 표시하도록 해" — was it.spent, no mark)
           drawCells();
         });
         break;
@@ -1076,7 +1224,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
         const sw = itemOf(ev.seat, 'attention');
         if (ev.on) { await itemScene('attention', ev.seat, ev); if (ev.seat === 0) { FACE?.lookAway(true); alarmTag(sw, true); }
           N(ev.seat === 0 ? '경보가 울립니다 — 상대가 뒤를 돌아봤습니다. 속임수를 쓰거나, 스위치를 다시 눌러 경보기를 끄세요' : '상대가 경보 스위치를 눌렀습니다', 'info'); }
-        else { if (ev.seat === 0) { FACE?.lookAway(false); alarmTag(sw, false); } markUsed(sw); await sleep(0.5);
+        else { if (ev.seat === 0) { FACE?.lookAway(false); alarmTag(sw, false); } markUsed(sw);   // v1.14.0 no scene, no pause (user "경보스위치 끄기는 연출넣지마")
           log('GAME', { step: 'alarm_off', seat: ev.seat === 0 ? 'me' : 'opponent', why: ev.why, face: 'back to the front' });
           if (ev.why === 'off') N('경보기를 껐습니다 — 상대가 다시 봅니다', 'info'); }
       }); break;
@@ -1095,7 +1243,8 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
         await inspected(cellAt(1 - ev.by, ev.spot), ev.real, ev.by);
       }); break;
       case 'swap': break;   // staged inside 'reveal'
-      case 'reveal': if (gameMode === 'dice') { enqueue(async () => {
+      case 'reveal': enqueue(async () => { racks[0].sinkWant = 1; turnView = null; led('result', '결과 확인', gameMode === 'dice' ? '주사위 통을 엽니다' : '카드를 뒤집습니다'); });   // v1.14.0
+        if (gameMode === 'dice') { enqueue(async () => {
         await sleep(0.4);
         if (ev.swapped) await lightsOutDice(m.first, ev.dice[m.first]);
         const zoom = resultZoom(cups.map(c => c.holder.getWorldPosition(V3(0, 0, 0))), 'dice'); if (zoom) await sleep(0.45);
@@ -1148,7 +1297,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
       }); break;
       case 'refill': enqueue(async () => { N(`${ev.seat === 0 ? '내' : '상대'} 카드가 다 떨어져 종류별 1장씩 다시 받았습니다`); syncScreens(); }); break;
       case 'bluff_limit_end': enqueue(async () => { N(ev.seat === 0 ? '테이저건 제한이 끝났습니다' : '상대의 테이저건 제한이 끝났습니다'); }); break;
-      case 'match_end': enqueue(async () => { await sleep(0.6); hud.over(ev.winner === 0 ? '승리' : ev.winner === 1 ? '패배' : '무승부', `목숨 나 ${ev.hp[0]} · 상대 ${ev.hp[1]}`); }); break;
+      case 'match_end': enqueue(async () => { turnView = null; led('idle', '경기 끝', ev.winner === 0 ? '승리' : ev.winner === 1 ? '패배' : '무승부'); await sleep(0.6); hud.over(ev.winner === 0 ? '승리' : ev.winner === 1 ? '패배' : '무승부', `목숨 나 ${ev.hp[0]} · 상대 ${ev.hp[1]}`); }); break;
       default: break;
     }
   }
@@ -1326,7 +1475,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   const topCard = (i) => meshesIn(racks[0].stacks[i].layers[0]);
   function outlines() {
     const blue = [], yellow = [], red = [], tag = [];
-    for (const it of items) { if (it.frame.on) { blue.push(...it.meshes); tag.push('b:' + it.prop); } if (it.dash.on) { yellow.push(...it.meshes); tag.push('y:' + (it.seat ? 'opp_' : '') + it.prop); } }
+    for (const it of items) { if (it.frame.on) { blue.push(...it.meshes); tag.push('b:' + it.prop); } if (it.dash.on) { yellow.push(...(it.stand && it.ghost ? [it.ghost] : it.meshes)); tag.push('y:' + (it.seat ? 'opp_' : '') + it.prop + (it.stand && it.ghost ? '@picture' : '')); } }
     for (const c of cells) if (c.frame.on && !c.gone && c.meshes.length) { blue.push(...c.meshes); tag.push('b:' + (c.seat ? 'opp_' : '') + SN(c.spot)); }
     if (dialFrame.on) { blue.push(...dialMeshes); tag.push('b:dial'); }
     if (m && gameMode !== 'dice' && racks[0].g.visible) for (let i = 0; i < CARD_KEYS.length; i++) {
@@ -1502,7 +1651,7 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     for (const c of cells) if (c.bang.visible) { const a = now - (c.bang.userData.t0 || 0); c.bang.position.y = c.bang.userData.y0 + Math.sin(now * 3 + c.spot) * 0.008; c.bang.scale.setScalar(Math.min(1, a * 5) * 0.085); }
     // the scene changes under a still cursor (items vanish, racks move) → refresh the tooltip 4× a second
     if (lastPt && !dragging && (reHover += dt) > 0.25) { reHover = 0; onMove(lastPt); }
-    updateCars(); updateFrames(dt);
+    updateCars(); updateFrames(dt); sinkStep(dt); turnLed?.update(now);   // v1.14.0 cards sink / rise · LED pulse on my turn
     if (menu && (busy || !myPickTurn())) closeMenu();
     if (OP) OP.setPain(m && m.bluff_limit[1] ? 1 : 0);   // 테이저건: the prisoner hurts for the whole effect (v1.11.0: 2 turns)
     shake = Math.max(0, shake - dt * 1.4); flash = Math.max(0, flash - dt * 2.2);
@@ -1525,7 +1674,6 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   function demoList() {
     const L = [];
     for (const [k, nm] of DEMO_ITEMS) { L.push({ id: 'me_' + k, group: '아이템 — 내가 사용', label: nm }); L.push({ id: 'op_' + k, group: '아이템 — 상대가 사용', label: nm }); }
-    L.push({ id: 'me_alarm_off', group: '아이템 — 내가 사용', label: '경보 스위치 끄기' });
     for (let sp = 0; sp < spotNames.length; sp++) { L.push({ id: 'obj_me_' + sp, group: '물건 — 내가 손댐', label: spotNames[sp] }); L.push({ id: 'obj_op_' + sp, group: '물건 — 상대가 손댐', label: spotNames[sp] }); }
     L.push({ id: 'zap_me', group: '전기충격', label: '나 (−2)' }, { id: 'zap_op', group: '전기충격', label: '상대 (−2)' }, { id: 'dial_zap', group: '전기충격', label: '다이얼 3 → 내가 짐' });
     L.push({ id: 'res_win', group: '결과 확인', label: '카드 — 내가 이김' }, { id: 'res_lose', group: '결과 확인', label: '카드 — 내가 짐 (넘어가기)' }, { id: 'res_draw', group: '결과 확인', label: '카드 — 비김' },
@@ -1574,7 +1722,6 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
         if (seat === 0) { await go(() => m.act_by(0, 'attention', 'arm')); await sleep(1.2); await go(() => m.act_by(0, 'cheat')); }
         else await go(() => m.act_by(1, 'attention'));   // the AI's one-step 시선 끌기 (cheat without a mark)
         return;
-      case 'alarm_off': await sb(1); await pk(1, 0); await go(() => m.act_by(0, 'attention', 'arm')); await sleep(1.2); await go(() => m.act_by(0, 'attention', 'off')); return;
       case 'reset': await sb(1 - seat); await pk(1 - seat, 0); await go(() => m.act_by(seat, 'reset')); return;
       case 'sticker': await sb(1 - seat); await pk(1 - seat, 0); await go(() => m.act_by(seat, 'sticker', seat === 0 ? other(m.point[0]) : m.point[1])); return;
       case 'dial_zap': await sb(0, 'rps'); await go(() => m.act_by(0, 'dial', 3)); await pk(0, 0); await pk(1, 1); await go(() => m.judge_by(0, 'pass', 'demo')); return;
@@ -1623,6 +1770,8 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
     debugScene(skill, seat, ev = {}) { return new Promise(r => enqueue(async () => { if (skill === 'object') await objectScene(seat, ev.spot); else await itemScene(skill, seat, ev); r(); })); },
     get match() { return m; }, get busy() { return busy; },
     get focus() { return focus; },
+    /** v1.14.0 the opponent-turn view (main.js uses it when 자동 시점 is on and no scene focus is set) */
+    get turnView() { return turnView === 'opp' && !myScene ? OPP_VIEW : null; },
     debugZap: (loser, dmg = 1) => enqueue(() => zap(loser, dmg)),   // v1.9.0 test/screenshot hook: the shock staging alone   // v1.8.0 camera focus for item scenes (main.js)
     get debug() { return { disp, busy, gen, now: +now.toFixed(2), tweens: tweens.length, timers: timers.length, mode, racks: racks.map(r => +r.up.toFixed(2)).join('/') }; }, get shake() { return shake; }, cells, items, racks, redrawMarks: () => drawCells(),
   };

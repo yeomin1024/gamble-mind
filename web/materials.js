@@ -1,4 +1,5 @@
-// VERSION: v1.8.0 — 2026-12-06 — version bump only (line images 72–78 now in assets/textures)
+// VERSION: v1.14.0 — 2026-12-07 — opponent face pictures opp_face_pant (HP ≤ 50 %) / opp_face_pain (HP ≤ 25 %, shock)
+// v1.8.0 — 2026-12-06 — version bump only (line images 72–78 now in assets/textures)
 // v1.7.0 — 2026-12-06 — line/mark strip images 72–78 (pending ChatGPT)
 // v1.6.0 — 2026-12-06 — opponent face image + alpha (opp_face*), shock helmet images 67–71 (helmet*)
 // v1.1.0 — 2026-12-06 — mask images 62-66 (opponent mask; pending until delivered) · v0.9.0 — 2026-12-06 — dice images 57-61 (diceFaces/diceBone/cupLeather/cupInside/cupRim; pending until delivered) · v0.7.0 — new item images 51-56 (taser, remote, block sticker, hand-rest polygraph; pending) · v0.6.3 — tumbler grime mask + bottle label images (49/50, pending) · v0.6.1 — detector v2 crops widened to the delivered border · v0.6.0 — mood v2 swaps (MOOD_V2), cctv housing image (pending) · v0.5.1 — 2nd audit images 27-36 · v0.5.0 — 합선기 + audit images (pending from ChatGPT, fall back until they arrive); tin can image applied
@@ -45,6 +46,7 @@ export const IMAGE_FILES = {
   maskFront: 'mask_front', maskHeight: 'mask_height', maskInside: 'mask_inside', maskTwine: 'mask_twine', maskSurface: 'mask_surface',
   // v1.6.0 (user 2026-12-06 "내가 첨부한 이미지로 상대 얼굴 모델링") — the floating opponent face (web/face.js), made from the user's image
   oppFace: 'opp_face', oppFaceAlpha: 'opp_face_alpha',
+  oppFacePant: 'opp_face_pant', oppFacePain: 'opp_face_pain',   // v1.14.0 expression pictures (tools/build_opp_expr.py)
   // v1.6.0 shock helmets (web/helmet.js) — images 67–71
   helmetShell: 'helmet_shell_metal', helmetPlate: 'helmet_top_plate', helmetSponge: 'helmet_sponge_lining', helmetStrap: 'helmet_strap_leather', helmetCable: 'helmet_cable_rubber',
   // v1.7.0 (user 2026-12-06 "모든 선 표시 텍스처 이미지도 방 분위기에 맞춰") — line / mark strips 72–78 (web/lines.js)

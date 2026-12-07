@@ -1,4 +1,9 @@
-// VERSION: v1.12.0 — 2026-12-07 — 'pant' expression (grin gone, mouth open, chin drops) + setHealth(frac): ≤50 % HP panting
+// VERSION: v1.14.0 — 2026-12-07 — two NEW pictures instead of warping the grin (user "가면 웃는 표정을 재사용하지말고 표정을 2개
+//   각각 다시 만들고 헐떡거리는건 아래 위로 흔들리는 정도를 조절해(커졌다 작아졌다 하지말고)"): opp_face_pant.jpg (open gasping
+//   mouth) and opp_face_pain.jpg (clenched teeth, knotted brow, squint) made by tools/build_opp_expr.py; the face shows calm / pant /
+//   pain by swapping the picture (pain = HP ≤ 25 % or a shock, pant = HP ≤ 50 % or dread before a shock). The 'pant' morph and the
+//   grin rows of 'dread'/'pain' are gone (they bent the smile); panting = a vertical heave only (no scale pulse) — FACE.pantMove
+// v1.12.0 — 2026-12-07 — 'pant' expression (grin gone, mouth open, chin drops) + setHealth(frac): ≤50 % HP panting
 //   (not smiling), ≤25 % pain face + hard fast panting · lookAt(point) / lookFront(): the face turns toward what it uses
 // v1.11.0 — 2026-12-07 — lookAway(on): the face turns round (155°) while my 경보 스위치 rings, eased back after
 // v1.9.0 — 2026-12-06 — idle life (breathing, slow head turn/tilt, an occasional small twitch) + two expressions as morph
@@ -40,36 +45,26 @@ export const FACE = {
   //   'pull' rows squeeze toward (u, v) by a fraction instead: ['pull', u, v, ru, rv, kx, ky]
   expr: {
     dread: [
-      [0.22, 0.60, 0.09, 0.07, 0.012, 0.035, 0], [0.80, 0.60, 0.09, 0.07, -0.012, 0.035, 0],   // grin corners sag
-      [0.50, 0.70, 0.18, 0.05, 0, 0.012, 0],                                                   // the grin flattens
+      // v1.14.0 grin rows removed — the mouth comes from the pant picture now
       [0.40, 0.31, 0.07, 0.05, 0.004, -0.022, 0], [0.62, 0.31, 0.07, 0.05, -0.004, -0.022, 0], // inner brows rise
       ['pull', 0.30, 0.42, 0.11, 0.08, -0.18, -0.22], ['pull', 0.72, 0.42, 0.11, 0.08, -0.18, -0.22],   // sockets widen
-    ],
-    // v1.12.0 panting (user "생명력 50%이하면 헐떡거리는 걸(웃는표정아님)로"): the grin is pulled flat and down, the mouth hangs
-    //   open (upper lip up, lower lip + chin down), inner brows up a little (tired) — animated open/close by setHealth()
-    pant: [   // (v1.12.0 checked on the image: grin corners at u 0.15 / 0.85, v 0.63 — they must come well down to stop reading as a smile)
-      [0.15, 0.64, 0.10, 0.09, 0.04, 0.12, 0], [0.85, 0.64, 0.10, 0.09, -0.04, 0.12, 0],     // grin corners down + in
-      [0.30, 0.68, 0.10, 0.07, 0.015, 0.06, 0], [0.70, 0.68, 0.10, 0.07, -0.015, 0.06, 0],  // the rest of the grin curve down
-      ['pull', 0.50, 0.72, 0.30, 0.10, 0.25, 0],                                              // the mouth narrows (a gasp, not a grin)
-      [0.50, 0.64, 0.12, 0.03, 0, -0.015, 0.003],                                             // upper lip up
-      [0.50, 0.84, 0.22, 0.08, 0, 0.05, -0.006], [0.50, 0.95, 0.25, 0.08, 0, 0.035, 0],      // jaw + chin drop (mouth hangs open)
-      [0.40, 0.31, 0.07, 0.05, 0.003, -0.012, 0], [0.62, 0.31, 0.07, 0.05, -0.003, -0.012, 0], // inner brows up (tired)
     ],
     pain: [
       ['pull', 0.30, 0.42, 0.12, 0.09, 0.15, 0.55], ['pull', 0.72, 0.42, 0.12, 0.09, 0.15, 0.55],     // eyes squeezed shut-ish
       [0.33, 0.30, 0.10, 0.05, 0.015, 0.03, -0.006], [0.69, 0.30, 0.10, 0.05, -0.015, 0.03, -0.006],   // brows crush down + in
-      [0.21, 0.60, 0.08, 0.07, -0.03, 0.02, 0], [0.81, 0.60, 0.08, 0.07, 0.03, 0.02, 0],             // grimace: corners stretched out
-      [0.50, 0.66, 0.16, 0.04, 0, -0.018, 0.004], [0.50, 0.80, 0.18, 0.05, 0, 0.022, 0],             // lips part (upper up, lower down)
+      // v1.14.0 grimace / lip rows removed — the clenched mouth comes from the pain picture now
       [0.52, 0.52, 0.06, 0.05, 0, -0.015, 0.006],                                                    // nose wrinkles up
       [0.50, 0.95, 0.20, 0.08, 0, -0.02, 0],                                                          // chin pulls up
     ],
   },
   light: { color: '#e9e6e0', intensity: 0.9, range: 1.5, at: [0, -0.05, 0.55] },   // v1.8.0 neutral (was warm #c89a6a → ochre face)
   self: 0.05,   // v1.8.0 emissive = the picture × this (a touch, so the dark sockets stay dark)
+  // v1.14.0 panting = the head heaves up and down on the breath (m / rad), no size change; hard = HP ≤ 25 %
+  pantMove: { rate: 6.5, rateHard: 9.0, lift: 0.009, liftHard: 0.014, nod: 0.025, nodHard: 0.035 },
   tint: '#a6a6a6',   // v1.8.0 neutral grey multiplier: the room spot made the picture read near-white; this brings it to the source's mid grey
 };
 
-/** imgs: { face, alpha } (Image or null) → { group, ok } */
+/** imgs: { face, alpha, pant, pain } (Image or null) → { group, ok } — v1.14.0 pant / pain = expression pictures (same size and outline) */
 export function buildFloatingFace(imgs, makeTex, log, cfg = FACE) {
   const g = new THREE.Group(); g.name = 'opponent_face';
   if (!imgs.face) { log('BUILD', { step: 'opponent_face', result: 'image missing', file: 'assets/textures/opp_face.jpg', next: 'no opponent shown' }, 'WARNING'); return { group: g, ok: false }; }
@@ -98,6 +93,10 @@ export function buildFloatingFace(imgs, makeTex, log, cfg = FACE) {
     const a = new THREE.BufferAttribute(d, 3); a.name = nm; geo.morphAttributes.position.push(a);
   }
   const map = makeTex(imgs.face, { repeat: false }), alphaMap = imgs.alpha ? makeTex(imgs.alpha, { srgb: false, repeat: false }) : null;
+  // v1.14.0 expression pictures: calm = the grin, pant / pain = their own images (a missing one falls back to calm, logged)
+  const pics = { calm: map, pant: imgs.pant ? makeTex(imgs.pant, { repeat: false }) : null, pain: imgs.pain ? makeTex(imgs.pain, { repeat: false }) : null };
+  for (const k of ['pant', 'pain']) if (!pics[k]) { log('BUILD', { step: 'opponent_face_picture', picture: k, result: 'image missing', file: `assets/textures/opp_face_${k}.jpg`, next: 'calm picture used' }, 'WARNING'); pics[k] = map; }
+  let picNow = 'calm';
   const front = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, alphaMap, alphaTest: 0.5, roughness: 0.78, metalness: 0, color: cfg.tint || '#ffffff', emissive: '#ffffff', emissiveMap: map, emissiveIntensity: cfg.self ?? 0 }));
   front.name = 'opponent_face_front'; front.castShadow = true; front.receiveShadow = true;
   const back = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ alphaMap, alphaTest: 0.5, color: '#120e0c', roughness: 1, side: THREE.BackSide }));
@@ -111,7 +110,7 @@ export function buildFloatingFace(imgs, makeTex, log, cfg = FACE) {
   g.userData.inner = inner;
   const L = new THREE.PointLight(cfg.light.color, cfg.light.intensity, cfg.light.range, 2); L.position.set(...cfg.light.at); L.name = 'opponent_face_light'; g.add(L);
   log('BUILD', { step: 'opponent_face', size_m: `${cfg.width}x${cfg.height}x${cfg.depth}`, verts: p.count, relief_bumps: cfg.bumps.length, alpha: imgs.alpha ? 'image' : 'none', tone: 'source tones, scars painted', self_light: cfg.self ?? 0 });
-  log('BUILD', { step: 'opponent_face_expressions', targets: exprNames.join('/'), idle: Object.entries(cfg.idle || {}).map(([k, v]) => k + '=' + v).join(' ') });
+  log('BUILD', { step: 'opponent_face_expressions', pictures: 'calm/pant/pain', targets: exprNames.join('/'), idle: Object.entries(cfg.idle || {}).map(([k, v]) => k + '=' + v).join(' ') });
   return { group: g, ok: true,
     /** v1.9.0 expression targets 0..1 (eased toward in update): { dread, pain }; `rate` = per second */
     setExpr(o, rate = 4) { for (const k in o) if (k in want) want[k] = THREE.MathUtils.clamp(o[k], 0, 1); g.userData.exprRate = rate;
@@ -131,23 +130,31 @@ export function buildFloatingFace(imgs, makeTex, log, cfg = FACE) {
     lookFront() { lookWant = [0, 0]; },
     get lookNow() { return look.slice(); },
     get expr() { return { ...cur }; },
+    /** v1.14.0 the picture on the face now: calm | pant | pain */
+    get picture() { return picNow; },
     update(t) {
       const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
       const I = cfg.idle || {}, rate = g.userData.exprRate || 4;
-      // v1.12.0 health overlay: panting opens/closes the mouth on the breath; at ≤25 % a held pain face on top
-      const panting = hp <= 0.5, hard = hp <= 0.25, bw = hard ? 9.5 : 6.5, breath = 0.5 + 0.5 * Math.sin(t * bw);
-      const extra = { pant: panting ? (hard ? 0.75 + 0.25 * breath : 0.6 + 0.4 * breath) : 0, pain: hard ? 0.55 : 0 };
+      // v1.14.0 health / shock → picture: pain (HP ≤ 25 % or a shock) · pant (HP ≤ 50 % or dread) · calm; panting = vertical heave
+      const PM = cfg.pantMove, panting = hp <= 0.5, hard = hp <= 0.25, bw = hard ? PM.rateHard : PM.rate;
+      const breath = 0.5 + 0.5 * Math.sin(t * bw), gasp = breath * breath * (3 - 2 * breath);   // eased: a quick lift, a slower fall
+      const extra = { pain: hard ? 0.3 : 0 };
       for (const k of exprNames) { cur[k] += THREE.MathUtils.clamp(want[k] - cur[k], -rate * dt, rate * dt); front.morphTargetInfluences[idx[k]] = back.morphTargetInfluences[idx[k]] = Math.max(cur[k], extra[k] || 0); }
+      const pic = (hard || (cur.pain || 0) > 0.35) ? 'pain' : (panting || (cur.dread || 0) > 0.35) ? 'pant' : 'calm';
+      if (pic !== picNow) { const was = picNow; picNow = pic; front.material.map = front.material.emissiveMap = pics[pic]; front.material.needsUpdate = true;
+        log('FACE', { step: 'picture', from: was, to: pic, hp: +hp.toFixed(2), shock: +(cur.pain || 0).toFixed(2), dread: +(cur.dread || 0).toFixed(2) }); }
       for (let i = 0; i < 2; i++) look[i] += THREE.MathUtils.clamp(lookWant[i] - look[i], -2.4 * dt, 2.4 * dt);
       // idle life: breathing (scale), slow drifting head turn / nod / tilt, and now and then a small twitch
       if (t >= twitchAt) { twitch = 1; tw = [(Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2]; twitchAt = t + 3 + Math.random() * 5; }
       twitch = Math.max(0, twitch - dt * 5);
-      const br = panting ? 1 + (breath - 0.5) * (hard ? 0.07 : 0.045) : 1 + Math.sin(t * 1.6) * (I.breathe || 0), tk = twitch * twitch * (I.twitch || 0), pain = Math.max(cur.pain || 0, extra.pain);   // v1.12.0 heaving breath when hurt
-      inner.scale.set(br, br, 1 + (br - 1) * 2);
-      inner.position.y = Math.sin(t * 0.9) * cfg.bob + (panting ? (breath - 0.5) * (hard ? 0.022 : 0.014) : 0);
+      const tk = twitch * twitch * (I.twitch || 0), pain = Math.max(cur.pain || 0, extra.pain);
+      // v1.14.0 no scale pulse at all (user "커졌다 작아졌다 하지말고"); calm breathing = a tiny lift, panting = PM.lift / liftHard
+      const lift = panting ? (gasp - 0.5) * 2 * (hard ? PM.liftHard : PM.lift) : Math.sin(t * 1.6) * (I.breathe || 0) * 0.25;
+      inner.scale.set(1, 1, 1);
+      inner.position.y = Math.sin(t * 0.9) * cfg.bob + lift;
       away += THREE.MathUtils.clamp(awayWant - away, -1.8 * dt, 1.8 * dt); const aw = away * away * (3 - 2 * away);
       inner.rotation.y = Math.sin(t * 0.31) * (I.yaw || 0) + Math.sin(t * 0.83) * (I.yaw || 0) * 0.3 + tw[0] * tk + aw * 2.7 + look[0];   // + the turn round + v1.12.0 look
-      inner.rotation.x = Math.sin(t * 0.47 + 1) * (I.pitch || 0) + tw[1] * tk * 0.6 - (cur.dread || 0) * 0.08 + look[1] + (panting ? (breath - 0.5) * 0.05 : 0);   // dread: the chin drops a little · look pitch · the head heaves
+      inner.rotation.x = Math.sin(t * 0.47 + 1) * (I.pitch || 0) + tw[1] * tk * 0.6 - (cur.dread || 0) * 0.08 + look[1] + (panting ? -(gasp - 0.5) * (hard ? PM.nodHard : PM.nod) : 0);   // v1.14.0 the chin lifts on the in-breath · dread: the chin drops a little · look pitch · the head heaves
       inner.rotation.z = Math.sin(t * 0.53) * (I.roll || 0) + (Math.random() - 0.5) * 0.06 * pain;            // pain: a shiver on top of the head jolt
       front.material.color.copy(baseCol).lerp(painCol, pain * 0.6);
     } };

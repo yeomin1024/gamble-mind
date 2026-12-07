@@ -1,4 +1,5 @@
-// VERSION: v1.10.0 — 2026-12-06 — the card slot floor is computed from the opponent's eye (user "카드 놓는곳 더 깊게 파 상대가 카드
+// VERSION: v1.14.0 — 2026-12-07 — returns the slot box { xa, xb, zIn } too (play.js puts the turn LED on the slot's inner wall)
+// v1.10.0 — 2026-12-06 — the card slot floor is computed from the opponent's eye (user "카드 놓는곳 더 깊게 파 상대가 카드
 //   하나도 안보일 각도로"): the line from compact.hide_eye over the slot's inner lip must pass above the top of the farthest card
 //   stack (+ margin) → floor ≈ 0.62 m (was 0.80, 5 cm deep → now ~23 cm); when that is below the GLB slab, the slab is hidden and the
 //   notched wood layer (floor → felt) is the table body; parts reaching below the floor (front apron) are not split (they make the
@@ -156,5 +157,5 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   log('TEXTURE', { step: 'line_restyle', meshes: lines, look: lineKit?.has('lineGroove') ? 'image line_groove' : `flat #${groove.color.getHexString()}`, was: 'chalk white (emissive)' });
   log('BUILD', { step: 'table_compact', scale_z: S, squashed_meshes: list.length, table_depth_m: layout.table.size[2], felt_depth_m: layout.table.felt_size[2],
     card_slot_m: `x ${xa.toFixed(3)}..${xb.toFixed(3)} z ${zIn.toFixed(3)}..edge`, slot_depth_m: +(top - floorY).toFixed(3), rail_split: railCut.join('/') || 'none', cards_z: C.cards_z, felt: feltNew ? 'code (notched)' : 'glb' });
-  return { pits, floorY: felt && slab ? floorY : top, S, dz: +(1.35 * (1 - S)).toFixed(4) };
+  return { pits, floorY: felt && slab ? floorY : top, S, dz: +(1.35 * (1 - S)).toFixed(4), slot: felt && slab ? { xa, xb, zIn } : null };   // v1.14.0 slot box (play.js turn LED on its inner wall)
 }

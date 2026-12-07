@@ -1,4 +1,5 @@
-// VERSION: v1.13.0 — 2026-12-07 — 연출 보기 panel (#demo, buttons from game.demos()) · 테두리 밝기 slider (gm_outline, 100 % = gain 0.6)
+// VERSION: v1.14.0 — 2026-12-07 — opponent face pictures (pant / pain) to buildFloatingFace · camera to game.turnView on the opponent turn (자동 시점)
+// v1.13.0 — 2026-12-07 — 연출 보기 panel (#demo, buttons from game.demos()) · 테두리 밝기 slider (gm_outline, 100 % = gain 0.6)
 // v1.12.0 — 2026-12-07 — opponent helmet sits lower (rest y face+0.22h → +0.13h) · actors.seatEye for the object scenes
 // v1.11.0 — 2026-12-07 — game gets outline({ blue, yellow, red }) from the post pass (breathing outlines instead of line frames)
 // v1.10.0 — 2026-12-06 — __gm.stepDt test hook (fixed game step per frame) + __gm.face; taser aim view lives in play.js
@@ -49,7 +50,7 @@ import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.13.0';
+export const VERSION = 'v1.14.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -249,7 +250,7 @@ async function main() {
     // v1.6.0 (user "내 팔, 상대 모습 제거하고 … 얼굴 모델링 만들어서 그것만 상대 자리에"): the prisoner's body + mask are hidden — its
     // bones still run the actor (head sway, pain, the invisible hands that carry items); only the floating face (web/face.js) is shown
     let hidden = 0; person.traverse(o => { if (o.isMesh) { o.visible = false; hidden++; } });
-    oppFace = buildFloatingFace({ face: imgs.oppFace, alpha: imgs.oppFaceAlpha }, texOf, log);
+    oppFace = buildFloatingFace({ face: imgs.oppFace, alpha: imgs.oppFaceAlpha, pant: imgs.oppFacePant, pain: imgs.oppFacePain }, texOf, log);
     if (oppFace.ok && opp.bones.head) {
       const b = opp.bones, eyes = b.eyeL && b.eyeR ? wposOf(b.eyeL).add(wposOf(b.eyeR)).multiplyScalar(0.5) : wposOf(b.head).add(new THREE.Vector3(0, 0.12, 0.1));
       oppFace.group.position.copy(eyes).add(new THREE.Vector3(0, -0.02, 0.02));
@@ -546,7 +547,8 @@ async function main() {
     cam.fov = THREE.MathUtils.lerp(seatVfov(cam.aspect) * look.zoom, over.vfov, b);
     // v1.8.0 game focus (돋보기 / 거짓말탐지기 scenes — user "시점도 같이 이동", "시점 거짓말 탐지기로 이동해서 결과 확인 후 제자리로"):
     //   play.js sets game.focus = { pos, target, fov } and clears it; the camera blends there and back (FOCUS_RATE per s)
-    { const fc = game.focus; if (fc) focusLast = fc; focusK = THREE.MathUtils.clamp(focusK + (fc ? 1 : -1) * dt * FOCUS_RATE, 0, 1);
+    // v1.14.0 + the opponent-turn view (자동 시점 on): game.turnView while the opponent picks
+    { const fc = game.focus || (autoCam ? game.turnView : null); if (fc) focusLast = fc; focusK = THREE.MathUtils.clamp(focusK + (fc ? 1 : -1) * dt * FOCUS_RATE, 0, 1);
       if (focusK > 0 && focusLast) { const k = smooth(focusK); fcam.position.set(...focusLast.pos); fcam.lookAt(new THREE.Vector3(...focusLast.target));
         cam.position.lerp(fcam.position, k); cam.quaternion.slerp(fcam.quaternion, k); cam.fov = THREE.MathUtils.lerp(cam.fov, focusLast.fov || 45, k);
         if ((focusK === 1) !== focusFull) { focusFull = focusK === 1; log('CAMERA', { step: 'game_focus', on: focusFull, why: focusLast.why || '-', eye: focusLast.pos.map(v => +v.toFixed(2)).join(',') }); } } }
