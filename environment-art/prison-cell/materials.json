@@ -14,6 +14,12 @@
   "decals": {
     "damp_streaks.png": {"size_m": [1.0, 1.6], "use": "left wall below pipe, alpha blend; image top stays up"},
     "plaster_spall.png": {"size_m": [1.35, 0.54], "use": "upper-left peeling band, alpha blend; add modeled edge in foreground"},
-    "floor_grime.png": {"size_m": [1.49, 2.12], "use": "local track and damp grit near bed, bench and threshold; roughness around 0.43"}
+    "floor_grime.png": {"size_m": [1.49, 2.12], "use": "local track and damp grit near bed, bench and threshold; roughness around 0.43", "roughness": 0.51},
+    "sconce_soot.png": {"size_m": [0.81, 0.95], "use": "vertical soot plume behind and above the amber fixture", "roughness": 0.93},
+    "bench_residue.png": {"size_m": [0.56, 1.09], "use": "uneven vessel rings, dirty wipes and specks on worktop", "roughness": 0.58},
+    "floor_runoff.png": {"size_m": [1.27, 1.96], "use": "thin damp patches with a broken dirty tide line", "roughness": 0.29}
+  },
+  "fixture_maps": {
+    "amber_glass_grime.png": {"use": "grayscale, linear emission mask; white passes light and black cuts emission"}
   }
 }

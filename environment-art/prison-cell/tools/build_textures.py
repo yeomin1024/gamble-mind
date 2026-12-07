@@ -65,8 +65,10 @@ def material(name, seed):
         scuff = field((noise(rng, 46, 9) * .55 + medium * .45 - .58) * 4)
         color = palette(dirty + .28 * speck + .12 * scuff - .39 * wet - .22 * pits,
                         [31, 30, 22], [142, 125, 92])
-        rough = .87 - .53 * wet + .09 * detail
-        relief += .005 * medium + .0014 * speck
+        scoured = field((noise(rng,29,32)*.61 + detail*.39 - .54)*4.4)
+        color *= (1 - .34*scoured[..., None])
+        rough = .89 - .56 * wet + .09 * detail
+        relief += .007 * medium + .0018 * speck - .004 * scoured
     elif name == "rear_block":
         rng2 = np.random.default_rng(seed + 100)
         row = np.floor(Y * 6).astype(int)
@@ -130,9 +132,10 @@ def material(name, seed):
         relief = .0009 * cross + .0025 * medium + .0006 * fine
         ao = .97 - .13 * stain
     elif name == "chipped_enamel":
-        chip = field((dirty - .56) * 11)
-        glaze = palette(dirty, [71, 72, 61], [154, 147, 121])
-        under = palette(detail, [42, 26, 18], [101, 62, 39])
+        chip = field((.52*broad + .28*medium + .20*detail - .42) * 9)
+        soot = field((noise(rng,9,10)*.56 + medium*.27 + detail*.17 - .42)*3.8)
+        glaze = palette(.22+.63*dirty-.37*soot, [57, 52, 40], [169, 154, 113])
+        under = palette(detail, [43, 24, 13], [119, 75, 41])
         color = glaze * (1 - chip[..., None]) + under * chip[..., None]
         metal = chip * .28
         rough = .32 + .52 * chip + .05 * detail
@@ -165,17 +168,48 @@ def decals():
     spall = field((noise(rng,8,7)*.57 + breakup*.28 + noise(rng,71,53)*.15-.43)*5)*field(edge*1.7)
     floor_shape = noise(rng,9,10)*.5 + breakup*.24 + noise(rng,81,93)*.26
     floor_grime = field((floor_shape-.36)*4.1)*border
+    plume_center = .5 + .065*np.sin(Y*10) - .084*Y
+    plume = np.exp(-((X-plume_center)/(.12+.14*(1-Y)))**2)
+    soot = field(plume*border*(.32 + .94*run)*(.8+.24*breakup)) * .89
+    runoff_field = .48*noise(rng, 8, 7)+.30*breakup+.22*noise(rng,54,39)
+    runoff_body = field((runoff_field - .44)*6)*border
+    runoff_edge = field(1-abs(runoff_field-.46)*28)*border
+    runoff = field(.65*runoff_body+.38*runoff_edge)
+    rings = np.zeros_like(X)
+    for cx, cy, rad in ((.37,.35,.22),(.63,.66,.144),(.70,.38,.099)):
+        distance = np.hypot(X-cx,(Y-cy)*1.62)
+        rings = np.maximum(rings, field(1-abs(distance-rad)*123))
+    wipe = field((.5*noise(rng,21,6)+.31*breakup+.19*noise(rng,94,83)-.55)*3.7)
+    bench_residue = field(rings*(.30+.68*breakup)+wipe*.74)*border
     for name, color, mask in [
         ("damp_streaks", [49, 48, 32], damp * .81),
         ("plaster_spall", [75, 62, 44], spall * .86),
-        ("floor_grime", [48, 43, 30], floor_grime * .75),
+        ("floor_grime", [43, 38, 25], floor_grime * .83),
+        ("sconce_soot", [32, 22, 13], soot),
+        ("floor_runoff", [40, 34, 22], runoff),
+        ("bench_residue", [46, 27, 14], bench_residue),
     ]:
         pixels = np.empty((SIZE, SIZE, 4), dtype=np.float32)
         pixels[..., :3] = np.array(color) + (breakup[..., None] - .5) * 22
+        if name == "floor_runoff":
+            crust = runoff_edge * field((breakup-.31)*2.2)
+            pixels[..., :3] += crust[..., None] * np.array([63, 52, 30])
         pixels[..., 3] = mask * 255
         folder = ROOT / "textures" / "decals"
         folder.mkdir(exist_ok=True)
         bitmap(pixels).save(folder / f"{name}.png", optimize=True)
+
+
+def fixture_map():
+    rng = np.random.default_rng(524)
+    runoff = noise(rng, 35, 6)
+    flecks = noise(rng, 104, 125)
+    baked = field((noise(rng, 7, 8)*.52 + runoff*.30 + flecks*.18 - .37)*3)
+    burned_edge = field((abs(Y-.46)-.28)*4.1)
+    transmission = field(.93-baked*.72-burned_edge*.51-flecks*.13)
+    folder = ROOT / "textures" / "fixture"
+    folder.mkdir(exist_ok=True)
+    bitmap(transmission*255).save(folder / "amber_glass_grime.png", optimize=True)
 
 
 def contact_sheet(samples):
@@ -197,3 +231,4 @@ if __name__ == "__main__":
     )
     contact_sheet([(name, material(name, i + 60)) for i, name in enumerate(names)])
     decals()
+    fixture_map()

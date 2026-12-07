@@ -151,7 +151,7 @@
       "size": [0.45, 0.19],
       "fixture_size": [0.5, 0.23, 0.085],
       "power_w": 62,
-      "rgb_linear": [0.83, 0.90, 0.83]
+      "rgb_linear": [0.83, 0.9, 0.83]
     },
     {
       "id": "Cool_Rear",
@@ -160,16 +160,16 @@
       "aim": [1.11, 4.1, 0.73],
       "size": [0.34, 0.15],
       "fixture_size": [0.4, 0.2, 0.07],
-      "power_w": 16,
+      "power_w": 13,
       "rgb_linear": [0.64, 0.8, 0.83]
     },
     {
       "id": "Warm_Wall",
       "type": "POINT",
       "position": [2.851, 4.0, 1.96],
-      "radius": 0.083,
+      "radius": 0.055,
       "fixture_size": [0.12, 0.14, 0.25],
-      "power_w": 96,
+      "power_w": 78,
       "rgb_linear": [1.0, 0.41, 0.14]
     }
   ],
@@ -187,7 +187,7 @@
     },
     "corridor_bounce": {
       "position": [2.15, 6.96, 2.11],
-      "power_w": 8,
+      "power_w": 6,
       "rgb_linear": [0.52, 0.67, 0.72],
       "diameter": 0.72
     }
@@ -255,6 +255,48 @@
       "surface": "floor",
       "center": [2.48, 1.6, 0.0021],
       "size_m": [0.98, 2.1]
+    },
+    {
+      "id": "Wall_Soot_Above_Sconce",
+      "decal": "sconce_soot.png",
+      "surface": "east",
+      "center": [3.046, 4.0, 2.37],
+      "size_m": [0.81, 0.95]
+    },
+    {
+      "id": "Bench_Dark_Ring_And_Wipe",
+      "decal": "bench_residue.png",
+      "surface": "floor",
+      "center": [2.7, 2.14, 0.954],
+      "size_m": [0.56, 1.09]
+    },
+    {
+      "id": "Bench_Edge_Residue",
+      "decal": "bench_residue.png",
+      "surface": "floor",
+      "center": [2.64, 1.55, 0.956],
+      "size_m": [0.47, 0.62]
+    },
+    {
+      "id": "Floor_Wet_Threshold",
+      "decal": "floor_runoff.png",
+      "surface": "floor",
+      "center": [1.82, 4.36, 0.0033],
+      "size_m": [1.22, 1.49]
+    },
+    {
+      "id": "Floor_Wet_Aisle",
+      "decal": "floor_runoff.png",
+      "surface": "floor",
+      "center": [1.48, 2.54, 0.003],
+      "size_m": [1.27, 1.96]
+    },
+    {
+      "id": "Floor_Wet_Bench",
+      "decal": "floor_runoff.png",
+      "surface": "floor",
+      "center": [2.44, 1.65, 0.0031],
+      "size_m": [0.88, 1.39]
     }
   ]
 }

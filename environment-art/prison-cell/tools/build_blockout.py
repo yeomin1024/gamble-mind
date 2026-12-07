@@ -1,12 +1,12 @@
 """Blender 4.x background script. Run with --render to refresh the camera preview."""
 import json
-from math import cos, pi, radians, sin
+from math import cos, exp, pi, radians, sin
 from pathlib import Path
 import random
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[1]
 LAYOUT = json.loads((ROOT / "layout.json").read_text())
@@ -84,11 +84,25 @@ MAT["ceiling"] = textured("floor_concrete", .55, tint=(.22, .28, .27))
 MAT["black"] = surface("Deep shadow and dark rubber", (.021, .019, .013))
 MAT["cool"] = surface("Dirty cool frosted diffuser", (.68, .80, .80), .51, 2.5)
 MAT["cool_dim"] = surface("Dim rear frosted diffuser", (.50, .66, .66), .55, 1.9)
-MAT["warm"] = surface("Amber frosted bulb", (1, .41, .085), .36, 12.0)
+MAT["warm"] = surface("Sooted amber glass", (.42,.14,.036), .57)
+warm_nodes = MAT["warm"].node_tree.nodes
+warm_links = MAT["warm"].node_tree.links
+warm_bsdf = warm_nodes.get("Principled BSDF")
+warm_uv = warm_nodes.new("ShaderNodeTexCoord")
+warm_mask = image_texture(warm_nodes,warm_links,warm_uv.outputs["UV"],
+                         ROOT/"textures"/"fixture"/"amber_glass_grime.png", linear=True)
+warm_strength = warm_nodes.new("ShaderNodeMath")
+warm_strength.operation = "MULTIPLY"
+warm_strength.inputs[1].default_value = 15
+warm_bsdf.inputs["Emission Color"].default_value = (1,.42,.08,1)
+warm_links.new(warm_mask.outputs["Color"],warm_strength.inputs[0])
+warm_links.new(warm_strength.outputs[0],warm_bsdf.inputs["Emission Strength"])
+MAT["soot"] = surface("Burned lamp crust", (.026,.015,.007), .98)
+MAT["grit"] = surface("Damp aggregate and plaster dust", (.086,.066,.041), .95)
 MAT["paper"] = surface("Stained brown paper and pasteboard", (.25, .19, .11))
 MAT["red"] = textured("linen_oatmeal", .48, tint=(.68,.23,.13))
 for key, tint in (("dark_rim",(.18,.15,.10)), ("bone",(.92,.83,.64))):
-    MAT[key] = textured("chipped_enamel", .45, tint=tint)
+    MAT[key] = textured("chipped_enamel", .72, tile=(.20,.19), tint=tint)
 
 
 def decal_material(filename):
@@ -100,7 +114,7 @@ def decal_material(filename):
     image = image_texture(nodes, links, uv.outputs["UV"], ROOT / "textures" / "decals" / filename)
     image.extension = "CLIP"
     bsdf = nodes.get("Principled BSDF")
-    bsdf.inputs["Roughness"].default_value = .43 if filename == "floor_grime.png" else .88
+    bsdf.inputs["Roughness"].default_value = MANIFEST["decals"][filename].get("roughness",.88)
     links.new(image.outputs["Color"], bsdf.inputs["Base Color"])
     links.new(image.outputs["Alpha"], bsdf.inputs["Alpha"])
     return mat
@@ -200,7 +214,7 @@ def decal_plane(spec):
     finish(obj, spec["id"], spec["decal"])
 
 
-def ring_prop(name, center, size, material, profile):
+def ring_prop(name, center, size, material, profile, normalized_uv=False):
     width, depth, height = size
     verts = [
         (center[0] + .5 * width * radius * cos(i * pi / 16),
@@ -217,7 +231,9 @@ def ring_prop(name, center, size, material, profile):
         poly.use_smooth = True
         ring, segment = divmod(poly.index, 32)
         for k, (di, dj) in zip(poly.loop_indices, ((0,0), (1,0), (1,1), (0,1))):
-            uv.data[k].uv = ((segment + di) / 32 * width * pi, (ring + dj) / (len(profile)-1) * height * 2)
+            u = (segment+di)/32
+            v = (ring+dj)/(len(profile)-1)
+            uv.data[k].uv = (u,v) if normalized_uv else (u*width*pi,v*height*2)
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
     return finish(obj, name, material)
@@ -335,16 +351,19 @@ for bed in LAYOUT["beds"]:
     pillow.rotation_euler.z = -.08 if name == "Bed_Front" else .05
 
     def blanket(u, v):
-        edge_weight = abs(2*u-1)**4
-        xx = x+(u-.5)*width*1.20+.034*sin(v*13+u*4)+edge_weight*.049*sin(v*19)
-        yy = y+(v-.54)*length*.87+.054*sin(u*11+v*4)+.018*sin(u*32+v*3)
-        folds = .017*sin(v*24+u*8+1.4*sin(u*8)) + .014*sin(u*39-v*19)
-        bunched = .073 * max(0,sin(v*13+u*8+1.1*sin(v*19)))**4 * sin(pi*v)
-        bunch_tail = .045 * max(0,sin(u*18+v*24))**4 * (1-v)**3
-        hang = max(0,(abs(u-.46)-.32)/.22)**1.5
-        drape = hang*(.069+.12*sin(v*12+.52)**2)
-        return xx, yy, top+.035+folds+bunched+bunch_tail-drape
-    mesh_grid(f"{name}_Blanket",85,120,blanket,"linen_oatmeal",.006,(width*.88,length*.83))
+        # Two broad compression folds and a shallow crease near the folded foot.
+        shoulder = exp(-((v-.69-.10*(u-.5))/.087)**2)
+        waist = exp(-((v-.43+.13*(u-.5))/.101)**2)
+        foot_tuck = exp(-((v-.16-.09*u)/.062)**2)
+        loose_side = max(0,(u-.81)/.19)**1.7
+        near_edge = max(0,(.10-v)/.10)**1.5
+        xx = x+(u-.5)*width*1.13+.026*sin(v*8.2)+.016*u**3*sin(v*16)
+        yy = y+(v-.53)*length*.87+.052*sin(u*3.9)-near_edge*.032*sin(u*8.4)
+        shape = .036*shoulder*(.60+.40*sin(pi*u)) + .029*waist*(.74+.26*u)
+        shape += .012*foot_tuck*sin(pi*u) + .0047*sin(u*14-v*11)*sin(pi*v)
+        hang = loose_side*(.067+.027*sin(v*6.1)**2)+near_edge*(.035+.011*cos(u*5.8))
+        return xx, yy, top+.018+shape-hang
+    mesh_grid(f"{name}_Blanket",68,90,blanket,"linen_oatmeal",.006,(width*.88,length*.83))
     path(f"{name}_Blanket_Hem", [blanket(i/52,.026) for i in range(53)],.004,"mattress_ticking")
     for j,u in enumerate((.068,.112,.154,.278,.558,.61,.690,.868,.899,.927),1):
         px,py,pz=blanket(u,.0)
@@ -480,6 +499,13 @@ for name, material, profile in (
 ):
     p = props[name]
     ring_prop(name,p["center"],p["size"],material,profile)
+    if name in ("Bench_Mug","Bench_Can","Bench_Plate"):
+        x,y,z = p["center"]
+        sx,sy,sz = p["size"]
+        angles = [(i/38)*2*pi for i in range(39)]
+        rim_z = .32 if name=="Bench_Plate" else .45
+        points = [(x+.49*sx*cos(a),y+.49*sy*sin(a),z+sz*rim_z+.0016*sin(9*a)) for a in angles]
+        path(name+"_Pitted_Rim",points,.0035,"soot" if name=="Bench_Plate" else "rusted_iron")
 mug = props["Bench_Mug"]["center"]
 path("Mug_Handle",[(mug[0]+dx,mug[1],mug[2]+dz) for dx,dz in
                    ((-.044,.05),(-.089,.032),(-.092,-.019),(-.048,-.051))],.010,"dark_rim",True)
@@ -542,6 +568,62 @@ for i,(x,y,sx,sy,z,mat) in enumerate((
                 z+.008*sin(u*15+v*10+i)+.023*u**5*sin(pi*v))
     mesh_grid(f"Discarded_Scrap_{i:02}",21,21,scrap,mat,.002,(sx,sy))
 
+collection("04c Floor and bench wear")
+for j, coords in enumerate((
+    ((1.11,1.41),(1.25,1.68),(1.23,1.91),(1.37,2.05),(1.31,2.34),(1.43,2.57)),
+    ((1.43,2.57),(1.59,2.52),(1.69,2.70),(1.85,2.79),(1.96,2.99)),
+    ((2.42,3.48),(2.20,3.62),(2.23,3.91),(2.06,4.03),(2.10,4.26)),
+    ((1.55,4.14),(1.63,4.29),(1.52,4.48),(1.62,4.67),(1.59,4.94)),
+    ((2.40,1.14),(2.28,1.44),(2.34,1.56),(2.25,1.83),(2.11,2.05)),
+),1):
+    fracture = [(x,y,.0039) for x,y in coords]
+    path(f"Floor_Fracture_{j:02}",fracture,.0042 if j<4 else .0028,"soot")
+    scatter_count=16 if j<4 else 10
+    for i in range(scatter_count):
+        step=i*(len(coords)-1)/scatter_count
+        idx,factor=int(step),step%1
+        x=coords[idx][0]*(1-factor)+coords[idx+1][0]*factor+RNG.uniform(-.037,.037)
+        y=coords[idx][1]*(1-factor)+coords[idx+1][1]*factor+RNG.uniform(-.037,.037)
+        width=RNG.uniform(.012,.051)
+        chip=box(f"Floor_Fracture_Chip_{j}_{i}",(x,y,.006),
+                 (width,width*RNG.uniform(.46,1),RNG.uniform(.008,.017)),"grit",.003)
+        chip.rotation_euler.z=RNG.uniform(-pi,pi)
+
+x,y=2.50,2.22
+for i in range(37):
+    xx=x+RNG.uniform(-.10,.34)
+    yy=y+RNG.uniform(-.62,.51)
+    width=RNG.uniform(.005,.024)
+    crumb=box(f"Bench_Crusted_Crumb_{i:02}",(xx,yy,.952+width*.16),
+              (width,width*.63,width*.38),"grit" if i%3 else "soot",.002)
+    crumb.rotation_euler.z=RNG.uniform(-pi,pi)
+for j,(x,y,dx,dy) in enumerate(((2.48,1.20,.13,.085),(2.73,1.55,.092,.13),(2.86,2.48,.105,.076)),1):
+    def torn_paper(u,v):
+        edge=.09*sin(v*17+j)+.036*sin(v*39)
+        curl=max(0,1-u*2)**2*.018
+        return (x+(u-.5+edge)*dx,y+(v-.5+.05*sin(u*19))*dy,
+                .955+curl+.006*sin(v*10+u*8))
+    mesh_grid(f"Bench_Torn_Damp_Paper_{j}",19,15,torn_paper,"paper",.001,(dx,dy))
+for j,((x,y),(dx,dy)) in enumerate((
+    ((2.43,1.28),(.022,.19)), ((2.53,1.43),(.032,.23)), ((2.65,1.65),(.037,.35)),
+    ((2.78,2.16),(.013,.13)), ((2.46,2.35),(.023,.19)),
+),1):
+    path(f"Bench_Worn_Split_{j}",[(x,y,.953),(x+dx*.5,y+dy*.4,.954),(x+dx,y+dy,.953)],.002,"soot")
+
+fallen_center = Vector((2.27,1.92,.066))
+fallen_tin = ring_prop("Discarded_Overturned_Tin",fallen_center,(.122,.122,.175),
+                       "chipped_enamel",tin)
+tilt = Matrix.Rotation(radians(86),3,"Y")
+for vertex in fallen_tin.data.vertices:
+    vertex.co = fallen_center + tilt @ (vertex.co-fallen_center)
+path("Discarded_Tin_Loose_Lid",[(2.16+.052*cos(i*pi/16),1.83+.052*sin(i*pi/16),
+                               .011+.004*sin(i*pi/16)) for i in range(33)],.004,"rusted_iron")
+for i,(x,y) in enumerate(((2.10,1.87),(2.29,2.12),(2.36,1.73)),1):
+    def litter(u,v):
+        return (x+.16*(u-.5+.09*sin(v*12+i)),y+.115*(v-.5+.062*sin(u*17)),
+                .008+.019*u**3+.004*sin(u*18+v*14))
+    mesh_grid(f"Floor_Bench_Damp_Litter_{i}",20,17,litter,"paper",.001,(.16,.115))
+
 collection("05 Camera and lighting")
 cam = LAYOUT["camera"]
 bpy.ops.object.camera_add(location=cam["position"])
@@ -567,13 +649,23 @@ for light in LAYOUT["lights"]:
             yy = y + fs[1]*offset
             path(light["id"]+"_Guard", [(x-.48*fs[0],yy,z+.001),(x+.48*fs[0],yy,z+.001)], .006, "rusted_iron")
     else:
-        box("Warm_Sconce_Bracket", (x+.12,y,z), (.26,.085,.075), "rusted_iron")
-        ring_prop("Amber_Glass", (x,y,z), (.081,.081,.18), "warm",
-                  [(0,-.5),(.62,-.48),(1,-.26),(1,.25),(.56,.5),(0,.5)])
-        for i in range(5):
-            angle = i*2*pi/5
-            xx, yy = x+.055*cos(angle), y+.055*sin(angle)
-            path("Sconce_Cage", [(xx,yy,z-.11),(xx,yy,z+.12)], .004, "rusted_iron")
+        box("Warm_Sconce_Rusted_Backplate",(x+.178,y,z),(.034,.16,.31),"rusted_iron",.012)
+        box("Warm_Sconce_Dark_Backplate_Center",(x+.158,y,z),(.012,.118,.24),"soot",.009)
+        box("Warm_Sconce_Bracket",(x+.105,y,z-.078),(.22,.062,.055),"rusted_iron")
+        ring_prop("Amber_Glass",(x,y,z),(.085,.078,.15),"warm",
+                  [(0,-.5),(.65,-.48),(.94,-.28),(1,.13),(.76,.40),(.31,.5),(0,.5)],
+                  normalized_uv=True)
+        for ring_z in (z-.066,z+.021,z+.060):
+            path("Sconce_Corroded_Ring",[(x+.054*cos(a*pi/16),y+.054*sin(a*pi/16),ring_z)
+                                        for a in range(33)],.006,"rusted_iron")
+        for i in range(6):
+            angle = i*2*pi/6
+            xx,yy=x+.051*cos(angle),y+.051*sin(angle)
+            sway=(i%3-1)*.008
+            path("Sconce_Bent_Cage",[(xx,yy,z-.066),(xx+sway,yy-sway,z+.010),
+                                     (xx-sway*.2,yy,z+.075)],.0048,"rusted_iron")
+        path("Sconce_Exposed_Cable",[(x+.167,y,z+.132),(x+.18,y+.025,z+.24),
+                                     (x+.178,y-.048,z+.39),(x+.18,y-.037,z+.54)],.008,"soot")
     data = bpy.data.lights.new(light["id"], light["type"])
     obj = bpy.data.objects.new(light["id"], data)
     bpy.context.collection.objects.link(obj)
@@ -604,7 +696,7 @@ air_links = air.node_tree.links
 air_nodes.remove(air_nodes.get("Principled BSDF"))
 scatter = air_nodes.new("ShaderNodeVolumeScatter")
 scatter.inputs["Color"].default_value = (.64,.64,.58,1)
-scatter.inputs["Density"].default_value = .006
+scatter.inputs["Density"].default_value = .003
 scatter.inputs["Anisotropy"].default_value = .24
 air_links.new(scatter.outputs["Volume"],air_nodes.get("Material Output").inputs["Volume"])
 MAT["air"] = air
@@ -616,14 +708,14 @@ SCENE.world.node_tree.nodes.get("Background").inputs["Strength"].default_value =
 SCENE.world.node_tree.nodes.get("Background").inputs["Color"].default_value = (.065,.078,.08,1)
 SCENE.unit_settings.system = "METRIC"
 SCENE.render.engine = "CYCLES"
-SCENE.cycles.samples = 44
+SCENE.cycles.samples = 40
 SCENE.cycles.adaptive_threshold = .045
 SCENE.cycles.use_denoising = False
 SCENE.render.resolution_x, SCENE.render.resolution_y = cam["resolution"]
 SCENE.render.resolution_percentage = 100
 SCENE.view_settings.view_transform = "AgX"
 SCENE.view_settings.look = "AgX - Medium High Contrast"
-SCENE.view_settings.exposure = -.18
+SCENE.view_settings.exposure = -.22
 SCENE.use_nodes = True
 compositor = SCENE.node_tree
 glare = compositor.nodes.new("CompositorNodeGlare")
