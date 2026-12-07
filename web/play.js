@@ -471,8 +471,8 @@ export function makeGame({ W, layout, arrangement, screens, stake, canvas, cam, 
   function resultZoom(pts, what) {
     if (!pts.length) return false;
     const M = pts.reduce((a, p) => a.add(p), V3(0, 0, 0)).multiplyScalar(1 / pts.length), span = pts.length > 1 ? pts[0].distanceTo(pts[pts.length - 1]) : 0.2;
-    const back = Math.max(0.45, span * 0.9);
-    focusOn(M.clone().add(V3(0, back * 1.05, back * 0.85)), M, 46, 'result: ' + what);
+    const back = Math.max(0.5, span * 1.15);   // (checked: ×0.9 cut my card off at the bottom edge)
+    focusOn(M.clone().add(V3(0, back * 1.05, back * 0.85)), M.clone().add(V3(0, 0, 0.05)), 50, 'result: ' + what);
     log('GAME', { step: 'result_zoom', what, at: M.toArray().map(v => +v.toFixed(2)).join(','), span_m: +span.toFixed(2) });
     return true;
   }
