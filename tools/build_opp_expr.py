@@ -1,3 +1,4 @@
+# v1.15.0 pant = expressionless closed mouth (was an open 'O' gasp) — see build_pant
 # v1.14.0 opponent expressions as NEW pictures (user "가면 웃는 표정을 재사용하지말고 표정을 2개 각각 다시 만들고"):
 # the grin of assets/textures/opp_face.jpg is filled with skin (diffusion inpainting from the edge of the mouth region + the
 # picture's own grain), then a new mouth is painted — pant = open gasping mouth, pain = clenched teeth, corners down, brow
@@ -153,39 +154,31 @@ def lips(a, outer, inner, upper_dark=0.55, lower_lite=1.15):
     hl = np.exp(-(((ty - (max(p[1] for p in inner) + 6)) / 4.0) ** 2))[..., None] * ring
     return a * (1 + (lower_lite - 1) * hl)
 
-# ---- 2. PANT — open gasping mouth (a tall oval), slack lips, upper teeth showing, sunken cheeks, folds sag down
+# ---- 2. PANT — v1.15.0 (user "가면 50%이하일 때 표정이상해 그냥 내가 첨부한 이미지대로 무표정으로 하라고 입모양 '오' 모양으로 하지말고"):
+#   an expressionless face — closed mouth, one flat lip seam (no smile, no 'O'), relaxed lips, faint nose-to-mouth folds; the
+#   panting itself is only the face moving up and down (web/face.js), not the picture
 def build_pant():
     a = skin.copy()
-    a = shade(a, 238, 455, 105, 66, 0.84, 1.6)               # hollow around the mouth
-    a = shade(a, 118, 425, 42, 58, 0.86); a = shade(a, 358, 425, 42, 58, 0.86)   # sunken cheeks
-    a = shade(a, 238, 508, 64, 14, 1.07)                     # chin light
-    cx, cy, rx, ry = 238, 450, 52, 48
-    ring = lambda sx, sy, dy: [(cx + sx * math.cos(t) * (1 - 0.12 * math.sin(t)), cy + sy * math.sin(t) + dy * max(0, math.sin(t)))
-                               for t in np.linspace(0, 2 * math.pi, 90)]
-    outer, inner = ring(rx + 11, ry + 10, 4), ring(rx, ry, 3)
-    a = lips(a, outer, inner, 0.5, 1.12)
-    a = cavity(a, inner, cx, cy + 6, rx * 0.95, ry * 0.95)
-    # upper teeth just under the upper lip (crooked, one missing), lower teeth barely, tongue low in the dark
-    up = []; x = cx - 34
-    for k, w in enumerate([13, 14, 12, 0, 13, 14]):
-        if w == 0: x += 12; continue
-        yt = cy - ry * math.sqrt(max(0, 1 - ((x + w / 2 - cx) / rx) ** 2)) + 1
-        up.append((x, yt, x + w - 2, yt + 13 - abs(k - 2.5) * 1.6 + (k % 2) * 2)); x += w
-    tl = teeth_layer(up, max(r[3] for r in up), True, (116, 108, 95))   # bite line = the lowest tooth tip
-    a = paint(a, tl)
-    lo = [(cx - 22 + i * 11, cy + ry - 9, cx - 13 + i * 11, cy + ry - 1) for i in range(4)]
-    a = paint(a, teeth_layer(lo, cy + ry - 9, False, (80, 74, 66)))
-    tg = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ImageDraw.Draw(tg).ellipse([cx - 30, cy + 12, cx + 30, cy + ry - 4], fill=(58, 34, 34, 150))
-    a = paint(a, soft(tg, 3))
-    a = shade(a, cx, cy + 2, rx * 0.5, ry * 0.45, 0.6)       # throat
-    # folds: nose → sagging corners, a chin crease
-    def folds(d):
-        d.line(bez([(188, 394), (162, 420), (164, 462), (176, 492)]), fill=88, width=6, joint='curve')
-        d.line(bez([(290, 394), (316, 420), (314, 462), (302, 492)]), fill=88, width=6, joint='curve')
-        d.line(bez([(193, 396), (168, 422), (170, 462)]), fill=150, width=2, joint='curve')
-        d.line(bez([(285, 396), (310, 422), (308, 462)]), fill=150, width=2, joint='curve')
-        d.line(bez([(212, 512), (238, 518), (264, 512)]), fill=104, width=4, joint='curve')
-    a = mul(a, folds, 2.4)
+    a = shade(a, 238, 452, 92, 46, 0.93, 1.6)                # soft shadow round the closed mouth
+    a = shade(a, 238, 506, 60, 14, 1.05)                     # chin light
+    cx, cy, half = 238, 446, 58                              # mouth centre and half width (the grin was ~90)
+    seam = lambda dy, sag: [(cx + t * half, cy + dy + sag * (t * t) + 1.5 * math.sin(t * 3.1)) for t in np.linspace(-1, 1, 40)]
+    up_lip = seam(-9, 2) + seam(0, 3)[::-1]                  # thin upper lip above the seam
+    lo_lip = seam(0, 3) + [(x, y + 11 - 5 * abs((x - cx) / half) ** 2) for x, y in seam(0, 3)[::-1]]   # fuller lower lip
+    a = lips(a, up_lip, up_lip[:2], 0.60, 1.0)              # upper lip: a little darker than the skin
+    mk = Image.new('L', (W, H), 0); ImageDraw.Draw(mk).polygon(lo_lip, fill=255); mk = mk.filter(ImageFilter.GaussianBlur(2.2))
+    lw = np.asarray(mk).astype(np.float32)[..., None] / 255
+    a = a * (1 - lw) + a * np.array([0.86, 0.78, 0.76])[None, None] * lw   # lower lip: muted, slightly warm
+    hl = np.exp(-(((ty - (cy + 8)) / 3.0) ** 2))[..., None] * lw
+    a = a * (1 + 0.10 * hl)                                   # light on the lower lip
+    def mouth(d):
+        d.line(seam(0, 3), fill=26, width=5, joint='curve')       # the closed seam (dark)
+        d.line(seam(1.6, 3), fill=150, width=1, joint='curve')    # its lit lower edge
+        for e in (-1, 1): d.ellipse([cx + e * half - 4, cy + 1, cx + e * half + 4, cy + 7], fill=78)   # small corner shadows
+        d.line(bez([(190, 396), (170, 420), (176, 452)]), fill=104, width=4, joint='curve')   # faint nose-to-mouth folds
+        d.line(bez([(288, 396), (308, 420), (302, 452)]), fill=104, width=4, joint='curve')
+        d.line(bez([(214, 486), (238, 490), (262, 486)]), fill=112, width=3, joint='curve')   # chin crease under the lip
+    a = mul(a, mouth, 1.3)
     return finish(a, 'pant')
 
 # ---- 3. PAIN — clenched teeth: wide flat mouth, corners pulled down, bared grey teeth, brow knotted, squint

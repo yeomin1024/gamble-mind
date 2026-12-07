@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gamble Mind 도박방</title>
-<!-- VERSION: v1.13.0 — 2026-12-07 — 연출 보기 panel (#demo: every item / board object / shock / result / cheat scene on a button) + 테두리 밝기 slider · v1.9.0 — 2026-12-06 — #black layer (shock cut-to-black, sight returning from the centre) · v1.4.0 — 2026-12-06 — description box bottom-left (notes move above it), board-object menu (#obj-menu: 딴짓하기 / 1회용 속임수), 자동 시점 button · v1.3.0 — 2026-12-06 — horror-tinted type (Song Myung body, East Sea Dokdo titles — bundled OFL subsets in assets/fonts) and caption plates (soot + dried-blood edge, slight flicker); item description fixed at the bottom centre · v1.0.0 — 2026-12-06 — 게임 바꾸기 button (블라인드 다이스 / 가위바위보), peek panel shows dice too · v0.8.0 — 2026-12-05 — playable room: game HUD (banner, prompt, notices, tooltip, peeked card, result), 넘어가기/취소/새 경기 buttons. Code: web/ -->
+<!-- VERSION: v1.15.0 — 2026-12-07 — #intro-hint (문을 클릭하세요 · 건너뛰기) + body.intro hides the HUD · #lids (eyelids) · 게임 흐름 시점 · 소리 buttons -->
+<!-- v1.13.0 — 2026-12-07 — 연출 보기 panel (#demo: every item / board object / shock / result / cheat scene on a button) + 테두리 밝기 slider · v1.9.0 — 2026-12-06 — #black layer (shock cut-to-black, sight returning from the centre) · v1.4.0 — 2026-12-06 — description box bottom-left (notes move above it), board-object menu (#obj-menu: 딴짓하기 / 1회용 속임수), 자동 시점 button · v1.3.0 — 2026-12-06 — horror-tinted type (Song Myung body, East Sea Dokdo titles — bundled OFL subsets in assets/fonts) and caption plates (soot + dried-blood edge, slight flicker); item description fixed at the bottom centre · v1.0.0 — 2026-12-06 — 게임 바꾸기 button (블라인드 다이스 / 가위바위보), peek panel shows dice too · v0.8.0 — 2026-12-05 — playable room: game HUD (banner, prompt, notices, tooltip, peeked card, result), 넘어가기/취소/새 경기 buttons. Code: web/ -->
 <!-- v0.3.0 — 2026-12-05 — player-seat web viewer of the latest room + table GLBs (cards, 20 items, stake dial) + look-down full-table view -->
 <style>
 /* v1.3.0 (user 2026-12-06 "글씨체, 자막 배경은 공포스러운 느낌 살짝 들도록"): fonts bundled (the artifact host blocks font CDNs) — SIL OFL 1.1, assets/fonts/OFL-*.txt */
@@ -82,6 +83,12 @@ summary::-webkit-details-marker{display:none}
 #peek em{font-style:normal}#peek img[hidden]{display:none}
 #flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(220,235,255,.85),rgba(120,160,255,.5));opacity:0;mix-blend-mode:screen}
 #black{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,var(--core,1)),#000 70%);opacity:0}
+/* v1.15.0 eyelids (my collapse at HP 0): two black lids close from top and bottom with a soft edge */
+/* v1.15.0 the opening: hint + skip, the game HUD hidden while it plays */
+#intro-hint{position:fixed;left:50%;bottom:9vh;transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:10px 18px;border-radius:3px;background:rgba(10,8,7,.72);border:1px solid var(--blood);color:#e8dccb;font-size:18px;letter-spacing:.06em;z-index:30}
+#intro-hint[hidden]{display:none}#intro-hint button{font-size:13px}
+body.intro .bar,body.intro #hint,body.intro #game,body.intro #game-notes,body.intro #b-demo,body.intro header{opacity:0;pointer-events:none}
+#lids{position:fixed;inset:0;pointer-events:none;--k:0}#lids i{position:absolute;left:-5%;width:110%;height:calc(var(--k)*52%);background:#000;box-shadow:0 0 60px 40px #000;opacity:min(1,calc(var(--k)*30))}#lids i:first-child{top:0;border-radius:0 0 50% 50%/0 0 30% 30%}#lids i:last-child{bottom:0;border-radius:50% 50% 0 0/30% 30% 0 0}
 #match-over{position:fixed;inset:0;display:grid;place-content:center;gap:10px;text-align:center;background:rgba(0,0,0,.55)}
 #match-over h2{margin:0;font:400 68px/1 var(--title);letter-spacing:.06em;color:#d9cdb5;text-shadow:0 0 18px rgba(170,16,10,.7),0 3px 3px #000}#match-over p{margin:0;color:var(--dim)}
 .act{border-color:#c9a46a}
@@ -124,7 +131,9 @@ summary::-webkit-details-marker{display:none}
 <aside id="demo" hidden aria-label="연출 보기"><h2>연출 보기</h2><p>버튼 하나 = 장면 하나. 아이템·결과 장면은 시연용 판(상대 자동 행동 끔)으로 바꿔 진짜 경기와 같은 경로로 재생하고, 끝나면 그 판이 그대로 이어집니다.</p><div id="demo-now" aria-live="polite"></div><div id="demo-list"></div></aside>
 <div id="flash"></div>
 <div id="black"></div>
+<div id="lids"><i></i><i></i></div>
 <div id="match-over" hidden><h2></h2><p></p><div><button id="b-again" type="button" class="act">다시 하기</button></div></div>
+<div id="intro-hint" hidden><b>문을 클릭하세요</b><button id="b-skip" type="button">건너뛰기</button></div>
 <div id="hint">드래그로 둘러보기 · 물건에 커서를 올리면 설명 · 클릭으로 카드·아이템 사용 · Esc 취소</div>
 <nav class="bar" aria-label="게임·보기 조작">
   <button id="b-pass" type="button" class="act" hidden>넘어가기</button>
@@ -135,7 +144,9 @@ summary::-webkit-details-marker{display:none}
   <button id="b-mode" type="button">게임</button>
   <button id="b-reset" type="button">정면 보기</button>
   <button id="b-table" type="button">테이블 전체 보기</button>
+  <button id="b-flow" type="button" aria-pressed="true">게임 흐름 시점</button>
   <button id="b-auto" type="button" aria-pressed="true">자동 시점</button>
+  <button id="b-sound" type="button" aria-pressed="true">소리</button>
   <button id="b-work" type="button" aria-pressed="false">작업 조명</button>
   <button id="b-flicker" type="button" aria-pressed="true">전등 깜빡임</button>
   <button id="b-filter" type="button" aria-pressed="true">공포 필터</button>

@@ -1,4 +1,6 @@
-// VERSION: v1.14.0 — 2026-12-07 — two NEW pictures instead of warping the grin (user "가면 웃는 표정을 재사용하지말고 표정을 2개
+// VERSION: v1.15.0 — 2026-12-07 — opp_face_pant.jpg is now expressionless (closed mouth, no 'O' — user "가면 50%이하일 때 표정이상해 …");
+//   the picture follows HP / shock only (dread no longer swaps to the pant picture) · collapse() for HP 0 (falls forward and fades)
+// v1.14.0 — 2026-12-07 — two NEW pictures instead of warping the grin (user "가면 웃는 표정을 재사용하지말고 표정을 2개
 //   각각 다시 만들고 헐떡거리는건 아래 위로 흔들리는 정도를 조절해(커졌다 작아졌다 하지말고)"): opp_face_pant.jpg (open gasping
 //   mouth) and opp_face_pain.jpg (clenched teeth, knotted brow, squint) made by tools/build_opp_expr.py; the face shows calm / pant /
 //   pain by swapping the picture (pain = HP ≤ 25 % or a shock, pant = HP ≤ 50 % or dread before a shock). The 'pant' morph and the
@@ -106,6 +108,8 @@ export function buildFloatingFace(imgs, makeTex, log, cfg = FACE) {
   for (const mm of [front, back]) mm.morphTargetInfluences = exprNames.map(() => 0);
   const baseCol = front.material.color.clone(), painCol = new THREE.Color('#9a7c74');
   let lastT = null, twitchAt = 3, twitch = 0, tw = [0, 0], away = 0, awayWant = 0;
+  let dead = 0, deadWant = 0;   // v1.15.0 collapse 0..1
+  let vis = 1, visWant = 1, visRate = 0.5, visSet = -1;   // v1.15.0 fade in (the opening)
   let hp = 1, look = [0, 0], lookWant = [0, 0];   // v1.12.0 health fraction · look yaw / pitch (rad, + = toward +x / down)   // v1.11.0 away: 0 = facing me · 1 = turned round (경보)
   g.userData.inner = inner;
   const L = new THREE.PointLight(cfg.light.color, cfg.light.intensity, cfg.light.range, 2); L.position.set(...cfg.light.at); L.name = 'opponent_face_light'; g.add(L);
@@ -130,6 +134,15 @@ export function buildFloatingFace(imgs, makeTex, log, cfg = FACE) {
     lookFront() { lookWant = [0, 0]; },
     get lookNow() { return look.slice(); },
     get expr() { return { ...cur }; },
+    /** v1.15.0 HP 0 (user "상대,나 생명력 다되면 쓰러지는 연출"): the face sags, tips forward and drops below the table edge while it
+     *  darkens (≈ 2.2 s); revive() puts it back for a new match */
+    collapse() { if (deadWant) return; deadWant = 1; log('FACE', { step: 'collapse', seconds: 2.2, motion: 'sag → tip forward → drop 0.55 m, light out' }); },
+    revive() { deadWant = 0; dead = 0; L.intensity = cfg.light.intensity; log('FACE', { step: 'revive' }); },
+    get dead() { return dead; },
+    /** v1.15.0 the opening: hide() = not there yet · appear(sec) = fades in from nothing (opacity + its light) */
+    hide() { vis = 0; visWant = 0; log('FACE', { step: 'hidden', why: 'opening (appears later)' }); },
+    appear(sec = 2.4) { visWant = 1; visRate = 1 / Math.max(0.1, sec); log('FACE', { step: 'appear', seconds: sec }); },
+    get shown() { return vis; },
     /** v1.14.0 the picture on the face now: calm | pant | pain */
     get picture() { return picNow; },
     update(t) {
@@ -140,7 +153,8 @@ export function buildFloatingFace(imgs, makeTex, log, cfg = FACE) {
       const breath = 0.5 + 0.5 * Math.sin(t * bw), gasp = breath * breath * (3 - 2 * breath);   // eased: a quick lift, a slower fall
       const extra = { pain: hard ? 0.3 : 0 };
       for (const k of exprNames) { cur[k] += THREE.MathUtils.clamp(want[k] - cur[k], -rate * dt, rate * dt); front.morphTargetInfluences[idx[k]] = back.morphTargetInfluences[idx[k]] = Math.max(cur[k], extra[k] || 0); }
-      const pic = (hard || (cur.pain || 0) > 0.35) ? 'pain' : (panting || (cur.dread || 0) > 0.35) ? 'pant' : 'calm';
+      // v1.15.0 the picture follows HP and the shock only: ≤ 25 % or a shock → pain · ≤ 50 % → pant (expressionless) · else calm
+      const pic = (hard || (cur.pain || 0) > 0.35) ? 'pain' : panting ? 'pant' : 'calm';
       if (pic !== picNow) { const was = picNow; picNow = pic; front.material.map = front.material.emissiveMap = pics[pic]; front.material.needsUpdate = true;
         log('FACE', { step: 'picture', from: was, to: pic, hp: +hp.toFixed(2), shock: +(cur.pain || 0).toFixed(2), dread: +(cur.dread || 0).toFixed(2) }); }
       for (let i = 0; i < 2; i++) look[i] += THREE.MathUtils.clamp(lookWant[i] - look[i], -2.4 * dt, 2.4 * dt);
@@ -157,5 +171,17 @@ export function buildFloatingFace(imgs, makeTex, log, cfg = FACE) {
       inner.rotation.x = Math.sin(t * 0.47 + 1) * (I.pitch || 0) + tw[1] * tk * 0.6 - (cur.dread || 0) * 0.08 + look[1] + (panting ? -(gasp - 0.5) * (hard ? PM.nodHard : PM.nod) : 0);   // v1.14.0 the chin lifts on the in-breath · dread: the chin drops a little · look pitch · the head heaves
       inner.rotation.z = Math.sin(t * 0.53) * (I.roll || 0) + (Math.random() - 0.5) * 0.06 * pain;            // pain: a shiver on top of the head jolt
       front.material.color.copy(baseCol).lerp(painCol, pain * 0.6);
+      // v1.15.0 collapse: a short sag (0–0.25), then it tips forward and falls (0.25–1), darkening
+      if (deadWant || dead) { dead = Math.min(1, dead + dt / 2.2); const k1 = Math.min(1, dead / 0.25), k2 = Math.max(0, (dead - 0.25) / 0.75), f = k2 * k2;
+        inner.position.y += -0.03 * k1 - 0.55 * f; inner.position.z = 0.12 * f;
+        inner.rotation.x += 0.25 * k1 + 1.25 * f; inner.rotation.z += 0.35 * f; inner.rotation.y *= 1 - k2;
+        front.material.color.multiplyScalar(1 - 0.85 * f); L.intensity = cfg.light.intensity * (1 - f);
+        if (pics.pain && picNow !== 'pain') { picNow = 'pain'; front.material.map = front.material.emissiveMap = pics.pain; front.material.needsUpdate = true; } }
+      else inner.position.z = 0;
+      // v1.15.0 fade: opacity with the outline cut kept at the same edge (alphaTest scales with the opacity), light follows
+      if (vis !== visWant) vis = THREE.MathUtils.clamp(vis + Math.sign(visWant - vis) * visRate * dt, 0, 1);
+      if (vis !== visSet) { visSet = vis; const op = vis * vis * (3 - 2 * vis);
+        for (const mm of [front, back]) { mm.material.transparent = op < 1; mm.material.opacity = op; mm.material.alphaTest = Math.max(0.002, 0.5 * op); mm.material.needsUpdate = true; mm.visible = op > 0.003; }
+        if (!dead) L.intensity = cfg.light.intensity * op; }
     } };
 }

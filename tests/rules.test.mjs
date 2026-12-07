@@ -1,4 +1,5 @@
-// VERSION: v1.13.0 — 2026-12-07 — judge free under the taser · a clean-round point find does not void the round
+// VERSION: v1.15.0 — 2026-12-07 — ⚠ the alarm keeps ringing through 속임수·딴짓 (no 「!」) · 리모컨 refused after a 속임수 or 딴짓 this turn
+// v1.13.0 — 2026-12-07 — judge free under the taser · a clean-round point find does not void the round
 // v1.12.0 — 2026-12-07 — SPOTS has 6 places (+ 시계)
 // v1.11.0 — 2026-12-07 — taser = 2 turns, 2 actions in total (속임수·딴짓·items) · two-step 경보 스위치 (arm / unseen cheat / off)
 // v0.10.0 — 2026-12-06 — + 1회용 속임수 (oneshot) tests
@@ -53,7 +54,11 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
 // 3b. 경보 스위치 (v1.11.0): arm → the next cheat is unseen (no mark); 'off' ends it with nothing gained; pick ends it
 { const m = mk(6, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK);
   ok(m.act_by(0, 'attention', 'arm').ok && m.alarm?.seat === 0, 'alarm on'); ok(m.why_not(0, 'attention', 'arm') !== '', 'alarm: second arm refused');
-  const r = m.act_by(0, 'cheat'); ok(r.ok && m.marks.length === 0 && m.cheat_way === 'attention' && m.alarm === null, 'alarm: cheat unseen (no mark), alarm off'); }
+  const r = m.act_by(0, 'cheat'); ok(r.ok && m.marks.length === 0 && m.cheat_way === 'attention' && m.alarm?.seat === 0, 'alarm: cheat unseen (no mark), alarm still on (v1.15)');
+  ok(m.act_by(0, 'bluff', 2).ok && m.marks.length === 0 && m.alarm?.seat === 0, 'alarm: 딴짓 unseen too (v1.15)'); }
+{ const m = mk(31, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK); m.act_by(0, 'bluff', 1); ok(m.why_not(0, 'reset') === 'after_bluff', 'remote refused after a 딴짓 this turn (v1.15)'); }
+{ const m = mk(32, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK); m.act_by(0, 'cheat'); ok(m.why_not(0, 'reset') !== '', 'remote refused after a 속임수 this turn (v1.15)'); }
+{ const m = mk(33, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK); ok(m.why_not(0, 'reset') === '', 'remote allowed on a clean turn (v1.15)'); }
 { const m = mk(6, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK);
   m.act_by(0, 'attention', 'arm'); ok(m.act_by(0, 'attention', 'off').ok && m.alarm === null && !m.cheated, 'alarm off: nothing gained'); ok(m.left.attention[0] === 0, 'alarm used up');
   ok(m.why_not(0, 'attention', 'off') === 'no_alarm', 'alarm: off twice refused'); }

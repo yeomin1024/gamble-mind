@@ -1,4 +1,7 @@
-// VERSION: v1.14.0 — 2026-12-07 — opponent face pictures (pant / pain) to buildFloatingFace · camera to game.turnView on the opponent turn (자동 시점)
+// VERSION: v1.15.0 — 2026-12-07 — opening (intro.js: click the door, walk in, sit, the mask fades in; skip button; automated browsers
+//   skip it, gm_intro=1 forces it) · sounds (sfx.js, 소리 button) · 게임 흐름 시점 button (gm_flowcam, default on) · camera roll for the
+//   fall · eyelids layer (hud.lids) · no game input during the opening
+// v1.14.0 — 2026-12-07 — opponent face pictures (pant / pain) to buildFloatingFace · camera to game.turnView on the opponent turn (자동 시점)
 // v1.13.0 — 2026-12-07 — 연출 보기 panel (#demo, buttons from game.demos()) · 테두리 밝기 slider (gm_outline, 100 % = gain 0.6)
 // v1.12.0 — 2026-12-07 — opponent helmet sits lower (rest y face+0.22h → +0.13h) · actors.seatEye for the object scenes
 // v1.11.0 — 2026-12-07 — game gets outline({ blue, yellow, red }) from the post pass (breathing outlines instead of line frames)
@@ -48,9 +51,11 @@ import { makeHorrorFilter } from './post.js';
 import { auditSurfaces } from './audit.js';
 import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
+import { buildIntro } from './intro.js';
+import { makeSfx } from './sfx.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.14.0';
+export const VERSION = 'v1.15.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -347,9 +352,14 @@ async function main() {
   // game mode (v1.0.0): 블라인드 다이스 (default — user 2026-12-06 "블라인드 다이스 게임 규칙도 적용해줘") or 가위바위보; remembered
   let gameMode = (() => { try { return localStorage.getItem('gm_mode') === 'rps' ? 'rps' : 'dice'; } catch (_) { return 'dice'; } })();
   let hlFn = () => {}, olFn = () => {};   // set once the post pass exists (v1.3.0 blue hover glow · v1.11.0 outlines blue/yellow/red)
-  const game = makeGame({ W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, lineKit, mode: gameMode, setDark: (k) => { dark = k; }, highlight: (l) => hlFn(l), outline: (g) => olFn(g),
+  const sfx = makeSfx(log);   // v1.15.0 sound effects (WebAudio, made in code)
+  const game = makeGame({ sfx, W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, lineKit, mode: gameMode, setDark: (k) => { dark = k; }, highlight: (l) => hlFn(l), outline: (g) => olFn(g),
     actors: { hands: handsActor, opp: oppActor, scene, helmets, face: oppFace?.ok ? oppFace : null, seatEye: SEAT.eye.slice() },
     onMode: (md) => { gameMode = md; try { localStorage.setItem('gm_mode', gameMode); } catch (_) {} showMode(); } });   // v1.13.0 a 연출 보기 scene may switch the game
+  const showSound = () => { $('b-sound').textContent = '소리: ' + (sfx.on ? '켬' : '끔'); $('b-sound').setAttribute('aria-pressed', sfx.on); };
+  $('b-sound').onclick = () => { sfx.set(!sfx.on); showSound(); log('INPUT', { action: 'sound', on: sfx.on }); }; showSound();
+  const intro = buildIntro(scene, log);   // v1.15.0 the opening corridor + door hinge (built once, shown only while it plays)
+  let handoff = null;   // v1.15.0 the opening's last camera, blended into the seat view
   // v1.4.0 automatic view (user 2026-12-06 "아이템이나 물건 선택할 수 있을 때 자동으로 테이블 전체 시점으로 변경되도록 하고 그 외 나머지는
   //   원래 시점으로"): the whole-table view while game.choosing (a usable item/object/dial frame is on, a target is being picked, or
   //   the judge question), the seat view otherwise. Changes only on a state edge held 0.35 s, so a drag in between is kept.
@@ -357,7 +367,22 @@ async function main() {
   const showAuto = () => { $('b-auto').textContent = '자동 시점: ' + (autoCam ? '켬' : '끔'); $('b-auto').setAttribute('aria-pressed', autoCam); };
   $('b-auto').onclick = () => { autoCam = !autoCam; try { localStorage.setItem('gm_autocam', autoCam ? '1' : '0'); } catch (_) {} showAuto(); log('INPUT', { action: 'auto_view', on: autoCam }); if (autoCam) choosing = !game.choosing; };
   showAuto();
+  // v1.15.0 (user "게임 흐름 시점 버튼을 넣어서 실제 게임하듯이 시점을 자동설정하도록 해"): [게임 흐름 시점] (default on, gm_flowcam) —
+  //   the view follows game.flowView: 'opp' = the opponent's half (focus) · 'table' = whole table · 'seat' / 'result' = normal seat
+  //   view (the result zoom is play.js's own focus). While it is on it replaces 자동 시점 (choosing-based); off = 자동 시점 as before.
+  let introOn = false;   // v1.15.0 the door walk-in plays (the game views wait)
+  let flowCam = (() => { try { return localStorage.getItem('gm_flowcam') !== '0'; } catch (_) { return true; } })(), flowNow = null;
+  const showFlow = () => { $('b-flow').textContent = '게임 흐름 시점: ' + (flowCam ? '켬' : '끔'); $('b-flow').setAttribute('aria-pressed', flowCam); };
+  $('b-flow').onclick = () => { flowCam = !flowCam; flowNow = null; try { localStorage.setItem('gm_flowcam', flowCam ? '1' : '0'); } catch (_) {} showFlow(); log('INPUT', { action: 'flow_view', on: flowCam }); };
+  showFlow();
+  const flowView = () => {
+    if (!flowCam || introOn) return;
+    const v = game.flowView || 'seat'; if (v === flowNow) return; flowNow = v;
+    look.tPitch = v === 'table' ? LIM.down : 0; look.tYaw = 0; look.tZoom = 1;
+    log('CAMERA', { step: 'flow_view_applied', view: v === 'opp' ? 'opponent half' : v === 'table' ? 'whole table' : v === 'result' ? 'result zoom' : 'seat' });
+  };
   const autoView = (dt) => {
+    if (flowCam) { flowView(); return; }   // v1.15.0
     const c = game.choosing;
     if (c === choosing) { chooseT = 0; return; }
     if ((chooseT += dt) < 0.35) return;
@@ -409,7 +434,8 @@ async function main() {
   });
   canvas.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId);
-    if (!p) { game.onMove(e); return; }
+    if (!p) { if (!introOn) game.onMove(e); return; }
+    if (introOn) return;   // v1.15.0 no look-around while the opening plays
     if (Math.hypot(e.clientX - downAt?.x, e.clientY - downAt?.y) > 6) { hud.tip(null); game.setDrag(true); }
     if (pts.size === 1) {
       const k = 0.0042 * look.zoom;
@@ -423,8 +449,9 @@ async function main() {
   const up = e => {
     // a click = press + release without dragging (no time limit: slow frames delayed the release past the old 400 ms window)
     if (downAt && pts.size === 1 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) {
-      if (game.onClick(e)) lastGameClick = performance.now();
-      game.onMove(e);
+      if (introOn) { const r = canvas.getBoundingClientRect(); const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam); intro.click(rc); }   // v1.15.0
+      else if (game.onClick(e)) lastGameClick = performance.now();
+      if (!introOn) game.onMove(e);
     }
     pts.delete(e.pointerId); if (pts.size < 2) pinch0 = 0; downAt = null; game.setDrag(false);
   };
@@ -462,6 +489,7 @@ async function main() {
   const keys = new Set();
   addEventListener('keydown', e => {
     if (e.target.closest?.('button, details, input')) return;
+    if (introOn) return;   // v1.15.0 no game keys during the opening
     const k = e.key.toLowerCase();
     if (k === 'escape') game.cancel();
     else if (k === 'enter') game.pass();
@@ -548,10 +576,14 @@ async function main() {
     // v1.8.0 game focus (돋보기 / 거짓말탐지기 scenes — user "시점도 같이 이동", "시점 거짓말 탐지기로 이동해서 결과 확인 후 제자리로"):
     //   play.js sets game.focus = { pos, target, fov } and clears it; the camera blends there and back (FOCUS_RATE per s)
     // v1.14.0 + the opponent-turn view (자동 시점 on): game.turnView while the opponent picks
-    { const fc = game.focus || (autoCam ? game.turnView : null); if (fc) focusLast = fc; focusK = THREE.MathUtils.clamp(focusK + (fc ? 1 : -1) * dt * FOCUS_RATE, 0, 1);
+    { const fc = game.focus || ((flowCam || autoCam) && !introOn ? game.turnView : null); if (fc) focusLast = fc; focusK = THREE.MathUtils.clamp(focusK + (fc ? 1 : -1) * dt * FOCUS_RATE, 0, 1);
       if (focusK > 0 && focusLast) { const k = smooth(focusK); fcam.position.set(...focusLast.pos); fcam.lookAt(new THREE.Vector3(...focusLast.target));
         cam.position.lerp(fcam.position, k); cam.quaternion.slerp(fcam.quaternion, k); cam.fov = THREE.MathUtils.lerp(cam.fov, focusLast.fov || 45, k);
+        if (focusLast.roll) cam.rotateZ(focusLast.roll * k);   // v1.15.0 a tipped view (my collapse)
         if ((focusK === 1) !== focusFull) { focusFull = focusK === 1; log('CAMERA', { step: 'game_focus', on: focusFull, why: focusLast.why || '-', eye: focusLast.pos.map(v => +v.toFixed(2)).join(',') }); } } }
+    if (introOn) intro.update(dt * (window.__gm?.introSpeed || 1), cam);   // v1.15.0 the opening owns the camera (__gm.introSpeed: test hook)
+    else if (handoff) { handoff.k = Math.max(0, handoff.k - dt / 1.4); const e = handoff.k * handoff.k * (3 - 2 * handoff.k);
+      cam.position.lerp(handoff.pos, e); cam.quaternion.slerp(handoff.quat, e); cam.fov = THREE.MathUtils.lerp(cam.fov, handoff.fov, e); if (!handoff.k) handoff = null; }
     if (window.__gm?.freeCam) {   // debug/screenshot hook: { pos:[x,y,z], target:[x,y,z], fov }
       const f = window.__gm.freeCam; cam.position.set(...f.pos); cam.lookAt(new THREE.Vector3(...f.target)); cam.fov = f.fov || 60;
     }
@@ -597,8 +629,22 @@ async function main() {
   status('완료', 1);
   log('LOAD', { stage: 'ready', total_ms: performance.now() - t0 });
   $('loader').classList.add('done');
-  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, game, ready: true, audit, hands: handsActor, opp: oppActor, helmets, face: oppFace };
-  game.newMatch();
+  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, game, ready: true, audit, hands: handsActor, opp: oppActor, helmets, face: oppFace, intro, sfx };
+  // v1.15.0 the opening (web/intro.js): on unless gm_intro = '0'; an automated browser (navigator.webdriver — the tests) skips it
+  //   unless gm_intro = '1'. The match starts when I sit down (or [건너뛰기]).
+  const introPref = (() => { try { return localStorage.getItem('gm_intro'); } catch (_) { return null; } })();
+  const introWanted = introPref === '1' || (introPref !== '0' && !navigator.webdriver);
+  log('INTRO', { step: 'decide', play: introWanted, pref: introPref ?? '-', automated: !!navigator.webdriver });
+  if (introWanted) {
+    introOn = true; document.body.classList.add('intro'); if (oppFace?.ok) oppFace.hide();
+    intro.start({ face: oppFace?.ok ? oppFace : null,
+      onDoor: () => { $('intro-hint').hidden = true; sfx.play('door'); }, onStep: () => sfx.play('step'), onSit: () => sfx.play('sit'),
+      onSeated: (skipped) => { if (skipped && oppFace?.ok) oppFace.appear(0.6); },
+      onDone: (skipped) => { introOn = false; document.body.classList.remove('intro'); $('intro-hint').hidden = true;
+        handoff = skipped ? null : { pos: cam.position.clone(), quat: cam.quaternion.clone(), fov: cam.fov, k: 1 };
+        log('INTRO', { step: 'handoff', to: 'seat view', blend_s: skipped ? 0 : 1.4 }); game.newMatch(); } });
+    $('intro-hint').hidden = false; $('b-skip').onclick = () => { log('INPUT', { action: 'intro_skip' }); intro.skip(); };
+  } else game.newMatch();
   frame();
 }
 
@@ -634,6 +680,8 @@ function makeHud(icons) {
     },
     flash(v) { flashEl.style.opacity = v.toFixed(3); },
     /** v1.9.0 shock blackout: v = overall black, core = how dark the middle is (<1 → sight returns from the centre), blur in px */
+    /** v1.15.0 eyelids 0 = open … 1 = shut (my collapse at HP 0) */
+    lids(k) { document.getElementById('lids')?.style.setProperty('--k', Math.max(0, Math.min(1, k)).toFixed(3)); },
     black(v, core = 1, blur = 0) { blackEl.style.opacity = v.toFixed(3); blackEl.style.setProperty('--core', core.toFixed(3)); const cv = document.querySelector('canvas'); if (cv) cv.style.filter = blur > 0.05 ? `blur(${blur.toFixed(1)}px)` : ''; },
     status(st) {
       const key = JSON.stringify(st); if (key === lastStatus) return; lastStatus = key;

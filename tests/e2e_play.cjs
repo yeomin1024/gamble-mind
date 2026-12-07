@@ -1,4 +1,6 @@
-// VERSION: v1.14.0 — 2026-12-07 — turn LED, cards sink outside my pick, magnifier stands at the watched object (picture in its place),
+// VERSION: v1.15.0 — 2026-12-07 — game-flow camera order, collapse demos (나·상대 생명력 0), sound logs, opening skipped in automation,
+//   both racks sink, alarm switch without a floating tag, glass filled with a solid column
+// v1.14.0 — 2026-12-07 — turn LED, cards sink outside my pick, magnifier stands at the watched object (picture in its place),
 //   detector rod colour, glass filled, deeper board sink, opponent-turn view, face pictures
 // v1.13.0 — 2026-12-07 — 연출 보기 panel (scenes on buttons), outline brightness slider, blue outline in 탐지기 choice mode
 // v1.12.0 — 2026-12-07 — clock on both boards, marbled notebook, object scenes without hands, result zoom, opponent
@@ -52,9 +54,9 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
 
   // 1. v1.6.0 the cards lie in their pits: 3 per type on both sides (mine face up, the opponent's face down)
   await myTurn();
-  ok(await p.evaluate(() => __gm.game.racks.every(r => r.g.visible && r.stacks.every((st, i) => st.layers.filter(l => l.visible).length === Math.min(3, __gm.game.match.hands[r.seat][i]))) && __gm.game.match.cfg.per_type === 3), 'cards lie in the pits, stack = cards left (3 per type)');
+  ok(await p.evaluate(() => __gm.game.racks.every(r => r.g.visible && r.stacks.every((st, i) => st.layers.filter(l => l.visible).length === (r.sink > 0.995 ? 0 : r.sink > 0.005 ? st.layers.filter(l => l.visible).length : Math.min(3, __gm.game.match.hands[r.seat][i])))) && __gm.game.racks[0].sinkWant === 0 && __gm.game.racks[1].sinkWant === 1 && __gm.game.match.cfg.per_type === 3), 'cards lie in the pits, stack = cards left (3 per type); my rack up, the opponent rack sunk (v1.15)');
   // 2. tooltip on hover
-  const tc = await at(item('polygraph')); await p.mouse.move(tc.x, tc.y); await p.waitForTimeout(200);
+  await p.waitForTimeout(2500); let tc = await at(item('polygraph')); for (let i = 0; i < 4; i++) { await p.mouse.move(tc.x, tc.y); await p.waitForTimeout(300); const t2 = await at(item('polygraph')); if (Math.hypot(t2.x - tc.x, t2.y - tc.y) < 3) break; tc = t2; }   // v1.15.0 the flow camera settles first
   const tip = await p.evaluate(() => !document.getElementById('tip').hidden && document.querySelector('#tip b').textContent);
   ok(tip === '거짓말탐지기', 'tooltip shows item name: ' + tip);
   await p.waitForTimeout(400); ok(await p.evaluate(() => __gm.game.lifted.includes('polygraph')), 'hover lifts the item in place');
@@ -113,7 +115,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     if (st.second && cheated && oneshot && !alarmDone && await p.evaluate(() => __gm.game.match.why_not(0, 'attention', 'arm') === '')) {   // v1.11.0 경보 스위치: on → off
       await click(item('alarm_switch')); await free(); await idle(() => __gm.face.away > 0.95, 30000).catch(() => {});   // the face turns on the render clock (slow headless frames)
       const on = await p.evaluate(() => ({ alarm: !!__gm.game.match.alarm, away: __gm.face.away }));
-      ok(on.alarm && on.away > 0.9 && logs.some(l => /step=alarm_tag on=true/.test(l)), `alarm: opponent looks away + 경보기 끄기 tag (${JSON.stringify(on)})`);
+      ok(on.alarm && on.away > 0.9 && logs.some(l => /step=alarm_tag on=true/.test(l)), `alarm: opponent looks away (no floating tag, tooltip only) (${JSON.stringify(on)})`);
       await p.screenshot({ path: `${OUT}/03c_alarm.png` });
       await click(item('alarm_switch')); await free(); await idle(() => __gm.face.away < 0.05, 30000).catch(() => {});
       const off = await p.evaluate(() => ({ alarm: !!__gm.game.match.alarm, away: __gm.face.away, used: __gm.game.items.find(i => i.seat === 0 && i.prop === 'alarm_switch').used, cheated: __gm.game.match.cheated }));
@@ -150,7 +152,8 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok(logs.some(l => /step=shock_stage/.test(l)) && logs.some(l => /step=shock_blackout/.test(l)), 'shock staging: helmet + cut to black');
   ok(!logs.some(l => /step=shock_stage seat=opponent/.test(l)) || logs.some(l => /step=expression dread=1/.test(l)) && logs.some(l => /step=expression dread=0\.4 (pant=\S+ )?pain=1/.test(l)), 'opponent shock: dread face, then pain face');
   ok(!logs.some(l => /step=shock_stage seat=me/.test(l)) || logs.some(l => /step=shock_recover seat=me/.test(l)), 'my shock: sight comes back slowly');
-  ok(await p.evaluate(() => { const b = document.getElementById('black'); return !b || +getComputedStyle(b).opacity < 0.05; }), 'no black layer left over');
+  { const bo = await p.evaluate(() => { const b = document.getElementById('black'); return b ? +getComputedStyle(b).opacity : 0; });   // v1.15.0 I lost → my collapse ends on black
+    ok(end.hp[0] > 0 ? bo < 0.05 : bo > 0.9 && logs.some(l => /step=collapse_black seat=me/.test(l)), `black layer: none if I live, full after my collapse (hp ${end.hp} · opacity ${bo})`); }
   // v1.12.0
   ok(logs.filter(l => /\[ITEM\].*prop=clock source=code/.test(l)).length === 2, 'clock (시계) built on both boards');
   ok(logs.some(l => /notebook_cover=marbled \(2\)/.test(l)), 'notebook: marbled cover on both boards');
@@ -174,10 +177,24 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     ok(logs.some(l => /step=expose_result by=0 .*result=round void/.test(l)), '연출 보기 탐지기: hit → round void');
     ok(!logs.some(l => /\[DEMO\].*step=(error|rules_refused)/.test(l)), '연출 보기: no script errors / refusals'); }
   // v1.14.0 cards sink · detector rod colour · deeper board sink · face pictures (pain on a shock)
-  ok(logs.some(l => /step=cards_sink seat=me state=under the table depth_m=0\.035/.test(l)) && logs.some(l => /step=cards_sink seat=me state=up in the slot/.test(l)), 'my cards sink under the table outside my pick, come up on my turn');
+  ok(logs.some(l => /step=cards_sink seat=me state=under the table depth_m=0\.0\d+/.test(l)) && logs.some(l => /step=cards_sink seat=me state=up in the slot/.test(l)), 'my cards sink under the table outside my pick, come up on my turn');
   ok(logs.some(l => /step=detector_rod seat=me colour=(red|green)/.test(l)), 'detector: rod above the grip lit red / green');
   ok(logs.some(l => /step=board_sink .*depth_m=0\.(2|3)/.test(l)), 'remote reset: board sinks deep enough to hide the tallest object');
   ok(logs.some(l => /step=picture from=\w+ to=pain/.test(l)), 'opponent face: pain picture on the shock');
+  // v1.15.0 game-flow camera · collapse · sounds · opening · glass
+  { const fv = logs.filter(l => /step=flow_view/.test(l)).map(l => (l.match(/ to=(\w+)/) || [])[1]);
+    ok(['opp', 'table', 'result', 'seat'].every(v => fv.includes(v)), 'game-flow camera visits opp / table / result / seat: ' + fv.slice(0, 12).join('→'));
+    const iR = fv.indexOf('result'); ok(iR > 0 && fv.slice(iR + 1).includes('seat'), 'after the result the view returns (cheat check / shock / next turn)'); }
+  ok(logs.some(l => /\[INTRO\].*step=decide play=false .*automated=true/.test(l)), 'opening (door walk-in) skipped in an automated browser');
+  ok(logs.some(l => /step=glass_filled .*liquid=solid amber column/.test(l)), 'glass: filled (solid amber column)');
+  { const ids = ['die_op', 'die_me'];
+    const r = await p.evaluate(async (ids) => { const out = []; for (const id of ids) out.push([id, await __gm.game.demo(id)]); return out; }, ids);
+    ok(r.every(x => x[1] === true), '연출 보기 쓰러짐: ' + r.map(x => x.join(':')).join(' '));
+    ok(logs.some(l => /\[FACE\].*step=collapse/.test(l)) && logs.some(l => /step=collapse seat=me /.test(l)) && logs.some(l => /step=collapse_black/.test(l)), 'collapse: opponent sags and drops · my sight blurs, falls, eyes close, black');
+    await p.waitForTimeout(800); ok(await p.evaluate(() => { const b = document.getElementById('black'); return !b || +getComputedStyle(b).opacity < 0.05; }), 'black cleared after the collapse demo'); }
+  { const names = new Set(logs.filter(l => /\[SFX\].*step=play/.test(l)).map(l => (l.match(/ name=(\w+)/) || [])[1]));
+    const want = ['card', 'result', 'dial', 'shock', 'scream_op', 'scream_me', 'pickup'];
+    ok(want.every(n => names.has(n)), 'sounds played (logged): ' + [...names].join(',') + ' · missing ' + want.filter(n => !names.has(n)).join(',')); }
   ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
   console.log(`[TEST] e2e_play pass=${pass} fail=${fail} rounds=${rounds}`);
   fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n'));

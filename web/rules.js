@@ -1,4 +1,6 @@
-// VERSION: v1.13.0 — 2026-12-07 — ⚠ two rule fixes found by tests/overlap.test.mjs (user 2026-12-07 "테이저건 쓰면 느낌표 뜬곳에
+// VERSION: v1.15.0 — 2026-12-07 — ⚠ 리모컨(reset) only before any 속임수·딴짓 this turn (new refusal 'after_bluff'; 'after_cheat' gets its text)
+//   · ⚠ while my alarm rings 속임수·딴짓·1회용 make no 「!」 and do not end the alarm
+// v1.13.0 — 2026-12-07 — ⚠ two rule fixes found by tests/overlap.test.mjs (user 2026-12-07 "테이저건 쓰면 느낌표 뜬곳에
 //   탐지기가 안되는데 수정해 … 겹칠 경우의 수를 모두 계산해서 버그 확인하고 있으면 수정해"):
 //   (1) the taser no longer counts or refuses the judge (탐지기 밝혀내기 · 거짓말탐지기) — a player who lost could not check the
 //       「!」 places after 2 actions under a taser (refusal 'taser_limited', 322 of 2,173 judge checks in a 400-match sim)
@@ -264,6 +266,8 @@ export class GambleMatch {
         if (this.phase !== Phase.SECOND_PICK || this.picked[seat] !== -1) return 'second_pick_only';
         if (this.left[action][seat] <= 0) return 'no_uses';
         if (action === 'reset' && this.cheated) return 'after_cheat';
+        // v1.15.0 ⚠ (user "리모컨은 속임수나 딴짓을 하지 않았을 경우에만 하도록 해"): no reset after a 딴짓 this turn either
+        if (action === 'reset' && this.bluffs_done > 0) return 'after_bluff';
         // v1.8.0 (user "리모컨은 상대가 돋보기를 쓰면 사용못하도록 해"): no point reset while the opponent's magnifier watches my board
         if (action === 'reset' && this.magnify && this.magnify.by !== seat) return 'magnified';
         if (action === 'sticker') { if (this.sticker) return 'done'; if (arg !== undefined && !(Number.isInteger(arg) && arg >= 0 && arg < this.spots)) return 'bad_spot'; }
@@ -336,7 +340,9 @@ export class GambleMatch {
       else this._alarm_off('off');
       return { ok: true };
     }
-    const ends = !!this.alarm && this.alarm.seat === seat && kind !== 'dial';   // any move ends the alarm — after the move's events
+    // v1.15.0 ⚠ (user "경보기 발동 중에는 속임수, 딴짓해도 느낌표 안뜨도록 해"): 속임수 · 딴짓 · 1회용 no longer end the alarm — the
+    //   opponent keeps looking away, so several can be done unseen; picking, turning it off or an item use still end it
+    const ends = !!this.alarm && this.alarm.seat === seat && !['dial', 'cheat', 'bluff', 'oneshot'].includes(kind);
     const r = this._act(seat, kind, arg);
     if (ends) this._alarm_off(kind);
     return r;
@@ -390,6 +396,8 @@ export class GambleMatch {
   }
   _alarm_off(why) { const a = this.alarm; if (!a) return; this.alarm = null; L('TOOL', { seat: a.seat, kind: 'attention', item: 'alarm_switch', alarm: 'off', why }); this._emit({ type: 'alarm', seat: a.seat, on: false, why }); }
   _mark(seat, spot, why) {
+    // v1.15.0 ⚠ while this seat's alarm rings the opponent looks away: no 「!」 for 속임수 · 딴짓 · 1회용 (the magnifier sees no mark either)
+    if (this.alarm && this.alarm.seat === seat) { L('MARK', { seat, spot: this.spot_names[spot], why, shown: false, reason: 'alarm ringing (opponent looks away)' }); this._emit({ type: 'mark_unseen', seat, spot, why }); return; }
     if (!this.marks.includes(spot)) this.marks.push(spot);
     this.mark_by[spot] = seat;
     L('MARK', { seat, spot: this.spot_names[spot], marks: this.marks.length });
@@ -590,6 +598,7 @@ export const WHY_TEXT = {
   not_second: '내가 나중에 내는 차례에만', second_pick_only: '내가 나중에 내는 차례, 카드 고르기(주사위 굴리기) 전에만', blocked: '상대가 전파차단기로 속임수를 막았습니다',
   point_found: '속임수 포인트가 들켜서 속임수를 쓸 수 없습니다 (리모컨으로 리셋하면 다시 가능)', marks_full: '이번 차례 표시가 다 찼습니다 (최대 3곳)',
   bluff_limited: '딴짓 횟수를 다 썼습니다', taser_limited: '테이저건 — 2턴 동안 속임수·딴짓·아이템 합쳐 2번을 다 썼습니다 (탐지기·거짓말탐지기는 제외)', no_alarm: '경보가 울리고 있지 않습니다', point_here: '내 속임수 포인트입니다', bad_spot: '그곳은 고를 수 없습니다', after_cheat: '속임수를 쓰기 전에만',
+  after_cheat: '이번 차례에 속임수를 써서 리모컨을 쓸 수 없습니다', after_bluff: '이번 차례에 딴짓을 해서 리모컨을 쓸 수 없습니다',
   bad_arg: '그렇게는 할 수 없습니다', oneshot_spot: '1회용 속임수는 속임수 포인트가 아닌 물건에만',
   after_result: '내가 먼저 내고 진 판의 결과 뒤에만', not_marked: '표시(!)가 뜬 곳만 밝혀낼 수 있습니다', sticker: '탐지 차단 스티커가 붙은 곳입니다', magnified: '상대 돋보기가 내 나무판을 지켜보는 중입니다', already_found: '이미 밝혀낸 포인트입니다', one_type: '손에 두 종류 이상 있어야 합니다',
 };
