@@ -1,4 +1,9 @@
-// VERSION: v1.8.0 — 2026-12-06 — 밝혀내기 unlimited + any place (not only marked) · a found point cannot be found again · the sticker
+// VERSION: v1.11.0 — 2026-12-07 — (rule change, user 2026-12-07) 테이저건 = the target may do at most 2 actions in total — 속임수
+//   (cheat / 1회용 / alarm), 딴짓 and item uses (incl. 탐지기 · 거짓말탐지기) — during 2 turns (the round it is fired + the next
+//   one; was: 2 딴짓 over 3 of its 'second' turns) → refusal 'taser_limited'. 경보 스위치 for a human is two-step: 'arm' (the
+//   opponent looks away) → the next cheat at the point leaves no mark (unseen), any other move or act_by(…, 'attention', 'off')
+//   ends it (events type 'alarm' on/off). The AI keeps the old one-step 시선 끌기 (cheat without a mark).
+// v1.8.0 — 2026-12-06 — 밝혀내기 unlimited + any place (not only marked) · a found point cannot be found again · the sticker
 //   place is not refused (reads nothing, hidden) and the AI no longer skips it knowingly · 리모컨 refused while the opponent's magnifier watches
 // v1.6.0 — 2026-12-06 — default per_type 6 → 3 (user "가위바위보 3종류 카드는 각각 3개씩")
 // v0.10.0 — 2026-12-06 — 1회용 속임수 (oneshot) ported from the web game: the second player, once per match, marks ONE
@@ -25,7 +30,7 @@
 //     ("아이템을 썻으면 테이블에서 없어지게해") — this makes 밝혀내기 (탐지기) once per match too (web: unlimited)
 //       탐지기 device_detector → 밝혀내기 expose      돋보기 magnifier → 돋보기 magnify (1 place)
 //       거짓말탐지기 polygraph → 거짓말탐지기 detector  합선기 short_circuiter → 바꿔치기 swap
-//       전파차단기 signal_blocker → 속임수 막기 block   테이저건 taser → 블러핑 제한 bluff_limit (3 turns, 2 딴짓)
+//       전파차단기 signal_blocker → 속임수 막기 block   테이저건 taser → 행동 제한 bluff_limit (v1.11.0: 2 turns, 2 actions in total)
 //       경보 스위치 alarm_switch → 시선 끌기 attention  탐지 차단 스티커 block_sticker → 1곳 탐지 금지 sticker
 //       리모컨 remote → 포인트 리셋 reset
 //   * 1회용 속임수 (oneshot) has no item → (v0.10.0) a choice in the board-object menu instead
@@ -62,11 +67,13 @@ export const RULES = {
   // v1.8.0 (user 2026-12-06 "탐지기는 계속 사용할 수 있으니까 없어지면 안돼 그리고 모든 물건 다 검사할 수 있도록 해"): 밝혀내기 has no use
   //   limit (as in the web game) and may target ANY place of the second player's board, marked or not
   UNLIMITED: ['expose'],
-  MAX_MARKS: 3, BLUFF_LIMIT_TURNS: 3, BLUFF_LIMIT_ALLOWED: 2, DIAL: [1, 5], CAP: 80,
+  MAX_MARKS: 3, BLUFF_LIMIT_TURNS: 2, BLUFF_LIMIT_ALLOWED: 2,   // v1.11.0 taser: 2 turns, 2 actions in total (was 3 turns, 2 딴짓)
+  // v1.11.0 actions the taser limit counts (속임수 · 딴짓 · item uses); 'dial', 'pick', judge 'pass' and turning the alarm off are free
+  TASER_COUNTS: ['cheat', 'attention', 'oneshot', 'bluff', 'block', 'bluff_limit', 'swap', 'magnify', 'reset', 'sticker', 'detector', 'expose'], DIAL: [1, 5], CAP: 80,
   LEVELS: { low: '하', mid: '중', high: '상' },
   // once-per-match skills: side = first (defence, before my pick) · second (attack, before my pick) · judge (after a lost round as first)
   ONCE: { attention: 'second', oneshot: 'second', reset: 'second', sticker: 'second', block: 'first', bluff_limit: 'first', swap: 'first', magnify: 'first', detector: 'judge', expose: 'judge' },
-  NAMES: { cheat: '속임수', bluff: '딴짓', attention: '시선 끌기', oneshot: '1회용 속임수', block: '속임수 사용금지', bluff_limit: '딴짓하기 제한', swap: '바꿔치기',
+  NAMES: { cheat: '속임수', bluff: '딴짓', attention: '시선 끌기', oneshot: '1회용 속임수', block: '속임수 사용금지', bluff_limit: '행동 제한 (테이저건)', swap: '바꿔치기',
     expose: '밝혀내기', detector: '거짓말탐지기', dial: '전기충격 다이얼', reset: '포인트 위치 리셋', sticker: '1곳 탐지 금지', magnify: '돋보기' },
   // table item (data/table_arrangement.json prop) → skill
   ITEM_SKILL: { device_detector: 'expose', magnifier: 'magnify', polygraph: 'detector', short_circuiter: 'swap', signal_blocker: 'block',
@@ -145,7 +152,7 @@ export class GambleMatch {
     this.marks = []; this.mark_by = {}; this.cheated = false; this.cheat_way = ''; this.info = -1;
     this.blocked = false; this.sticker = null; this.magnify = null; this.oneshot_spot = -1;
     this.ask = false; this.detector_said = null; this.void_next = false; this.result = 0;
-    this.dial = 1; this.dial_floor = 1; this.dial_by = -1; this.bluffs_done = 0;
+    this.dial = 1; this.dial_floor = 1; this.dial_by = -1; this.bluffs_done = 0; this.alarm = null;
   }
   // cfg: { per_type, hp, ai_level, spot_names[] }
   setup(seed, brain0, brain1, cfg) {
@@ -182,6 +189,23 @@ export class GambleMatch {
 
   // the one rule gate: '' = allowed, else a reason code (screen buttons/items use only this)
   why_not(seat, action, arg) {
+    const w = this._why_not(seat, action, arg);
+    if (w || !this.bluff_limit[seat]) return w;
+    const k = this._taser_kind(action, arg);   // v1.11.0 taser: 2 actions in total while it lasts
+    if (k && this.bluff_limit[seat].used >= RULES.BLUFF_LIMIT_ALLOWED) return 'taser_limited';
+    return '';
+  }
+  _taser_kind(action, arg) {
+    if (action === 'judge') return arg === 'detector' ? 'detector' : typeof arg === 'string' && arg.startsWith('spot:') ? 'expose' : '';
+    if (action === 'attention' && arg === 'off') return '';
+    return RULES.TASER_COUNTS.includes(action) ? action : '';
+  }
+  _taser_use(seat, action, arg) {
+    const b = this.bluff_limit[seat], k = b ? this._taser_kind(action, arg) : '';
+    if (!k) return; b.used += 1;
+    L('TOOL', { item: 'taser', event: 'counted', seat, action: k, used: b.used, allowed: RULES.BLUFF_LIMIT_ALLOWED, turn: b.turns });
+  }
+  _why_not(seat, action, arg) {
     const myPick = seat === this.actor() && (this.phase === Phase.FIRST_PICK || this.phase === Phase.SECOND_PICK) && this.picked[seat] === -1;
     switch (action) {
       case 'pick':
@@ -201,12 +225,14 @@ export class GambleMatch {
         if (action === 'block' && this.blocked) return 'done';
         return '';
       case 'cheat': case 'attention': case 'oneshot': case 'bluff':
+        if (action === 'attention' && arg === 'off') return this.alarm && this.alarm.seat === seat ? '' : 'no_alarm';   // v1.11.0
         if (seat !== this.second) return 'not_second';
         if (this.phase !== Phase.SECOND_PICK || this.picked[seat] !== -1) return 'second_pick_only';
         if (action !== 'bluff' && this.cheated) return 'done';
         if (action !== 'bluff' && this.blocked) return 'blocked';   // web v0.22: 1회용도 막기에 걸림
         if (this.point_found[seat] && (action === 'cheat' || action === 'attention')) return 'point_found';   // oneshot: not
         if ((action === 'attention' || action === 'oneshot') && this.left[action][seat] <= 0) return 'no_uses';
+        if (action === 'attention' && this.alarm) return 'done';   // v1.11.0 the alarm is already ringing
         if (action === 'oneshot') {
           if (this.marks.length >= Math.min(RULES.MAX_MARKS, this.spots)) return 'marks_full';
           if (arg !== undefined) {
@@ -218,7 +244,7 @@ export class GambleMatch {
         }
         if (action === 'cheat' && this.marks.length >= RULES.MAX_MARKS && !this.marks.includes(this.point[seat])) return 'marks_full';
         if (action === 'bluff') {
-          if (this.bluff_limit[seat] ? this.bluff_limit[seat].used >= RULES.BLUFF_LIMIT_ALLOWED : this.bluffs_done >= RULES.MAX_MARKS) return 'bluff_limited';
+          if (!this.bluff_limit[seat] && this.bluffs_done >= RULES.MAX_MARKS) return 'bluff_limited';   // v1.11.0 the taser limit is checked in why_not
           if (arg === undefined) return this.marks.length >= RULES.MAX_MARKS ? 'marks_full' : '';
           if (!(arg >= 0 && arg < this.spots)) return 'bad_spot';
           if (arg === this.point[seat]) return 'point_here';
@@ -272,6 +298,10 @@ export class GambleMatch {
   pick_by(seat, card) {
     const w = this.why_not(seat, 'pick', card);
     if (w) return this._refuse('pick', seat, w);
+    if (this.alarm && this.alarm.seat === seat) this._alarm_off('pick');   // v1.11.0 moving on (my pick) ends the alarm before the reveal
+    return this._pick(seat, card);
+  }
+  _pick(seat, card) {
     if (this.dice) return this._roll(seat);
     this.picked[seat] = card;
     L('PICK', { seat, role: seat === this.first ? 'first' : 'second', card: CARD_NAMES[card], cheated: this.cheated, marks: this.marks.map((m) => this.spot_names[m]).join('/') || '-', dial: this.dial, blocked: this.blocked, swap_to: this.swap_to >= 0 ? CARD_NAMES[this.swap_to] : '-' });
@@ -293,6 +323,18 @@ export class GambleMatch {
   act_by(seat, kind, arg) {
     const w = this.why_not(seat, kind, arg);
     if (w) return this._refuse(kind, seat, w);
+    this._taser_use(seat, kind, arg);
+    if (kind === 'attention' && (arg === 'arm' || arg === 'off')) {   // v1.11.0 two-step alarm (human)
+      if (arg === 'arm') { this.left.attention[seat] -= 1; this.alarm = { seat }; L('TOOL', { seat, kind, item: 'alarm_switch', alarm: 'on', note: 'opponent looks away until the next move' }); this._emit({ type: 'alarm', seat, on: true }); }
+      else this._alarm_off('off');
+      return { ok: true };
+    }
+    const ends = !!this.alarm && this.alarm.seat === seat && kind !== 'dial';   // any move ends the alarm — after the move's events
+    const r = this._act(seat, kind, arg);
+    if (ends) this._alarm_off(kind);
+    return r;
+  }
+  _act(seat, kind, arg) {
     switch (kind) {
       case 'dial': {
         const before = this.dial; this.dial = arg; this.dial_by = seat;
@@ -300,7 +342,7 @@ export class GambleMatch {
         this._emit({ type: 'dial', seat, value: arg, before }); return { ok: true };
       }
       case 'block': this.left.block[seat] -= 1; this.blocked = true; L('TOOL', { seat, kind, item: 'signal_blocker' }); this._emit({ type: 'block', seat }); return { ok: true };
-      case 'bluff_limit': this.left.bluff_limit[seat] -= 1; this.bluff_limit[1 - seat] = { turns: 0, used: 0 };
+      case 'bluff_limit': this.left.bluff_limit[seat] -= 1; this.bluff_limit[1 - seat] = { turns: 1, used: 0 };   // v1.11.0 turn 1 = this round
         L('TOOL', { seat, kind, item: 'taser', target: 1 - seat, turns: RULES.BLUFF_LIMIT_TURNS, allowed: RULES.BLUFF_LIMIT_ALLOWED }); this._emit({ type: 'bluff_limit', seat }); return { ok: true };
       case 'reset': {
         const old = this.point[seat], free = []; for (let i = 0; i < this.spots; i++) if (i !== old) free.push(i);
@@ -321,10 +363,10 @@ export class GambleMatch {
         this.left.magnify[seat] -= 1; this.magnify = { spot: sp, by: seat, saw: null };
         L('TOOL', { seat, kind, item: 'magnifier', spot: this.spot_names[sp] }); this._emit({ type: 'magnify', seat, spot: sp }); return { ok: true, spot: sp };
       }
-      case 'bluff': this._mark(seat, arg, 'bluff'); this.bluffs_done += 1;
-        if (this.bluff_limit[seat]) this.bluff_limit[seat].used += 1; return { ok: true, spot: arg };
+      case 'bluff': this._mark(seat, arg, 'bluff'); this.bluffs_done += 1; return { ok: true, spot: arg };
     }
-    this.cheated = true; this.cheat_way = kind;
+    const quiet = kind === 'cheat' && !!this.alarm && this.alarm.seat === seat;   // v1.11.0 a cheat while the alarm rings: unseen (no mark)
+    this.cheated = true; this.cheat_way = quiet ? 'attention' : kind;
     this.info = this.dice && this.swap_to !== -1 ? DICE.make(DICE.FAKE[this.swap_to], true) : this.picked[this.first];
     if (kind === 'attention') this.left.attention[seat] -= 1;
     else if (kind === 'oneshot') {   // this turn only: the chosen (AI: a random free) object is a temporary point + a mark
@@ -334,11 +376,12 @@ export class GambleMatch {
       L('ONESHOT', { seat, spot: this.spot_names[this.oneshot_spot], chosen_by: arg !== undefined ? 'player' : 'random' });
       this._mark(seat, this.oneshot_spot, 'oneshot');
     }
-    else this._mark(seat, this.point[seat], 'cheat');
-    L('CHEAT', { seat, way: kind, saw: this.label(this.info), marks: this.marks.map((m) => this.spot_names[m]).join('/') || '-' });
-    this._emit({ type: 'cheat', seat, way: kind, card: this.info });
+    else if (!quiet) this._mark(seat, this.point[seat], 'cheat');
+    L('CHEAT', { seat, way: quiet ? 'alarm (unseen)' : kind, saw: this.label(this.info), marks: this.marks.map((m) => this.spot_names[m]).join('/') || '-' });
+    this._emit({ type: 'cheat', seat, way: kind, quiet, card: this.info });
     return { ok: true, card: this.info };
   }
+  _alarm_off(why) { const a = this.alarm; if (!a) return; this.alarm = null; L('TOOL', { seat: a.seat, kind: 'attention', item: 'alarm_switch', alarm: 'off', why }); this._emit({ type: 'alarm', seat: a.seat, on: false, why }); }
   _mark(seat, spot, why) {
     if (!this.marks.includes(spot)) this.marks.push(spot);
     this.mark_by[spot] = seat;
@@ -355,6 +398,7 @@ export class GambleMatch {
   swap_by(seat, card) {
     const w = this.why_not(seat, 'swap', card);
     if (w) return this._refuse('swap', seat, w);
+    this._taser_use(seat, 'swap', card);
     if (this.dice && card === undefined) card = 'weak';
     this.swap_to = card; this.left.swap[seat] -= 1;
     L('SWAP', { seat, event: 'set', item: 'short_circuiter' });
@@ -365,6 +409,7 @@ export class GambleMatch {
   judge_by(seat, choice, how) {
     const w = this.why_not(seat, 'judge', choice);
     if (w) return this._refuse('judge', seat, w);
+    this._taser_use(seat, 'judge', choice);
     const s = this.second;
     if (choice === 'detector') {
       this.left.detector[seat] -= 1; this.detector_said = this.cheated;
@@ -392,8 +437,8 @@ export class GambleMatch {
     if (!replay) this.round_index += 1;
     this.first = (this.round_index + this.start_first) % 2; this.second = 1 - this.first;
     this._reset_round();
-    const bl = this.bluff_limit[this.second];   // taser: counts the target's 'second' turns
-    if (bl) { bl.turns += 1; if (bl.turns > RULES.BLUFF_LIMIT_TURNS) { this.bluff_limit[this.second] = null; L('TOOL', { event: 'bluff_limit_end', seat: this.second }); this._emit({ type: 'bluff_limit_end', seat: this.second }); } }
+    for (const s of [0, 1]) { const bl = this.bluff_limit[s];   // v1.11.0 taser: every round is a turn of the target (was: only its 'second' turns)
+      if (bl) { bl.turns += 1; if (bl.turns > RULES.BLUFF_LIMIT_TURNS) { this.bluff_limit[s] = null; L('TOOL', { event: 'bluff_limit_end', seat: s, used: bl.used }); this._emit({ type: 'bluff_limit_end', seat: s }); } } }
     L('ROUND', { event: 'start', mode: this.mode, round: this.round_index + 1, first: this.first, replay, hp: this.hp.join('/'), hands: this._hand_str() });
     this._emit({ type: 'round_start', first: this.first, replay });
     this._start_phase(Phase.FIRST_PICK);
@@ -534,7 +579,7 @@ export const WHY_TEXT = {
   first_pick_only: '내가 먼저 내는 차례, 카드 고르기(주사위 굴리기) 전에만', no_uses: '이미 썼습니다', done: '이번 판에 이미 했습니다',
   not_second: '내가 나중에 내는 차례에만', second_pick_only: '내가 나중에 내는 차례, 카드 고르기(주사위 굴리기) 전에만', blocked: '상대가 전파차단기로 속임수를 막았습니다',
   point_found: '속임수 포인트가 들켜서 속임수를 쓸 수 없습니다 (리모컨으로 리셋하면 다시 가능)', marks_full: '이번 차례 표시가 다 찼습니다 (최대 3곳)',
-  bluff_limited: '딴짓 횟수를 다 썼습니다', point_here: '내 속임수 포인트입니다', bad_spot: '그곳은 고를 수 없습니다', after_cheat: '속임수를 쓰기 전에만',
+  bluff_limited: '딴짓 횟수를 다 썼습니다', taser_limited: '테이저건 — 2턴 동안 속임수·딴짓·아이템 합쳐 2번을 다 썼습니다', no_alarm: '경보가 울리고 있지 않습니다', point_here: '내 속임수 포인트입니다', bad_spot: '그곳은 고를 수 없습니다', after_cheat: '속임수를 쓰기 전에만',
   bad_arg: '그렇게는 할 수 없습니다', oneshot_spot: '1회용 속임수는 속임수 포인트가 아닌 물건에만',
   after_result: '내가 먼저 내고 진 판의 결과 뒤에만', not_marked: '표시(!)가 뜬 곳만 밝혀낼 수 있습니다', sticker: '탐지 차단 스티커가 붙은 곳입니다', magnified: '상대 돋보기가 내 나무판을 지켜보는 중입니다', already_found: '이미 밝혀낸 포인트입니다', one_type: '손에 두 종류 이상 있어야 합니다',
 };

@@ -1,4 +1,5 @@
-// VERSION: v1.9.0 — 2026-12-06 — idle life (breathing, slow head turn/tilt, an occasional small twitch) + two expressions as morph
+// VERSION: v1.11.0 — 2026-12-07 — lookAway(on): the face turns round (155°) while my 경보 스위치 rings, eased back after
+// v1.9.0 — 2026-12-06 — idle life (breathing, slow head turn/tilt, an occasional small twitch) + two expressions as morph
 //   targets that warp the picture itself: 'dread' (grin corners sag, inner brows rise, sockets widen) and 'pain' (sockets squeeze,
 //   brows drop, the grin stretches into a grimace, the nose wrinkles) — play.js sets them through setExpr() around a shock
 //   (user "가면 평소 움직임도 살짝넣어 전기충격 시 모자 내려오기 전 가면 표정이 안좋아지고 충격받으면 고통스러워하는 표정 잠깐 나오고")
@@ -93,7 +94,7 @@ export function buildFloatingFace(imgs, makeTex, log, cfg = FACE) {
   const want = Object.fromEntries(exprNames.map(n => [n, 0])), cur = { ...want }, idx = Object.fromEntries(exprNames.map((n, i) => [n, i]));
   for (const mm of [front, back]) mm.morphTargetInfluences = exprNames.map(() => 0);
   const baseCol = front.material.color.clone(), painCol = new THREE.Color('#9a7c74');
-  let lastT = null, twitchAt = 3, twitch = 0, tw = [0, 0];
+  let lastT = null, twitchAt = 3, twitch = 0, tw = [0, 0], away = 0, awayWant = 0;   // v1.11.0 away: 0 = facing me · 1 = turned round (경보)
   g.userData.inner = inner;
   const L = new THREE.PointLight(cfg.light.color, cfg.light.intensity, cfg.light.range, 2); L.position.set(...cfg.light.at); L.name = 'opponent_face_light'; g.add(L);
   log('BUILD', { step: 'opponent_face', size_m: `${cfg.width}x${cfg.height}x${cfg.depth}`, verts: p.count, relief_bumps: cfg.bumps.length, alpha: imgs.alpha ? 'image' : 'none', tone: 'source tones, scars painted', self_light: cfg.self ?? 0 });
@@ -102,6 +103,9 @@ export function buildFloatingFace(imgs, makeTex, log, cfg = FACE) {
     /** v1.9.0 expression targets 0..1 (eased toward in update): { dread, pain }; `rate` = per second */
     setExpr(o, rate = 4) { for (const k in o) if (k in want) want[k] = THREE.MathUtils.clamp(o[k], 0, 1); g.userData.exprRate = rate;
       log('FACE', { step: 'expression', ...Object.fromEntries(Object.entries(want).map(([k, v]) => [k, +v.toFixed(2)])), rate }); },
+    /** v1.11.0 경보 스위치: the face turns round to look behind (true) and comes back (false), eased ~0.6 s */
+    lookAway(on) { awayWant = on ? 1 : 0; log('FACE', { step: 'look_away', on: !!on, turn_deg: on ? 155 : 0 }); },
+    get away() { return away; },
     get expr() { return { ...cur }; },
     update(t) {
       const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
@@ -113,7 +117,8 @@ export function buildFloatingFace(imgs, makeTex, log, cfg = FACE) {
       const br = 1 + Math.sin(t * 1.6) * (I.breathe || 0), tk = twitch * twitch * (I.twitch || 0), pain = cur.pain || 0;
       inner.scale.set(br, br, 1 + (br - 1) * 2);
       inner.position.y = Math.sin(t * 0.9) * cfg.bob;
-      inner.rotation.y = Math.sin(t * 0.31) * (I.yaw || 0) + Math.sin(t * 0.83) * (I.yaw || 0) * 0.3 + tw[0] * tk;
+      away += THREE.MathUtils.clamp(awayWant - away, -1.8 * dt, 1.8 * dt); const aw = away * away * (3 - 2 * away);
+      inner.rotation.y = Math.sin(t * 0.31) * (I.yaw || 0) + Math.sin(t * 0.83) * (I.yaw || 0) * 0.3 + tw[0] * tk + aw * 2.7;   // + the turn round
       inner.rotation.x = Math.sin(t * 0.47 + 1) * (I.pitch || 0) + tw[1] * tk * 0.6 - (cur.dread || 0) * 0.08;   // dread: the chin drops a little
       inner.rotation.z = Math.sin(t * 0.53) * (I.roll || 0) + (Math.random() - 0.5) * 0.06 * pain;            // pain: a shiver on top of the head jolt
       front.material.color.copy(baseCol).lerp(painCol, pain * 0.6);

@@ -1,4 +1,5 @@
-// VERSION: v0.10.0 — 2026-12-06 — + 1회용 속임수 (oneshot) tests
+// VERSION: v1.11.0 — 2026-12-07 — taser = 2 turns, 2 actions in total (속임수·딴짓·items) · two-step 경보 스위치 (arm / unseen cheat / off)
+// v0.10.0 — 2026-12-06 — + 1회용 속임수 (oneshot) tests
 // v0.9.0 — 2026-12-06 — + 블라인드 다이스 mode tests and dice sims
 // v0.8.0 — 2026-12-05 — rule tests for web/rules.js (3D room rules on top of the web game v0.26.1 engine)
 // Run: node tests/rules.test.mjs [sims]
@@ -23,16 +24,27 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
 { const m = mk(2, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK);
   const r = m.act_by(0, 'cheat'); ok(r.ok && r.card === m.picked[1], 'cheat sees first card');
   ok(m.act_by(0, 'bluff', 1).ok && m.act_by(0, 'bluff', 2).ok, 'cheat + 2 bluffs'); ok(m.why_not(0, 'bluff', 3) === 'marks_full', 'cheat + 3rd bluff refused'); }
-// 3. taser: 3 'second' turns, 2 딴짓 in total
+// 3. taser (v1.11.0): 2 turns (the round it is fired + the next), 속임수·딴짓·item uses together at most 2
 { const m = mk(3, { humanFirst: true, p0: 0, p1: 4 });
-  // AI (seat 1) is second in round 1; human uses taser as first
-  ok(m.act_by(0, 'bluff_limit').ok, 'taser used'); m.pick_by(0, 0); until(m, Phase.REVEALED);
-  ok(m.bluff_limit[1] && m.bluff_limit[1].turns === 0, 'taser armed');
-  // force the counting: three of AI's second turns
-  let turns = 0; for (let r = 0; r < 12 && turns < 4; r++) { if (m.phase === Phase.REVEALED) { if (m.ask) m.judge_by(m.first, 'pass'); m.next(); } if (m.second === 1) { turns++; if (turns === 1) ok(m.bluff_limit[1]?.turns === 1, 'taser turn 1'); if (turns === 4) ok(m.bluff_limit[1] === null, 'taser ends after 3 turns'); }
-    if (m.phase === Phase.FIRST_PICK && m.first === 0) m.pick_by(0, m._avail_list(0)[0]); until(m, Phase.REVEALED); if (m.ask) m.judge_by(m.first, 'pass'); if (m.is_over()) break; } }
+  ok(m.act_by(0, 'bluff_limit').ok, 'taser used'); ok(m.bluff_limit[1] && m.bluff_limit[1].turns === 1, 'taser armed (turn 1 = this round)');
+  m.pick_by(0, 0); until(m, Phase.REVEALED); if (m.ask) m.judge_by(m.first, 'pass');
+  if (!m.is_over()) { m.next(); ok(m.bluff_limit[1]?.turns === 2, 'taser turn 2 (next round)');
+    for (let i = 0; i < 400 && m.phase !== Phase.REVEALED; i++) { if (m.actor() === 0) m.pick_by(0, m._avail_list(0)[0]); else m.tick(0.05); } if (m.ask) m.judge_by(m.first, 'pass');
+    if (!m.is_over()) { m.next(); ok(m.bluff_limit[1] === null, 'taser ends after 2 turns'); } } }
 { const m = mk(4, { humanFirst: false, p0: 0 }); m.bluff_limit[0] = { turns: 1, used: 0 }; until(m, Phase.SECOND_PICK);
-  ok(m.act_by(0, 'bluff', 1).ok && m.act_by(0, 'bluff', 2).ok, 'taser: 2 bluffs'); ok(m.why_not(0, 'bluff', 3) === 'bluff_limited', 'taser: 3rd refused'); }
+  ok(m.act_by(0, 'bluff', 1).ok && m.act_by(0, 'bluff', 2).ok, 'taser: 2 bluffs'); ok(m.why_not(0, 'bluff', 3) === 'taser_limited', 'taser: 3rd bluff refused');
+  ok(m.why_not(0, 'cheat') === 'taser_limited' && m.why_not(0, 'sticker') === 'taser_limited', 'taser: cheat + item refused after 2'); ok(m.why_not(0, 'pick', m._avail_list(0)[0]) === '', 'taser: pick still free'); }
+{ const m = mk(4, { humanFirst: false, p0: 0 }); m.bluff_limit[0] = { turns: 1, used: 0 }; until(m, Phase.SECOND_PICK);
+  ok(m.act_by(0, 'sticker', 1).ok && m.act_by(0, 'cheat').ok, 'taser: item + cheat = 2'); ok(m.why_not(0, 'bluff', 2) === 'taser_limited', 'taser: mixed count refuses a 딴짓'); }
+// 3b. 경보 스위치 (v1.11.0): arm → the next cheat is unseen (no mark); 'off' ends it with nothing gained; pick ends it
+{ const m = mk(6, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK);
+  ok(m.act_by(0, 'attention', 'arm').ok && m.alarm?.seat === 0, 'alarm on'); ok(m.why_not(0, 'attention', 'arm') !== '', 'alarm: second arm refused');
+  const r = m.act_by(0, 'cheat'); ok(r.ok && m.marks.length === 0 && m.cheat_way === 'attention' && m.alarm === null, 'alarm: cheat unseen (no mark), alarm off'); }
+{ const m = mk(6, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK);
+  m.act_by(0, 'attention', 'arm'); ok(m.act_by(0, 'attention', 'off').ok && m.alarm === null && !m.cheated, 'alarm off: nothing gained'); ok(m.left.attention[0] === 0, 'alarm used up');
+  ok(m.why_not(0, 'attention', 'off') === 'no_alarm', 'alarm: off twice refused'); }
+{ const m = mk(6, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK);
+  m.act_by(0, 'attention', 'arm'); m.pick_by(0, m._avail_list(0)[0]); ok(m.alarm === null, 'alarm: pick ends it'); }
 // 4. items once: expose once per match; sticker blocks one place
 { const m = mk(5, { humanFirst: true, p1: 2 }); m.pick_by(0, 2); // scissors; AI sees nothing (inert) → force AI to cheat on its point and win
   m.act_by(1, 'cheat'); m.act_by(1, 'sticker', 2); m.pick_by(1, 0); // rock beats scissors → human (first) lost → asked

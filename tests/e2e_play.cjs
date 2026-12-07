@@ -1,4 +1,6 @@
-// VERSION: v1.10.0 — 2026-12-06 — taser = raised gun + one electric round (taser_shot wires=0); card slot hidden from the opponent eye (card_hide_check=0)
+// VERSION: v1.11.0 — 2026-12-07 — outlines (blue usable / yellow in use / red chosen) instead of line frames, hover lift, magnifier +
+//   합선기 stay in place, two-step 경보 스위치 (arm → opponent looks away → off), taser limit counts every action
+// v1.10.0 — 2026-12-06 — taser = raised gun + one electric round (taser_shot wires=0); card slot hidden from the opponent eye (card_hide_check=0)
 // VERSION: v1.9.0 — 2026-12-06 — shock staging checks (dread → helmet → blackout → pain → smoke/recover); the click aims again after the view settles
 // v1.8.0 — 2026-12-06 — taser probes, magnifier stand + view (wait for the camera before the cell click), 합선기 card
 //   borders, polygraph lamp + view, screenshots of each
@@ -50,6 +52,8 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   const tc = await at(item('polygraph')); await p.mouse.move(tc.x, tc.y); await p.waitForTimeout(200);
   const tip = await p.evaluate(() => !document.getElementById('tip').hidden && document.querySelector('#tip b').textContent);
   ok(tip === '거짓말탐지기', 'tooltip shows item name: ' + tip);
+  await p.waitForTimeout(400); ok(await p.evaluate(() => __gm.game.lifted.includes('polygraph')), 'hover lifts the item in place');
+  ok(logs.some(l => /step=outlines .*blue=\S*taser/.test(l)), 'usable items get the blue outline');
   await p.screenshot({ path: `${OUT}/01_tooltip.png` });
   // 3. taser + magnifier (one opponent cell) + 합선기
   await click(item('taser')); await p.waitForTimeout(2600); await p.screenshot({ path: `${OUT}/02a_taser.png` }); await free();
@@ -58,22 +62,24 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok(await p.evaluate(() => __gm.game.match.bluff_limit[1] !== null), 'taser → opponent 딴짓 limited');
   ok(logs.some(l => /step=item_scene seat=me item=taser/.test(l)) && logs.some(l => /step=taser_jolt/.test(l)), 'taser scene: hand + shot + opponent jolt');
   await click(item('magnifier')); await p.waitForTimeout(1300);   // v1.8.0 the view moves to the opponent's board first
-  ok(await p.evaluate(() => !!__gm.game.focus && __gm.game.cells.some(c => c.seat === 1 && c.frame.white && c.frame.on)), 'magnifier: stand + view + white frames');
+  ok(await p.evaluate(() => !!__gm.game.focus && __gm.game.cells.some(c => c.seat === 1 && c.frame.on) && !__gm.game.items.find(i => i.seat === 0 && i.prop === 'magnifier').stand), 'magnifier: stays in place, view + choosable places');
+  ok(logs.some(l => /step=outlines .*blue=\S*opp_/.test(l)), 'magnifier: opponent places outlined blue');
   await p.screenshot({ path: `${OUT}/02b_magnify_choose.png` });
   await click(cell(1, 1)); await free();
   await p.mouse.move(640, 360); await p.waitForTimeout(1200);   // the seat view follows the mouse: back to the middle before the next item
-  ok(await p.evaluate(() => !__gm.game.focus && !!__gm.game.items.find(i => i.seat === 0 && i.prop === 'magnifier').stand), 'magnifier stays standing, view back');
+  ok(await p.evaluate(() => { const i = __gm.game.items.find(i => i.seat === 0 && i.prop === 'magnifier'); return !__gm.game.focus && !i.stand && i.used; }), 'magnifier stays in its place (in use), view back');
   ok(await p.evaluate(() => __gm.game.match.magnify?.spot === 1), 'magnifier watches opponent 술병');
   await click(item('short_circuiter')); await p.waitForTimeout(700);
-  ok(await p.evaluate(() => __gm.game.items.find(i => i.seat === 0 && i.prop === 'short_circuiter').dash.on), '합선기: ACTIVE at once');
+  ok(await p.evaluate(() => __gm.game.items.find(i => i.seat === 0 && i.prop === 'short_circuiter').dash.on), '합선기: in use at once');
   await p.screenshot({ path: `${OUT}/02c_swap_blue.png` });
   await click(card(0)); await free(); await p.waitForTimeout(500);  // real = rock
-  ok(logs.some(l => /step=swap_card_frame card=\S+ colour=red/.test(l)), '합선기: chosen card border red');
+  ok(logs.some(l => /step=swap_card_frame card=\S+ colour=red/.test(l)) && logs.some(l => /step=outlines .*red=바위/.test(l)), '합선기: chosen card outlined red');
   await p.screenshot({ path: `${OUT}/02d_swap_red.png` });
   ok(await p.evaluate(() => __gm.game.match.swap_to === 0), 'swap real card set');
+  ok(logs.some(l => /step=short_circuiter seat=me motion=none/.test(l)), '합선기: no motion, stays in place');
   await click(card(0)); ok(await p.evaluate(() => __gm.game.match.picked[0] === -1), 'same type refused as the shown card');
   await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/02_items_used.png` });
-  ok(await p.evaluate(() => ['taser', 'magnifier', 'short_circuiter'].every(pr => { const i = __gm.game.items.find(i => i.seat === 0 && i.prop === pr); return i.used && i.dash.on && i.meshes.some(o => o.visible); })), 'used items stay out with running dashes until the turn ends');
+  ok(await p.evaluate(() => ['taser', 'magnifier', 'short_circuiter'].every(pr => { const i = __gm.game.items.find(i => i.seat === 0 && i.prop === pr); return i.used && i.dash.on && i.meshes.some(o => o.visible); })) && logs.some(l => /step=outlines .*yellow=\S*taser/.test(l)), 'used items stay out, yellow outline + USE until the turn ends');
   await click(card(2));   // shown = scissors
   ok(await p.evaluate(() => __gm.game.match.picked[0] === 2 || __gm.game.match.phase !== 1), 'shown card played');
   await p.waitForTimeout(400);
@@ -83,7 +89,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await idle(() => __gm.game.items.filter(i => i.seat === 0 && ['taser', 'magnifier', 'short_circuiter'].includes(i.prop)).every(i => i.gone) || __gm.game.match.ask, 30000);
   if (!(await p.evaluate(() => __gm.game.match.ask))) ok(await p.evaluate(() => ['taser', 'magnifier', 'short_circuiter'].every(pr => __gm.game.items.find(i => i.seat === 0 && i.prop === pr).meshes.every(o => !o.visible))), 'used items sank into the table at the turn end');
   // 4. play on: as second → cheat on my point + 딴짓 until refused; as first lost → polygraph then pass
-  let cheated = false, bluffRefused = false, polyUsed = false, oneshot = false, rounds = 0;
+  let cheated = false, bluffRefused = false, polyUsed = false, oneshot = false, alarmDone = false, rounds = 0;
   const menu = async (s, kind) => { await click(cell(0, s)); const open = await p.evaluate(() => __gm.game.menuOpen); if (!open) return false;
     const dis = await p.evaluate((k) => document.getElementById(k).disabled, kind === 'bluff' ? 'm-bluff' : 'm-oneshot'); if (dis) { await p.keyboard.press('Escape'); return false; }
     await p.click(kind === 'bluff' ? '#m-bluff' : '#m-oneshot'); await free(); return true; };
@@ -95,6 +101,16 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
       if (!polyUsed && await p.evaluate(() => __gm.game.match.left.detector[0] > 0)) { await click(item('polygraph')); polyUsed = true; await idle(() => !!__gm.game.focus, 20000); await p.waitForTimeout(1300); await p.screenshot({ path: `${OUT}/04_polygraph.png` }); await free();
         ok(logs.some(l => /step=polygraph_lamp seat=me lamp=(red|green)/.test(l)), 'polygraph lamp lit'); }
       await p.click('#b-pass'); await p.waitForTimeout(300); continue;
+    }
+    if (st.second && cheated && oneshot && !alarmDone && await p.evaluate(() => __gm.game.match.why_not(0, 'attention', 'arm') === '')) {   // v1.11.0 경보 스위치: on → off
+      await click(item('alarm_switch')); await free(); await idle(() => __gm.face.away > 0.95, 30000).catch(() => {});   // the face turns on the render clock (slow headless frames)
+      const on = await p.evaluate(() => ({ alarm: !!__gm.game.match.alarm, away: __gm.face.away }));
+      ok(on.alarm && on.away > 0.9 && logs.some(l => /step=alarm_tag on=true/.test(l)), `alarm: opponent looks away + 경보기 끄기 tag (${JSON.stringify(on)})`);
+      await p.screenshot({ path: `${OUT}/03c_alarm.png` });
+      await click(item('alarm_switch')); await free(); await idle(() => __gm.face.away < 0.05, 30000).catch(() => {});
+      const off = await p.evaluate(() => ({ alarm: !!__gm.game.match.alarm, away: __gm.face.away, used: __gm.game.items.find(i => i.seat === 0 && i.prop === 'alarm_switch').used, cheated: __gm.game.match.cheated }));
+      ok(!off.alarm && off.away < 0.1 && off.used && !off.cheated, `alarm off: face back, switch used, nothing gained (${JSON.stringify(off)})`); alarmDone = true;
+      await click(card(st.avail[0])); rounds++; continue;
     }
     if (st.second && cheated && !oneshot && !st.blocked) {   // v1.4.0 1회용 속임수 through the menu on a non-point object
       const s = [0, 1, 2, 3, 4].find(i => i !== st.point);
@@ -110,7 +126,8 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
       ok(await p.evaluate(() => { const m = __gm.game.match; return __gm.game.cells.filter(c => c.seat === 0 && c.spot === m.point[0]).length === 1; }), 'my point cell exists (engraved)');
       for (let s = 0; s < 5; s++) if (s !== st.point) await menu(s, 'bluff');
       const n = await p.evaluate(() => __gm.game.match.marks.length);
-      bluffRefused = n <= 3; ok(n === 3, 'cheat + 딴짓 = 3 marks max (got ' + n + ')');
+      const lim = await p.evaluate(() => __gm.game.match.bluff_limit[0]);   // v1.11.0 the opponent's taser may limit me to 2 actions
+      bluffRefused = n <= 3; ok(n === 3 || (lim && lim.used >= 2), 'cheat + 딴짓 = 3 marks max, or the taser limit (got ' + n + ', taser ' + JSON.stringify(lim) + ')');
       await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}/03_marks.png` });
       const info = await p.evaluate(() => __gm.game.match.info);
       const win = [1, 2, 0][info]; await click(card(st.avail.includes(win) ? win : st.avail[0]));
@@ -119,7 +136,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   }
   const end = await p.evaluate(() => ({ over: __gm.game.match.is_over(), shown: !document.getElementById('match-over').hidden, hp: __gm.game.match.hp }));
   ok(end.over && end.shown, `match ended with result overlay (hp ${end.hp})`);
-  ok(polyUsed, 'polygraph used in a lost round'); ok(cheated, 'cheated at least once'); ok(oneshot, '1회용 속임수 used once');
+  ok(polyUsed, 'polygraph used in a lost round'); ok(cheated, 'cheated at least once'); ok(oneshot, '1회용 속임수 used once'); ok(alarmDone, '경보 스위치 used (on → off)');
   await p.screenshot({ path: `${OUT}/05_end.png` });
   { const pend = logs.filter(l => /pending_chatgpt=/.test(l)).map(l => (l.match(/pending_chatgpt=(\S+)/) || [])[1] || '').join(','); const bad = nf.filter(u => !(/^\/assets\/textures\/[\w-]+\.jpg$/.test(u) && pend.includes(u.split('/').pop().replace('.jpg', '')))); ok(bad.length === 0, `404 only for images pending ChatGPT (${nf.length} pending 404s) ${bad.slice(0, 3).join(' ')}`); }
   ok(logs.some(l => /step=shock_stage/.test(l)) && logs.some(l => /step=shock_blackout/.test(l)), 'shock staging: helmet + cut to black');

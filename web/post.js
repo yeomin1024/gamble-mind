@@ -1,4 +1,9 @@
-// VERSION: v1.3.0 — 2026-12-06 — hover highlight: blue glowing outline round the meshes under the cursor
+// VERSION: v1.11.0 — 2026-12-07 — outlines in three colours that breathe slowly: blue = can be chosen now, yellow = in use,
+//   red = chosen (user 2026-12-07 "하얀선 표시로 하지말고 테두리 파란색(커서 올려놓을 때 효과)으로 서서히 깜박이는 느낌으로 표시해 …
+//   사용중도 … 테두리 노란색 …"). outline({ blue, yellow, red }) puts the meshes on layers 7 / 6 / 5; the mask target gets one
+//   colour channel per group (R blue · G yellow · B red, additive), the full-screen pass draws each channel's rim + halo in its
+//   colour. Blue and yellow breathe 0.15 → 1 on a 1.6 s cycle, red is steady. highlight(list) = the blue group (old API).
+// v1.3.0 — 2026-12-06 — hover highlight: blue glowing outline round the meshes under the cursor
 // v1.3.0 (user 2026-12-06 "아이템 위에 커서 올리면 해당 아이템 테두리가 파랗게 빛나는 연출"): highlight(meshes) puts them on layer 7;
 //   each frame they are drawn flat white into a mask target (same camera, only layer 7), and the full-screen pass adds a blue
 //   glow where the mask's neighbourhood is lit but the pixel itself is not (the silhouette's outside rim) plus a faint blue
@@ -15,6 +20,7 @@ import * as THREE from 'three';
 const FRAG = /* glsl */`
 uniform sampler2D tScene, tMask;
 uniform float uTime, uStrength, uHl;
+uniform vec3 uK;   // v1.11.0 per-group strength (blue, yellow, red)
 uniform vec2 uRes;
 varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -35,17 +41,19 @@ void main() {
   float g = hash(vUv * uRes + fract(uTime * 7.13) * 113.0) - 0.5;
   col += g * 0.04 * s * (0.35 + l);                    // film grain, stronger on lit areas
   col *= 1.0 - 0.035 * s * (0.5 + 0.5 * sin(uTime * 0.73)) * (0.5 + 0.5 * sin(uTime * 2.11 + 1.3));   // uneasy breathing
-  if (uHl > 0.0) {                                       // hover glow (after the grade, so it stays blue)
-    float m0 = texture2D(tMask, vUv).r, near = 0.0, far = 0.0;
+  if (uHl > 0.0) {                                       // outlines (after the grade, so the colours stay true)
+    vec3 m0 = texture2D(tMask, vUv).rgb, near = vec3(0.0), far = vec3(0.0);
     vec2 px = 1.0 / uRes * max(1.0, uRes.y / 720.0);
     for (int i = 0; i < 16; i++) { float a = float(i) * 0.3927;
       vec2 d = vec2(cos(a), sin(a));
-      near = max(near, texture2D(tMask, vUv + d * px * 2.5).r);
-      far = max(far, texture2D(tMask, vUv + d * px * 6.0).r); }
-    float rim = clamp(near - m0, 0.0, 1.0), halo = clamp(far - m0, 0.0, 1.0) * 0.45;
-    vec3 blue = vec3(0.22, 0.62, 1.0);
-    col = mix(col, blue * 1.25, clamp(rim * 0.95 * uHl, 0.0, 1.0));
-    col += blue * halo * 0.55 * uHl + blue * m0 * 0.07 * uHl;
+      near = max(near, texture2D(tMask, vUv + d * px * 2.5).rgb);
+      far = max(far, texture2D(tMask, vUv + d * px * 6.0).rgb); }
+    vec3 rim = clamp(near - m0, 0.0, 1.0), halo = clamp(far - m0, 0.0, 1.0) * 0.45;
+    vec3 C[3]; C[0] = vec3(0.22, 0.62, 1.0); C[1] = vec3(1.0, 0.78, 0.1); C[2] = vec3(1.0, 0.16, 0.1);
+    for (int j = 0; j < 3; j++) { float k = j == 0 ? uK.x : j == 1 ? uK.y : uK.z; float r = j == 0 ? rim.x : j == 1 ? rim.y : rim.z;
+      float h = j == 0 ? halo.x : j == 1 ? halo.y : halo.z; float i0 = j == 0 ? m0.x : j == 1 ? m0.y : m0.z;
+      col = mix(col, C[j] * 1.25, clamp(r * 0.95 * k, 0.0, 1.0));
+      col += C[j] * (h * 0.55 + i0 * 0.07) * k; }
   }
   gl_FragColor = linearToOutputTexel(vec4(clamp(col, 0.0, 1.0), 1.0));
 }`;
@@ -53,11 +61,14 @@ void main() {
 export function makeHorrorFilter(renderer, { samples = 4, log } = {}) {
   const rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples });
   const maskRT = new THREE.WebGLRenderTarget(2, 2);
-  const LAYER = 7, maskMat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
-  let hl = [];
+  const LAYERS = { blue: 7, yellow: 6, red: 5 }, CH = { blue: '#ff0000', yellow: '#00ff00', red: '#0000ff' };
+  const maskMats = Object.fromEntries(Object.keys(LAYERS).map(k => [k, new THREE.MeshBasicMaterial({ color: CH[k], fog: false, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false })]));
+  const groups = { blue: [], yellow: [], red: [] };
+  const setGroup = (k, list) => { for (const o of groups[k]) o.layers.disable(LAYERS[k]); groups[k] = list ? list.filter(o => o.isMesh) : []; for (const o of groups[k]) o.layers.enable(LAYERS[k]); };
+  const any = () => groups.blue.length + groups.yellow.length + groups.red.length;
   const mat = new THREE.ShaderMaterial({
     name: 'horror_filter',
-    uniforms: { tScene: { value: rt.texture }, tMask: { value: maskRT.texture }, uHl: { value: 0 }, uTime: { value: 0 }, uStrength: { value: 1 }, uRes: { value: new THREE.Vector2(2, 2) } },
+    uniforms: { tScene: { value: rt.texture }, tMask: { value: maskRT.texture }, uHl: { value: 0 }, uK: { value: new THREE.Vector3() }, uTime: { value: 0 }, uStrength: { value: 1 }, uRes: { value: new THREE.Vector2(2, 2) } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: FRAG, depthTest: false, depthWrite: false,
   });
@@ -71,22 +82,27 @@ export function makeHorrorFilter(renderer, { samples = 4, log } = {}) {
     set(v) { on = v; log?.('FILTER', { action: 'toggle', on, strength: mat.uniforms.uStrength.value }); },
     strength(v) { mat.uniforms.uStrength.value = v; },
     resize() { renderer.getDrawingBufferSize(size); rt.setSize(size.x, size.y); maskRT.setSize(size.x, size.y); mat.uniforms.uRes.value.copy(size); },
-    /** meshes to outline in blue (null = none) */
-    highlight(list) {
-      for (const o of hl) o.layers.disable(LAYER);
-      hl = list ? list.filter(o => o.isMesh) : []; for (const o of hl) o.layers.enable(LAYER);
-    },
-    get highlighted() { return hl.length; },
+    /** meshes to outline in blue (null = none) — the old hover API, = outline({ blue }) */
+    highlight(list) { setGroup('blue', list); },
+    /** v1.11.0 { blue, yellow, red }: mesh lists (null / missing = none) */
+    outline(g) { for (const k of Object.keys(LAYERS)) setGroup(k, g?.[k] || null); },
+    get highlighted() { return groups.blue.length; },
+    get outlined() { return { blue: groups.blue.length, yellow: groups.yellow.length, red: groups.red.length }; },
     render(scene, cam, t) {
-      if (!on && !hl.length) { renderer.render(scene, cam); return; }
+      if (!on && !any()) { renderer.render(scene, cam); return; }
       mat.uniforms.uTime.value = t;
       const strength = mat.uniforms.uStrength.value; if (!on) mat.uniforms.uStrength.value = 0;
-      if (hl.length) {   // mask: only layer 7, flat white, no background / shadow-map update
+      if (any()) {   // mask: one colour channel per group, flat, no background / shadow-map update
         const bg = scene.background, ov = scene.overrideMaterial, lm = cam.layers.mask, sm = renderer.shadowMap.autoUpdate, cc = renderer.getClearAlpha();
-        scene.background = null; scene.overrideMaterial = maskMat; cam.layers.set(LAYER); renderer.shadowMap.autoUpdate = false;
-        renderer.setRenderTarget(maskRT); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(scene, cam);
+        scene.background = null; renderer.shadowMap.autoUpdate = false;
+        renderer.setRenderTarget(maskRT); renderer.setClearColor(0x000000, 1); renderer.clear();
+        const ac = renderer.autoClear; renderer.autoClear = false;
+        for (const k of Object.keys(LAYERS)) if (groups[k].length) { scene.overrideMaterial = maskMats[k]; cam.layers.set(LAYERS[k]); renderer.render(scene, cam); }
+        renderer.autoClear = ac;
         scene.background = bg; scene.overrideMaterial = ov; cam.layers.mask = lm; renderer.shadowMap.autoUpdate = sm; renderer.setClearAlpha(cc);
-        mat.uniforms.uHl.value = 0.8 + 0.2 * Math.sin(t * 4);
+        const breath = 0.15 + 0.85 * (0.5 - 0.5 * Math.cos(Math.PI * t / 0.8));   // slow on/off (1.6 s), never a hard blink
+        mat.uniforms.uK.value.set(groups.blue.length ? breath : 0, groups.yellow.length ? breath : 0, groups.red.length ? 1 : 0);
+        mat.uniforms.uHl.value = 1;
       } else mat.uniforms.uHl.value = 0;
       renderer.setRenderTarget(rt); renderer.render(scene, cam);
       renderer.setRenderTarget(null); renderer.render(post, ocam);
