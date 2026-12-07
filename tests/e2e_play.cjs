@@ -142,7 +142,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await p.screenshot({ path: `${OUT}/05_end.png` });
   { const pend = logs.filter(l => /pending_chatgpt=/.test(l)).map(l => (l.match(/pending_chatgpt=(\S+)/) || [])[1] || '').join(','); const bad = nf.filter(u => !(/^\/assets\/textures\/[\w-]+\.jpg$/.test(u) && pend.includes(u.split('/').pop().replace('.jpg', '')))); ok(bad.length === 0, `404 only for images pending ChatGPT (${nf.length} pending 404s) ${bad.slice(0, 3).join(' ')}`); }
   ok(logs.some(l => /step=shock_stage/.test(l)) && logs.some(l => /step=shock_blackout/.test(l)), 'shock staging: helmet + cut to black');
-  ok(!logs.some(l => /step=shock_stage seat=opponent/.test(l)) || logs.some(l => /step=expression dread=1/.test(l)) && logs.some(l => /step=expression dread=0\.4 pain=1/.test(l)), 'opponent shock: dread face, then pain face');
+  ok(!logs.some(l => /step=shock_stage seat=opponent/.test(l)) || logs.some(l => /step=expression dread=1/.test(l)) && logs.some(l => /step=expression dread=0\.4 (pant=\S+ )?pain=1/.test(l)), 'opponent shock: dread face, then pain face');
   ok(!logs.some(l => /step=shock_stage seat=me/.test(l)) || logs.some(l => /step=shock_recover seat=me/.test(l)), 'my shock: sight comes back slowly');
   ok(await p.evaluate(() => { const b = document.getElementById('black'); return !b || +getComputedStyle(b).opacity < 0.05; }), 'no black layer left over');
   // v1.12.0
