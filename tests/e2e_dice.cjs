@@ -35,6 +35,10 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   const at = (expr) => p.evaluate((expr) => { const g = __gm.game, o = eval(expr); const v = new o.position.constructor(); o.getWorldPosition(v); v.project(__gm.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, expr);
   // v1.15.0 the game-flow camera moves between views: aim again until the target stops moving (same as e2e_play)
   const click = async (expr) => { let c = await at(expr); for (let i = 0; i < 4; i++) { await p.mouse.move(c.x, c.y); await p.waitForTimeout(i ? 250 : 80); const c2 = await at(expr); const moved = Math.hypot(c2.x - c.x, c2.y - c.y); c = c2; if (moved < 3) break; }
+    // v1.21.0 the bottom bar can cover the lower part of a card at the table edge: aim at its visible part (a click on the bar's
+    //   화질 button reloads the page)
+    const free_ = await p.evaluate(({ x, y }) => { const cv = __gm.renderer.domElement; for (let d = 0; d <= 160; d += 8) if (document.elementFromPoint(x, y - d) === cv) return d; return 0; }, c);
+    if (free_) c = { x: c.x, y: c.y - free_ - 4 };
     await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(120); return c; };
   const myCup = `g.cups[0].cup.children[0]`, item = (prop) => `g.items.find(i => i.seat === 0 && i.prop === '${prop}').meshes[0]`, cell = (seat, spot) => `g.cells.find(c => c.seat === ${seat} && c.spot === ${spot}).hit`;
   // v1.21.0 every game choice is a button on the LED board: aim at it (the seat view follows the mouse), click, check the log
