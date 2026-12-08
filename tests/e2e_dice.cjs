@@ -73,6 +73,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   for (let guard = 0; guard < 60; guard++) {
     await myTurn();
     const st = await p.evaluate(() => { const m = __gm.game.match; return { over: m.is_over(), ask: m.ask && m.first === 0, second: m.second === 0, point: m.point[0], blocked: m.blocked, found: m.point_found[0] }; });
+    if (process.env.E2E_DEBUG) console.log('LOOP', guard, JSON.stringify(st), '|', logs.filter(l => /\[GAME\]|led_button/.test(l)).slice(-3).map(l => l.slice(26, 150)).join(' || '));   // v1.21.0 debug: where a stuck loop sits
     if (st.over) break;
     if (st.ask) { if (!(await ledClick('pass'))) await p.evaluate(() => __gm.game.ledPress('pass', 'test_fallback')); await p.waitForTimeout(300); continue; }
     if (st.second && !cheated && !st.blocked && !st.found) {

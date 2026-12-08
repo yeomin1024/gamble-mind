@@ -74,7 +74,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     if (!c.on) return false;
     const n = logs.length; await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(150);
     return logs.slice(n).some(l => new RegExp(`action=led_button button=${id} via=board`).test(l)); };
-  const myTurn = () => idle(() => { const g = __gm.game, m = g.match; return !g.busy && (m.is_over() || (m.actor() === 0 && m.picked[0] === -1) || (m.ask && m.first === 0)); }, 90000);
+  const myTurn = () => idle(() => { const g = __gm.game, m = g.match; return !g.busy && (m.is_over() || (m.actor() === 0 && m.picked[0] === -1) || (m.ask && m.first === 0)); }, 300000);   // v1.21.0 90 → 300 s: a slow software renderer (≈1 fps) runs a shock + fall in more than 90 s
 
   // 1. v1.6.0 the cards lie in their pits: 3 per type on both sides (mine face up, the opponent's face down)
   await myTurn();
@@ -171,10 +171,10 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     rounds++;
   }
   // v1.21.0 a win by knock-out plays the ending: lines → TV → the old star piece rises in my result cell → click it → TV → fade
-  await idle(() => __gm.game.starPending || !document.getElementById('match-over').hidden, 120000);
+  await idle(() => __gm.game.starPending || !document.getElementById('match-over').hidden, 400000);
   if (await p.evaluate(() => __gm.game.starPending)) {
     await p.waitForTimeout(1200); await p.screenshot({ path: `${OUT}/05_star.png` });
-    await click('g.star'); await idle(() => !document.getElementById('match-over').hidden, 90000);
+    await click('g.star'); await idle(() => !document.getElementById('match-over').hidden, 300000);
     ok(logs.some(l => /step=star_taken/.test(l)) && logs.some(l => /step=fade_to_black/.test(l)), 'v1.21.0 win ending: star piece clicked and taken, then fade to black');
   }
   ok(ledMenuClicks > 0 || ledPassClicks > 0, `v1.21.0 LED board buttons clicked with the mouse (menu ${ledMenuClicks}, pass ${ledPassClicks})`);

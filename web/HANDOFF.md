@@ -15,7 +15,7 @@
 | 실행 | 저장소 맨 위에서 `python3 -m http.server` → `index.html` (Three.js r170 동봉, 빌드 없음) |
 | 게임 | 블라인드 다이스(처음) · 가위바위보 속임수(바 [게임: …]) — 규칙 `web/rules.js` |
 | 시험 | `node tests/rules.test.mjs` (규칙 119개, 몇 초) · `node tests/overlap.test.mjs` (아이템 겹침, 약 7초) · `node tests/e2e_play.cjs <출력폴더>` (브라우저로 끝까지, **15분 넘게** — 백그라운드로) · `node tests/e2e_dice.cjs <출력폴더>` (약 5분) |
-| v1.21.0 결과 | rules 119/0 · overlap 0 fail · e2e_play E2EPLAY · e2e_dice E2EDICE (아티팩트 ARTVER) |
+| v1.21.0 결과 | rules 119/0 · overlap 0 fail · e2e_play E2EPLAY · e2e_dice 18/0 (아티팩트 ARTVER) |
 | v1.20.0 결과 | rules 105/0 · overlap 0 fail · e2e_play 93/0 · e2e_dice 17/0 (아티팩트 1796706866-89a2) |
 | v1.19.0 결과 | rules 103/0 · e2e_play 87/0 · e2e_dice 17/0 (아티팩트 1796702199-d928) |
 
