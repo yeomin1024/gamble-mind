@@ -1,4 +1,5 @@
-// VERSION: v1.16.0 — 2026-12-07 — (user "효과음 실제 녹음처럼 더 리얼하게 바꿔 방 분위기에 맞춰서") real recordings where a CC0 one fits
+// VERSION: v1.21.0 — 2026-12-08 — tv_static: a quiet crackle burst for the wall TV (the static recording high-passed, or noise); logged DEBUG
+// v1.16.0 — 2026-12-07 — (user "효과음 실제 녹음처럼 더 리얼하게 바꿔 방 분위기에 맞춰서") real recordings where a CC0 one fits
 //   (assets/sfx/*.mp3, 30 files, 280 KB — SFX Kit by Wyzowl, CC0, taken from the npm package @fastmotion/sfx 0.5.0: card, wood,
 //   glass, lock/latch, ratchet, switch, slider, coin, alarm bell, electrical interference, static, scan …) layered with code
 //   synthesis for what no recording covers (screams, hinge creak, flame, liquid stream, arc crackle) · every sound now goes through
@@ -162,6 +163,10 @@ export function makeSfx(log, { base = 'assets/sfx/' } = {}) {
       if (hit) { smp('digital-glitch-clear', t, { v: 0.7 }); for (let k = 0; k < 5; k++) { const h = gain(1); env(h, t + 0.1 + k * 0.13, 0.003, 0.14, 0.06); osc(t + 0.1 + k * 0.13, 0.08, h, { type: 'square', f: 1650 }); } }
       else { const g = gain(1); env(g, t, 0.01, 0.18, 0.4); osc(t, 0.45, g, { type: 'sine', f: 520, f2: 380 }); }
     },
+    tv_static(t, o) {   // v1.21.0 the wall TV's crackle burst (quiet): the static recording, or filtered noise
+      const d = Math.max(0.12, o.dur || 0.3);
+      if (!smp('digital-static', t, { v: 0.16, rate: rnd(0.9, 1.25), off: rnd(0, 0.4), dur: d, hp: 900 })) { const g = gain(1); env(g, t, 0.01, 0.06, d); noise(t, d + 0.02, g, { type: 'bandpass', f: 3000, q: 0.6 }); }
+    },
     taser(t) {   // static burst (recording) + a fast clicking arc
       smp('digital-static', t, { v: 0.7, rate: 1.2, dur: 0.85 });
       const g = gain(1); env(g, t, 0.005, 0.28, 0.85, 0.01); const ws = shaper(30); ws.connect(g); osc(t, 0.9, ws, { type: 'square', f: 38 });
@@ -205,7 +210,7 @@ export function makeSfx(log, { base = 'assets/sfx/' } = {}) {
     /** play(name, { dur, hit, steps, power }) → { stop() } | null; logged (DEBUG for steps) */
     play(name, o = {}) {
       if (!S[name]) { log('SFX', { step: 'unknown', name }, 'WARNING'); return null; }
-      played++; log('SFX', { step: 'play', name, ...o, n: played }, name === 'step' ? 'DEBUG' : 'INFO');
+      played++; log('SFX', { step: 'play', name, ...o, n: played }, name === 'step' || name === 'tv_static' ? 'DEBUG' : 'INFO');   // v1.21.0 the TV crackle repeats: DEBUG
       if (!on || !ensure() || ctx.state !== 'running' && ctx.state !== 'suspended') return null;
       try { return S[name](ctx.currentTime + 0.01, o) || null; } catch (e) { log('SFX', { step: 'error', name, error: e.message }, 'WARNING'); return null; }
     },

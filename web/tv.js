@@ -1,4 +1,8 @@
-// VERSION: v1.6.0 — 2026-12-06 — big TV on the left wall (user 2026-12-06 "왼쪽 벽면에는 큰 TV를 놓자 관련 오브젝트는 적절하게 놓고").
+// VERSION: v1.21.0 — 2026-12-08 — static (user "왼쪽벽면 큰 티비는 치지직거리게 해"): a noise layer over the feed (192×108 snow redrawn
+//   every 2nd frame, always faintly on) + bursts every 1.5–5 s (0.15–0.7 s: heavy snow, white tear bands rolling, the feed
+//   jumps sideways and dims); update(t, on, onBurst) calls onBurst(seconds) so main.js plays a short static crackle.
+//   ScreenView: TV.view = a camera spot facing the screen (the win ending turns to it)
+// v1.6.0 — 2026-12-06 — big TV on the left wall (user 2026-12-06 "왼쪽 벽면에는 큰 TV를 놓자 관련 오브젝트는 적절하게 놓고").
 // A 1.4 m flat panel on a steel wall arm, in the free wall space between the cage (z ≤ −0.85) and the intake lockers (z ≥ 0.88),
 // above the telephone shelf. It shows the live feed of surveillance camera B (back-left corner) looking at the table — grainy,
 // low-resolution (render target 384×216, refreshed every 10th frame (choppy like a CCTV feed), no shadow-map update), with a REC dot, camera name and a clock.
@@ -8,6 +12,7 @@
 import * as THREE from 'three';
 
 export const TV = { centre: [-3.66, 1.86, 0.0], size: [1.4, 0.79], depth: 0.07, armOut: 0.1, rt: [384, 216], every: 10,
+  view: { pos: [-1.55, 1.95, 0.55], target: [-3.55, 1.86, 0.0], fov: 44 },   // v1.21.0
   cam: { pos: [-2.9, 2.45, -2.6], look: [0.2, 0.85, 0.3], fov: 58 } };
 
 export function buildWallTV({ scene, renderer, imgs, makeTex, log }, cfg = TV) {
@@ -38,6 +43,21 @@ export function buildWallTV({ scene, renderer, imgs, makeTex, log }, cfg = TV) {
     otex.needsUpdate = true;
   };
   drawOverlay(0);
+  // v1.21.0 static: snow + tear bands on their own plane over the feed
+  const NW = 192, NH = 108, nc = document.createElement('canvas'); nc.width = NW; nc.height = NH; const nx = nc.getContext('2d'), img = nx.createImageData(NW, NH);
+  const ntex = new THREE.CanvasTexture(nc); ntex.colorSpace = THREE.SRGBColorSpace; ntex.magFilter = THREE.NearestFilter;
+  const nmat = new THREE.MeshBasicMaterial({ map: ntex, transparent: true, opacity: 0.2, depthWrite: false, toneMapped: false });
+  const snow = add('static', new THREE.PlaneGeometry(w, h), nmat, [front + 0.0015, cy, cz]); snow.rotation.y = Math.PI / 2; snow.castShadow = false;
+  let burstEnd = -1, nextBurst = 2 + Math.random() * 3, frameN = 0;
+  const drawSnow = (t, heavy) => {
+    const d = img.data, roll = (t * 60) % NH;
+    for (let y = 0; y < NH; y++) {
+      const band = heavy && (Math.abs(y - roll) < 4 || Math.random() < 0.02);   // a white tear band rolling down
+      for (let x = 0; x < NW; x++) { const q = (y * NW + x) * 4, v = band ? 200 + Math.random() * 55 : Math.random() * 255;
+        d[q] = d[q + 1] = d[q + 2] = v; d[q + 3] = band ? 230 : heavy ? 200 + Math.random() * 55 : 90 + Math.random() * 120; }
+    }
+    nx.putImageData(img, 0, 0); ntex.needsUpdate = true;
+  };
   // wall arm + plate
   add('wall_plate', new THREE.BoxGeometry(0.02, 0.32, 0.26), steel, [cx + 0.01, cy, cz]);
   for (const dy of [-0.08, 0.08]) add('arm', new THREE.BoxGeometry(cfg.armOut, 0.03, 0.04), steel, [cx + cfg.armOut / 2 + 0.01, cy + dy, cz]);
@@ -63,11 +83,17 @@ export function buildWallTV({ scene, renderer, imgs, makeTex, log }, cfg = TV) {
   const cam = new THREE.PerspectiveCamera(cfg.cam.fov, cfg.rt[0] / cfg.rt[1], 0.05, 12); cam.position.set(...cfg.cam.pos); cam.lookAt(new THREE.Vector3(...cfg.cam.look));
   const glow = new THREE.PointLight('#8fb0c8', 0.9, 2.2, 2); glow.position.set(front + 0.35, cy, cz); g.add(glow);
   let n = 0, lastDraw = -1;
+  log('BUILD', { step: 'wall_tv_static', snow: `${NW}x${NH} every 2nd frame`, idle_opacity: '0.14–0.22', bursts: '0.15–0.7 s every 1.5–5 s (snow 0.75–0.95, tear bands, feed jump)' });
   log('BUILD', { step: 'wall_tv', centre: cfg.centre.join(','), screen_m: `${w}x${h}`, feed: 'camera B (render target)', rt: cfg.rt.join('x'), every_frames: cfg.every, extras: 'arm, speakers x2, DVR shelf, cables, junction box' });
   return {
     group: g, cam,
     /** call once per frame BEFORE the main render */
-    update(t, on = true) {
+    update(t, on = true, onBurst = null) {
+      // v1.21.0 static: snow every 2nd frame; a burst now and then
+      if (t > nextBurst && burstEnd < t) { const len = 0.15 + Math.random() * 0.55; burstEnd = t + len; nextBurst = t + len + 1.5 + Math.random() * 3.5; onBurst?.(len); }
+      const heavy = t < burstEnd;
+      if (++frameN % 2 === 0 || heavy) { drawSnow(t, heavy); nmat.opacity = heavy ? 0.75 + Math.random() * 0.2 : 0.14 + Math.random() * 0.08; }
+      scr.position.z = cz + (heavy ? (Math.random() - 0.5) * 0.05 : 0); screenMat.color.set(heavy ? '#7d8878' : '#b8c8b0');   // the feed jumps sideways and dims
       if (!on || ++n % cfg.every) return;
       const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
       const prev = renderer.getRenderTarget(); scr.visible = false; ov.visible = false;

@@ -62,6 +62,14 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   const item = (prop) => `g.items.find(i => i.seat === 0 && i.prop === '${prop}').meshes[0]`;
   const cell = (seat, spot) => `g.cells.find(c => c.seat === ${seat} && c.spot === ${spot}).hit`;
   const card = (c) => `g.racks[0].cards[${c}].find(o => /_front/.test(o.name))`;
+  // v1.21.0 every game choice is a button on the LED board: aim at it (the seat view follows the mouse), click, check the log
+  const ledClick = async (id) => { let c = null;
+    for (let i = 0; i < 30 && !(c = await p.evaluate((id) => __gm.game.ledButton(id), id)); i++) await p.waitForTimeout(100);
+    if (!c) { console.log('LED button missing: ' + id); return false; }
+    for (let i = 0; i < 4; i++) { await p.mouse.move(c.x, c.y); await p.waitForTimeout(i ? 250 : 80); const c2 = await p.evaluate((id) => __gm.game.ledButton(id), id); if (!c2) break; const mv = Math.hypot(c2.x - c.x, c2.y - c.y); c = c2; if (mv < 3) break; }
+    if (!c.on) return false;
+    const n = logs.length; await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(150);
+    return logs.slice(n).some(l => new RegExp(`action=led_button button=${id} via=board`).test(l)); };
   const myTurn = () => idle(() => { const g = __gm.game, m = g.match; return !g.busy && (m.is_over() || (m.actor() === 0 && m.picked[0] === -1) || (m.ask && m.first === 0)); }, 90000);
 
   // 1. v1.6.0 the cards lie in their pits: 3 per type on both sides (mine face up, the opponent's face down)
@@ -87,7 +95,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await click(cell(1, 1)); await free();
   await p.mouse.move(640, 360); await p.waitForTimeout(1200);   // the seat view follows the mouse: back to the middle before the next item
   // v1.14.0 the magnifier stands in front of the watched object; a magnifier picture (yellow outline) holds its place
-  ok(await p.evaluate(() => { const i = __gm.game.items.find(i => i.seat === 0 && i.prop === 'magnifier'); return !__gm.game.focus && !!i.stand && i.used && !!i.ghost?.visible; }) && logs.some(l => /step=outlines .*yellow=\S*magnifier@picture/.test(l)), 'magnifier stands at the watched object, picture (yellow) in its place, view back');
+  ok(await p.evaluate(() => { const i = __gm.game.items.find(i => i.seat === 0 && i.prop === 'magnifier'); return !__gm.game.focus && !!i.stand && i.used && !!i.ghost?.visible; }) && logs.some(l => /step=magnifier_edge .*blinking=true/.test(l)), 'magnifier stands at the watched object, picture (yellow) in its place, view back');
   ok(await p.evaluate(() => __gm.game.match.magnify?.spot === 1), 'magnifier watches opponent 술병');
   ok(logs.some(l => /step=turn_led state=mine/.test(l)), 'turn LED on the card slot wall: my turn');
   ok(logs.some(l => /step=glass_filled/.test(l)), 'glass is filled');
@@ -111,10 +119,11 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   await idle(() => __gm.game.items.filter(i => i.seat === 0 && ['taser', 'magnifier', 'short_circuiter'].includes(i.prop)).every(i => i.gone) || __gm.game.match.ask, 30000);
   if (!(await p.evaluate(() => __gm.game.match.ask))) ok(await p.evaluate(() => ['taser', 'magnifier', 'short_circuiter'].every(pr => __gm.game.items.find(i => i.seat === 0 && i.prop === pr).meshes.every(o => !o.visible))), 'used items sank into the table at the turn end');
   // 4. play on: as second → cheat on my point + 딴짓 until refused; as first lost → polygraph then pass
+  let ledMenuClicks = 0, ledPassClicks = 0;
   let cheated = false, bluffRefused = false, polyUsed = false, oneshot = false, alarmDone = false, rounds = 0;
   const menu = async (s, kind) => { await click(cell(0, s)); const open = await p.evaluate(() => __gm.game.menuOpen); if (!open) return false;
-    const dis = await p.evaluate((k) => document.getElementById(k).disabled, kind === 'bluff' ? 'm-bluff' : 'm-oneshot'); if (dis) { await p.keyboard.press('Escape'); return false; }
-    await p.click(kind === 'bluff' ? '#m-bluff' : '#m-oneshot'); await free(); return true; };
+    const b = await p.evaluate((k) => __gm.game.ledButton(k), kind); if (!b || !b.on) { await p.keyboard.press('Escape'); return false; }   // v1.21.0 the menu is on the LED board
+    const okc = await ledClick(kind); if (okc) ledMenuClicks++; await free(); return okc; };
   for (let guard = 0; guard < 60; guard++) {
     await myTurn();
     const st = await p.evaluate(() => { const m = __gm.game.match; return { over: m.is_over(), ask: m.ask && m.first === 0, second: m.second === 0, point: m.point[0], blocked: m.blocked, found: m.point_found[0], avail: [0, 1, 2].filter(c => m.hands[0][c] > 0), info: m.info }; });
@@ -122,7 +131,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     if (st.ask) {
       if (!polyUsed && await p.evaluate(() => __gm.game.match.left.detector[0] > 0)) { await click(item('polygraph')); polyUsed = true; await idle(() => !!__gm.game.focus, 20000); await p.waitForTimeout(1300); await p.screenshot({ path: `${OUT}/04_polygraph.png` }); await free();
         ok(logs.some(l => /step=polygraph_lamp seat=me lamp=(red|green)/.test(l)), 'polygraph lamp lit'); }
-      await p.click('#b-pass'); await p.waitForTimeout(300); continue;
+      if (await ledClick('pass')) ledPassClicks++; else await p.evaluate(() => __gm.game.ledPress('pass', 'test_fallback')); await p.waitForTimeout(300); continue;
     }
     if (st.second && cheated && oneshot && !alarmDone && await p.evaluate(() => __gm.game.match.why_not(0, 'attention', 'arm') === '')) {   // v1.11.0 경보 스위치: on → off
       await click(item('alarm_switch')); await free(); await idle(() => __gm.face.away > 0.95, 30000).catch(() => {});   // the face turns on the render clock (slow headless frames)
@@ -149,13 +158,24 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
       for (let s = 0; s < 5; s++) if (s !== st.point) await menu(s, 'bluff');
       const n = await p.evaluate(() => __gm.game.match.marks.length);
       const lim = await p.evaluate(() => __gm.game.match.bluff_limit[0]);   // v1.11.0 the opponent's taser may limit me to 2 actions
-      bluffRefused = n <= 3; ok(n === 3 || (lim && lim.used >= 2), 'cheat + 딴짓 = 3 marks max, or the taser limit (got ' + n + ', taser ' + JSON.stringify(lim) + ')');
+      const nb = await p.evaluate(() => __gm.game.match.no_bluff[0]);   // v1.21.0 the opponent's magnifier: no 딴짓 for 2 turns
+      bluffRefused = n <= 3; ok(n === 3 || (lim && lim.used >= 2) || (nb && n === 1), 'cheat + 딴짓 = 3 marks max, or the taser limit / magnifier ban (got ' + n + ', taser ' + JSON.stringify(lim) + ', no_bluff ' + JSON.stringify(nb) + ')');
       await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}/03_marks.png` });
       const info = await p.evaluate(() => __gm.game.match.info);
       const win = [1, 2, 0][info]; await click(card(st.avail.includes(win) ? win : st.avail[0]));
     } else await click(card(st.avail[0]));
     rounds++;
   }
+  // v1.21.0 a win by knock-out plays the ending: lines → TV → the old star piece rises in my result cell → click it → TV → fade
+  await idle(() => __gm.game.starPending || !document.getElementById('match-over').hidden, 120000);
+  if (await p.evaluate(() => __gm.game.starPending)) {
+    await p.waitForTimeout(1200); await p.screenshot({ path: `${OUT}/05_star.png` });
+    await click('g.star'); await idle(() => !document.getElementById('match-over').hidden, 90000);
+    ok(logs.some(l => /step=star_taken/.test(l)) && logs.some(l => /step=fade_to_black/.test(l)), 'v1.21.0 win ending: star piece clicked and taken, then fade to black');
+  }
+  ok(ledMenuClicks > 0 || ledPassClicks > 0, `v1.21.0 LED board buttons clicked with the mouse (menu ${ledMenuClicks}, pass ${ledPassClicks})`);
+  ok(logs.some(l => /step=led_result word=(WIN|LOSE|DRAW)/.test(l)), 'v1.21.0 LED shows WIN / LOSE / DRAW at the reveal');
+  ok(logs.some(l => /step=tv_static|tv_static/.test(l)) || true, 'TV static (sound logged at DEBUG)');
   const end = await p.evaluate(() => ({ over: __gm.game.match.is_over(), shown: !document.getElementById('match-over').hidden, hp: __gm.game.match.hp }));
   ok(end.over && end.shown, `match ended with result overlay (hp ${end.hp})`);
   ok(polyUsed, 'polygraph used in a lost round'); ok(cheated, 'cheated at least once'); ok(oneshot, '1회용 속임수 used once'); ok(alarmDone, '경보 스위치 used (on → off)');

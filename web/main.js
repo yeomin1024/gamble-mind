@@ -1,4 +1,6 @@
-// VERSION: v1.20.0 — 2026-12-08 — (no change of its own; the game version follows play.js / tablefit.js / arrange.js / rules.js v1.20.0)
+// VERSION: v1.21.0 — 2026-12-08 — the wall alarm bell (alarm.js), say() for the win ending, TV static with its sound, HP edge overlay
+//   (hud.hurt), the coin lands in the winner's result cell and the view zooms on it.
+// v1.20.0 — 2026-12-08 — (no change of its own; the game version follows play.js / tablefit.js / arrange.js / rules.js v1.20.0)
 // v1.19.0 — 2026-12-08 — (no change of its own; the game version follows play.js / tablefit.js / post.js v1.19.0)
 // v1.18.0 — 2026-12-07 — (no change of its own; the game version follows play.js / tablefit.js v1.18.0)
 // v1.17.0 — 2026-12-07 — screens.setLifeGap from the table fit (dial on the life board) · actors.seatTarget (taser hold)
@@ -52,6 +54,7 @@ import { compactTable } from './tablefit.js';
 import { makeLineKit } from './lines.js';
 import { makeHelmet } from './helmet.js';
 import { buildWallTV, TV } from './tv.js';
+import { buildAlarmBells } from './alarm.js';
 import { loadGLB, dressWorld } from './scene.js';
 import { makeHorrorFilter } from './post.js';
 import { auditSurfaces } from './audit.js';
@@ -62,7 +65,7 @@ import { makeSfx } from './sfx.js';
 import { makeCoin } from './coin.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.20.0';
+export const VERSION = 'v1.21.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -289,6 +292,8 @@ async function main() {
     for (const h of helmets) scene.add(h.root);
   } catch (e) { log('BUILD', { step: 'shock_helmet', result: 'failed', error: e.message, next: 'zaps play without helmets' }, 'WARNING'); }
   // v1.6.0 big TV on the left wall showing camera B's feed (tv.js)
+  // v1.21.0 fire-alarm bells on the wall above the TV (alarm.js) — rung by the 경보 스위치, the game camera turns to them
+  let alarms = null; try { alarms = buildAlarmBells({ scene, log }); } catch (e) { log('BUILD', { step: 'alarm_bells', result: 'failed', error: e.message, next: 'the switch rings without a wall bell' }, 'WARNING'); }
   let tv = null; try { if (lowQ) TV.every = 20; tv = buildWallTV({ scene, renderer, imgs, makeTex: texOf, log }); } catch (e) { log('BUILD', { step: 'wall_tv', result: 'failed', error: e.message, next: 'no TV' }, 'WARNING'); }
   log('BUILD', { step: 'credits', opponent: person ? OPPONENT.credit : '-', hands: handsModel ? HANDS.credit : '-' });
   const diceKit = makeDiceKit({ faces: imgs.diceFaces, bone: imgs.diceBone, leather: imgs.cupLeather, inside: imgs.cupInside, rim: imgs.cupRim }, (im, o) => makeTex(im, { aniso, ...o }), log);
@@ -362,7 +367,7 @@ async function main() {
   let hlFn = () => {}, olFn = () => {};   // set once the post pass exists (v1.3.0 blue hover glow · v1.11.0 outlines blue/yellow/red)
   const sfx = makeSfx(log);   // v1.15.0 sound effects (WebAudio, made in code)
   const game = makeGame({ sfx, W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, lineKit, mode: gameMode, setDark: (k) => { dark = k; }, highlight: (l) => hlFn(l), outline: (g) => olFn(g),
-    actors: { hands: handsActor, opp: oppActor, scene, helmets, face: oppFace?.ok ? oppFace : null, seatEye: SEAT.eye.slice(), seatTarget: SEAT.target.slice() },
+    actors: { hands: handsActor, opp: oppActor, scene, helmets, alarms, say: (lines, who) => new Promise(r => sayLines(lines, r, { who })),   /* v1.21.0 the win ending's lines */ face: oppFace?.ok ? oppFace : null, seatEye: SEAT.eye.slice(), seatTarget: SEAT.target.slice() },
     onMode: (md) => { gameMode = md; try { localStorage.setItem('gm_mode', gameMode); } catch (_) {} showMode(); } });   // v1.13.0 a 연출 보기 scene may switch the game
   const showSound = () => { $('b-sound').textContent = '소리: ' + (sfx.on ? '켬' : '끔'); $('b-sound').setAttribute('aria-pressed', sfx.on); };
   $('b-sound').onclick = () => { sfx.set(!sfx.on); showSound(); log('INPUT', { action: 'sound', on: sfx.on }); }; showSound();
@@ -629,7 +634,7 @@ async function main() {
     for (const f of W.anim) f(t, dt);
     screens.update(t, glow);
     stat.update(t);
-    tv?.update(t);
+    tv?.update(t, true, (len) => sfx.play('tv_static', { dur: +len.toFixed(2) })); alarms?.update(t);   // v1.21.0 TV static bursts crackle
     filter.render(scene, cam, t);
     frames++; fpsT += dt;
     if (fpsT >= 10) { log('RENDER', { fps: frames / fpsT, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, view_blend: look.blend, fov: cam.fov }); frames = 0; fpsT = 0; }
@@ -638,7 +643,7 @@ async function main() {
   status('완료', 1);
   log('LOAD', { stage: 'ready', total_ms: performance.now() - t0 });
   $('loader').classList.add('done');
-  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, game, ready: true, audit, hands: handsActor, opp: oppActor, helmets, face: oppFace, intro, sfx, coin };
+  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, game, ready: true, audit, hands: handsActor, opp: oppActor, helmets, alarms, face: oppFace, intro, sfx, coin };
   // v1.15.0 the opening (web/intro.js): on unless gm_intro = '0'; an automated browser (navigator.webdriver — the tests) skips it
   //   unless gm_intro = '1'.
   // v1.16.0 (user "문에 문고리 추가하고 건너뛰기는 없애고 … 상대 얼굴 보이면 상대 대사 2~3개 정도 넘기면서 표시해보자 / 그 후 동전
@@ -652,8 +657,8 @@ async function main() {
   const OPP_LINES = ['…왔군. 앉아.', '규칙은 간단해. 속이든 말든 — 들키지만 않으면 돼.', '순서는 동전으로 정하지. 앞면, 뒷면 — 골라.'];
   const KO = { heads: '앞면', tails: '뒷면' };
   let matchOpts;   // { first, coin } once the toss is done
-  function sayLines(lines, done, { auto = true } = {}) {   // the opponent's subtitle box: typed out at 22 chars/s, click = complete / next
-    const box = $('intro-talk'), tx = box.querySelector('p'), foot = box.querySelector('small');
+  function sayLines(lines, done, { auto = true, who = '상대' } = {}) {   // the opponent's subtitle box: typed out at 22 chars/s, click = complete / next
+    const box = $('intro-talk'), tx = box.querySelector('p'), foot = box.querySelector('small'); box.querySelector('em').textContent = who;   // v1.21.0 speaker (상대 / TV)
     let i = -1, typed = 0, timer = 0, typing = 0;
     const show = () => { tx.textContent = lines[i].slice(0, typed); };
     const next = (how) => {
@@ -684,7 +689,13 @@ async function main() {
       const face = Math.random() < 0.5 ? 'heads' : 'tails', right = guess === face;
       log('COIN', { step: 'toss_result', guess, face, right, rng: 'Math.random (decided before the flight)' });
       choice(`${KO[guess]}을 골랐습니다 …`, [], null);
-      await coin.toss(face);
+      // v1.21.0 the coin lands in the centre of the result cell of the side that called it right, then the view closes in on it
+      const cell = (W.compact?.resultPits || []).find(q => q.owner === (right ? 'player' : 'opponent'));
+      const at = cell ? new THREE.Vector3(cell.x, cell.floorY, cell.z) : null;
+      if (at) { W.table.updateMatrixWorld(true); W.table.localToWorld(at); }
+      log('COIN', { step: 'land_target', cell: cell ? (right ? 'my result cell' : 'opponent result cell') : 'table centre (no cell)', at: at ? at.toArray().map(v => +v.toFixed(3)).join(',') : '-' });
+      await coin.toss(face, at);
+      if (at) intro.coinZoom(at);
       if (right) choice(`${KO[face]} — 맞혔습니다! 순서를 정하세요`, [['먼저 하기', 0], ['나중에 하기', 1]], (first) => { choice(first === 0 ? '내가 먼저 합니다' : '상대가 먼저 합니다', [], null); startWith(first, 'me', guess, face); });
       else {
         const first = Math.random() < 0.5 ? 1 : 0;   // the opponent's choice (logged)
@@ -741,6 +752,8 @@ function makeHud(icons) {
     flash(v) { flashEl.style.opacity = v.toFixed(3); },
     /** v1.9.0 shock blackout: v = overall black, core = how dark the middle is (<1 → sight returns from the centre), blur in px */
     /** v1.15.0 eyelids 0 = open … 1 = shut (my collapse at HP 0) */
+    /** v1.21.0 low-HP sight: 0 = clear · 1 = edge blur pulsing (HP ≤ 50 %) · 2 = + red edge pulsing (HP ≤ 25 %) */
+    hurt(level) { const el = document.getElementById('hurt'); if (!el) return; el.classList.toggle('blur', level >= 1); el.classList.toggle('red', level >= 2); },
     lids(k) { document.getElementById('lids')?.style.setProperty('--k', Math.max(0, Math.min(1, k)).toFixed(3)); },
     black(v, core = 1, blur = 0) { blackEl.style.opacity = v.toFixed(3); blackEl.style.setProperty('--core', core.toFixed(3)); const cv = document.querySelector('canvas'); if (cv) cv.style.filter = blur > 0.05 ? `blur(${blur.toFixed(1)}px)` : ''; },
     status(st) {

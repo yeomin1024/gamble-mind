@@ -1,4 +1,5 @@
-// VERSION: v1.20.0 — 2026-12-08 — ⚠ dial: max 2, once per match per player, up only (section 5)
+// VERSION: v1.21.0 — 2026-12-08 — ⚠ magnifier stops 딴짓 for 2 'second' turns · remote picks among ≤3 chosen objects (section 7b)
+// v1.20.0 — 2026-12-08 — ⚠ dial: max 2, once per match per player, up only (section 5)
 // v1.15.0 — 2026-12-07 — ⚠ the alarm keeps ringing through 속임수·딴짓 (no 「!」) · 리모컨 refused after a 속임수 or 딴짓 this turn
 // v1.13.0 — 2026-12-07 — judge free under the taser · a clean-round point find does not void the round
 // v1.12.0 — 2026-12-07 — SPOTS has 6 places (+ 시계)
@@ -92,7 +93,7 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
 { const m = mk(8, { humanFirst: true }); ok(m.swap_by(0, 0).ok, 'swap set rock'); ok(m.why_not(0, 'pick', 0) === 'same_as_swap', 'shown must differ'); m.pick_by(0, 2);
   m.act_by(1, 'cheat'); ok(m.info === 2, 'opponent peeks the shown card'); m.pick_by(1, 0); ok(m.swapped && m.picked[0] === 0 && m.shown === 2, 'reveal uses the real card'); }
 // 7. block, remote reset, magnifier
-{ const m = mk(9, { humanFirst: true, p1: 3 }); m.act_by(0, 'block'); m.act_by(0, 'magnify', 3); m.pick_by(0, 0);
+{ const m = mk(9, { humanFirst: true, p1: 3 }); m.act_by(0, 'block'); m.pick_by(0, 0);   // v1.21.0 no magnifier here (it now stops 딴짓)
   ok(m.why_not(1, 'cheat') === 'blocked' && m.why_not(1, 'attention') === 'blocked', 'block stops cheat + attention'); ok(m.why_not(1, 'bluff', 3) === 'point_here', 'bluff on point refused');
   ok(m.act_by(1, 'bluff', 1).ok, 'bluff ok under block'); }
 { const m = mk(10, { humanFirst: false, p0: 1 }); m.point_found[0] = true; until(m, Phase.SECOND_PICK);
@@ -126,6 +127,23 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
   ok(m.oneshot_spot === -1 && m.left.oneshot[1] === 0, 'oneshot: temp spot cleared next round, still used up'); }
 { let used = 0; for (let i = 0; i < 300; i++) { const m = new GambleMatch(); m.setup(9000 + i, new AiBrain('mid'), new AiBrain('high'), { spot_names: SPOTS }); m.run_auto(); used += m.left.oneshot[0] === 0 || m.left.oneshot[1] === 0 ? 1 : 0; }
   ok(used > 0, 'AI uses oneshot sometimes'); console.log(`[TEST] oneshot used in ${used}/300 AI matches`); }
+// 7b. v1.21.0 ⚠ magnifier: the watched seat cannot 딴짓 for 2 of its 'second' turns · remote: new point among ≤3 chosen
+{ const m = mk(40, { humanFirst: true, p0: 0, p1: 3 }); ok(m.act_by(0, 'magnify', 2).ok && m.no_bluff[1]?.turns === 1, 'v1.21 magnifier arms no_bluff (turn 1 = this round)');
+  m.pick_by(0, 0); ok(m.why_not(1, 'bluff', 1) === 'magnified_no_bluff' && m.bluffs_room(1) === 0, 'v1.21 magnified: 딴짓 refused, room 0');
+  ok(m.why_not(1, 'cheat') === '', 'v1.21 magnified: a cheat is still allowed (the magnifier may catch it)');
+  const play = () => { for (let i = 0; i < 600 && m.phase !== Phase.REVEALED; i++) { if (m.actor() === 0) m.pick_by(0, m._avail_list(0)[0]); else m.tick(0.05); } if (m.ask) m.judge_by(m.first, 'pass'); };
+  play(); if (!m.is_over()) { m.next(); ok(m.no_bluff[1]?.turns === 1 && m.second === 0, 'v1.21 round 2: the watched seat is first → not counted'); play(); }
+  if (!m.is_over()) { m.next(); ok(m.no_bluff[1]?.turns === 2 && m.second === 1, 'v1.21 round 3: its 2nd second-turn, still no 딴짓'); m.pick_by(0, m._avail_list(0)[0]); ok(m.why_not(1, 'bluff', 1) === 'magnified_no_bluff', 'v1.21 round 3 refused'); play(); }
+  if (!m.is_over()) { m.next(); play(); }
+  if (!m.is_over()) { m.next(); ok(m.no_bluff[1] === null, 'v1.21 no_bluff ends after 2 turns'); } }
+{ const m = mk(41, { humanFirst: false, p0: 1 }); until(m, Phase.SECOND_PICK);
+  ok(m.why_not(0, 'reset', [2, 3, 4, 5]) === 'reset_count', 'v1.21 remote: max 3'); ok(m.why_not(0, 'reset', []) === 'reset_count', 'v1.21 remote: at least 1');
+  ok(m.why_not(0, 'reset', [2, 2]) === 'reset_count', 'v1.21 remote: distinct'); ok(m.why_not(0, 'reset', [1, 2]) === 'point_here', 'v1.21 remote: not the point now');
+  ok(m.act_by(0, 'reset', [2, 4, 5]).ok && [2, 4, 5].includes(m.point[0]), 'v1.21 remote: the new point is one of the chosen'); }
+{ let inPool = 0, n = 0; for (let i = 0; i < 60; i++) { const m = mk(500 + i, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK); m.act_by(0, 'reset', [3]); n++; inPool += m.point[0] === 3; }
+  ok(inPool === n, `v1.21 remote: one chosen object → always that one (${inPool}/${n})`); }
+{ const m = mk(42, { humanFirst: false, p0: 1 }); m.brains[0] = null; until(m, Phase.SECOND_PICK); const ev0 = m.events.length; m.act_by(0, 'reset'); const e = m.events.slice(ev0).find(x => x.type === 'reset');
+  ok(e && e.chosen.length === 3 && e.chosen.includes(m.point[0]) && !e.chosen.includes(1), 'v1.21 remote without arg (AI path): 3 random, the point among them'); }
 // 8. AI vs AI sims
 const n = Number(process.argv[2] || 400); const wins = [0, 0, 0]; let rounds = 0, bad = 0;
 for (let i = 0; i < n; i++) { const m = new GambleMatch(); m.setup(1000 + i, new AiBrain('mid'), new AiBrain('mid'), { spot_names: SPOTS }); m.run_auto(); if (!m.is_over()) bad++; wins[m.winner]++; rounds += m.round_index + 1; }

@@ -1,4 +1,5 @@
-// VERSION: v0.9.1 — 2026-12-06 — dice kit for the 블라인드 다이스 game: one cup + 2 dice per player at the result spots (play.js);
+// VERSION: v1.21.0 — 2026-12-08 — dice 3.2 → 4.4 cm (user "주사위 크기는 더 크게"); cup unchanged (two dice span ≈13.7 cm < mouth 16.4 cm)
+// v0.9.1 — 2026-12-06 — dice kit for the 블라인드 다이스 game: one cup + 2 dice per player at the result spots (play.js);
 //   the corner display set is gone. Game scale: dice 3.2 cm, cup Ø 17.6 cm × 18 cm (the table is 4.2 m wide)
 // v0.9.0 — 2026-12-06 — blind-dice set (dice cup + 5 dice), built in code with images 57–61
 // User (2026-12-05): "블라인드 다이스에서 사용할 주사위, 주사위 통 텍스처 이미지 생성 명령도 알려줘" → images 57–61 in
@@ -53,7 +54,7 @@ const UP = {
 
 // orientation that puts `pips` on top (+y) — used by play.js after a roll
 export const DIE_UP = UP;
-export const DIE_SIZE = 0.032;
+export const DIE_SIZE = 0.044;   // v1.21.0 (user "주사위 크기는 더 크게하고") 3.2 → 4.4 cm; the pair (±0.85 size apart) still fits the cup mouth (inner Ø 16.4 cm)
 export const CUP = { R0: 0.075, R1: 0.088, H: 0.18, T: 0.006 };   // base radius, mouth radius, height, wall
 
 /** materials + builders for the game's cups and dice (images 57–61; a missing image = plain colour, logged) */

@@ -1,4 +1,6 @@
-// VERSION: v1.17.0 — 2026-12-07 — coin view: I lean in (eye 1.85 → 1.42 m) and look at the table centre where the coin lands
+// VERSION: v1.21.0 — 2026-12-08 — coinZoom(point): after the coin lands the view closes in on it (it lands in the winner's result
+//   cell — user "시점을 확대해서 확인하도록 해"), 0.9 s, held until finish()
+// v1.17.0 — 2026-12-07 — coin view: I lean in (eye 1.85 → 1.42 m) and look at the table centre where the coin lands
 // v1.16.0 — 2026-12-07 — (user "문에 문고리 추가하고 건너뛰기는 없애고 … 상대 대사 2~3개 … 동전 던지기") a lever handle on both
 //   faces of the steel door (rosette + lever, swings with the door); the click presses the lever down (0.55 s, cb.onDoor = the handle sound) before
 //   the door swings (cb.onSwing) · after the face appears the opening holds: 'talk' (looking at the face — main.js shows the lines)
@@ -77,7 +79,7 @@ export function buildIntro(scene, log) {
   if (!doorOk) log('BUILD', { step: 'intro', result: 'steel_door not found', next: 'the door does not swing (walk still plays)' }, 'WARNING');
 
   const look = new THREE.PerspectiveCamera(), tmp = new THREE.Vector3();   // a camera: lookAt turns its −z to the target
-  let state = 'off', t = 0, cb = {}, flick = 0, from = null, swung = false;
+  let state = 'off', t = 0, cb = {}, flick = 0, from = null, swung = false, zoomTo = null;   // v1.21.0 zoomTo: the coin close-up
   const curve = new THREE.CatmullRomCurve3(PATH.map(([x, z]) => new THREE.Vector3(x, STAND, z)), false, 'catmullrom', 0.4), walkLen = curve.getLength();
   const ease = (k) => k * k * (3 - 2 * k);
   const setCam = (cam, pos, target, roll = 0, fov = 62) => { cam.position.copy(pos); look.position.copy(pos); look.lookAt(target); cam.quaternion.copy(look.quaternion); if (roll) cam.rotateZ(roll); cam.fov = fov; };
@@ -97,7 +99,10 @@ export function buildIntro(scene, log) {
     /** v1.16.0 after the lines: look down at the coin */
     coinView() { if (state !== 'talk') return; state = 'coin'; t = 0; log('INTRO', { step: 'coin_view', look: COIN_LOOK.toArray().join(',') }); },
     /** v1.16.0 the order is decided: hand over to the game view */
-    finish() { if (state !== 'talk' && state !== 'coin') return; state = 'done'; g.visible = false; log('INTRO', { step: 'done', next: 'game view + new match' }); cb.onDone?.(false); },
+    /** v1.21.0 close in on the landed coin: from my side, 0.45 m above and 0.32 m toward me, fov 40 */
+    coinZoom(pt) { if (state !== 'coin') return; zoomTo = { at: pt.clone(), eye: pt.clone().add(new THREE.Vector3(0, 0.45, 0.32)) }; state = 'coinzoom'; t = 0;
+      log('INTRO', { step: 'coin_zoom', at: pt.toArray().map(v => +v.toFixed(3)).join(','), eye: zoomTo.eye.toArray().map(v => +v.toFixed(2)).join(','), fov: 40 }); },
+    finish() { if (state !== 'talk' && state !== 'coin' && state !== 'coinzoom') return; state = 'done'; g.visible = false; log('INTRO', { step: 'done', next: 'game view + new match' }); cb.onDone?.(false); },
     skip() { if (state === 'off' || state === 'done') return; log('INTRO', { step: 'skip', at: state }); hinge.rotation.y = 0; state = 'done'; g.visible = false; cb.onSeated?.(true); cb.onDone?.(true); },
     /** per frame while it runs: drives the camera; returns false once done */
     update(dt, cam) {
@@ -135,6 +140,10 @@ export function buildIntro(scene, log) {
       if (state === 'appear' || state === 'talk') {   // I look at the seat while the face fades in; then it speaks (main.js lines)
         setCam(cam, tmp.set(0, SIT + breathe, 1.85), SEAT_LOOK, 0, 62);
         if (state === 'appear' && t >= 3.0) { state = 'talk'; t = 0; g.visible = false; log('INTRO', { step: 'talk', next: 'opponent lines, then the coin toss' }); cb.onSeated?.(false); cb.onTalk?.(); }
+        return true;
+      }
+      if (state === 'coinzoom') {   // v1.21.0 from the coin view down onto the coin (0.9 s), held
+        const e = ease(Math.min(1, t / 0.9)); setCam(cam, COIN_EYE.clone().lerp(zoomTo.eye, e), COIN_LOOK.clone().lerp(zoomTo.at, e), 0, 62 + (40 - 62) * e);
         return true;
       }
       if (state === 'coin') {   // v1.16.0 eyes down to the table centre where the coin is tossed (0.9 s)

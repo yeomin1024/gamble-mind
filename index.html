@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gamble Mind 도박방</title>
-<!-- VERSION: v1.16.0 — 2026-12-07 — [건너뛰기] removed · #intro-talk (opponent lines) · #intro-coin (앞면/뒷면 · 먼저/나중에) -->
+<!-- VERSION: v1.21.0 — 2026-12-08 — #hurt (low-HP blurred / red pulsing view edge) · prompt, notes, peek, object menu and 넘어가기/취소/가짜 buttons moved onto the LED board (HTML copies visually hidden) -->
+<!-- v1.16.0 — 2026-12-07 — [건너뛰기] removed · #intro-talk (opponent lines) · #intro-coin (앞면/뒷면 · 먼저/나중에) -->
 <!-- v1.15.0 — 2026-12-07 — #intro-hint (문을 클릭하세요 · 건너뛰기) + body.intro hides the HUD · #lids (eyelids) · 게임 흐름 시점 · 소리 buttons -->
 <!-- v1.13.0 — 2026-12-07 — 연출 보기 panel (#demo: every item / board object / shock / result / cheat scene on a button) + 테두리 밝기 slider · v1.9.0 — 2026-12-06 — #black layer (shock cut-to-black, sight returning from the centre) · v1.4.0 — 2026-12-06 — description box bottom-left (notes move above it), board-object menu (#obj-menu: 딴짓하기 / 1회용 속임수), 자동 시점 button · v1.3.0 — 2026-12-06 — horror-tinted type (Song Myung body, East Sea Dokdo titles — bundled OFL subsets in assets/fonts) and caption plates (soot + dried-blood edge, slight flicker); item description fixed at the bottom centre · v1.0.0 — 2026-12-06 — 게임 바꾸기 button (블라인드 다이스 / 가위바위보), peek panel shows dice too · v0.8.0 — 2026-12-05 — playable room: game HUD (banner, prompt, notices, tooltip, peeked card, result), 넘어가기/취소/새 경기 buttons. Code: web/ -->
 <!-- v0.3.0 — 2026-12-05 — player-seat web viewer of the latest room + table GLBs (cards, 20 items, stake dial) + look-down full-table view -->
@@ -69,6 +70,9 @@ summary::-webkit-details-marker{display:none}
 /* v1.4.0 "설명창이 물건 가리니까 화면 왼쪽 아래로 옮겨": the description box sits bottom-left; the event notes move up above it while it shows */
 #tip{position:fixed;z-index:5;left:14px;bottom:76px;width:min(360px,calc(100vw - 28px));text-align:left;padding:7px 14px 8px;opacity:.94;border-radius:2px;background:var(--plate);border:1px solid var(--blood);border-top-color:rgba(160,24,14,.6);box-shadow:inset 0 0 22px rgba(90,0,0,.5),0 6px 22px rgba(0,0,0,.7);pointer-events:none;font-size:14px;clip-path:polygon(0 4%,2% 0,97% 2%,100% 0,99% 70%,100% 100%,4% 98%,0 100%)}
 #game-notes{transition:bottom .15s}
+/* v1.21.0 (user "넘어가기, 엿본 카드, 행동 결과, 선택 인터페이스 모든거 전광판에 표시되도록 해"): these live on the LED board now — the
+   HTML copies stay for screen readers / keyboard only (visually hidden, not display:none) */
+#game-prompt,#game-notes,#peek,#obj-menu,#b-pass,#b-cancel,#b-fake-weak,#b-fake-strong{position:fixed!important;left:-9999px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important}
 /* v1.4.0 board-object menu: [딴짓하기] [1회용 속임수] next to the clicked object */
 #obj-menu{position:fixed;z-index:6;display:flex;flex-direction:column;gap:5px;padding:7px;min-width:150px;background:var(--plate);border:1px solid var(--blood);box-shadow:inset 0 0 18px rgba(90,0,0,.55),0 6px 20px rgba(0,0,0,.75);clip-path:polygon(0 3%,3% 0,96% 2%,100% 0,99% 80%,100% 100%,4% 98%,0 100%)}
 #obj-menu[hidden]{display:none}
@@ -100,6 +104,14 @@ summary::-webkit-details-marker{display:none}
 #intro-coin div{display:flex;gap:14px}#intro-coin div:empty{display:none}
 #intro-coin button{font-size:18px;padding:8px 22px;min-width:120px}
 body.intro .bar,body.intro #hint,body.intro #game,body.intro #game-notes,body.intro #b-demo,body.intro header{opacity:0;pointer-events:none}
+/* v1.21.0 low-HP sight (user "내 체력 50% 이하일 때 시야 외각 주위가 약간 흐려졌다 말았다하는 연출, 25% 이하일 때 시야 외각 주위가 약간 빨개졌다
+   말았다"): #hurt .blur = the edge of the view blurred (backdrop blur masked to the rim) pulsing in/out · .red = a red rim pulsing (both ≤25 %) */
+#hurt{position:fixed;inset:0;pointer-events:none}#hurt i{position:absolute;inset:0;opacity:0}
+#hurt .b{backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);-webkit-mask:radial-gradient(ellipse 72% 70% at 50% 50%,transparent 52%,#000 100%);mask:radial-gradient(ellipse 72% 70% at 50% 50%,transparent 52%,#000 100%)}
+#hurt .r{background:radial-gradient(ellipse 75% 72% at 50% 50%,transparent 55%,rgba(150,0,0,.42) 88%,rgba(110,0,0,.62) 100%)}
+#hurt.blur .b{animation:hurt-pulse 2.4s ease-in-out infinite}#hurt.red .r{animation:hurt-pulse 1.6s ease-in-out infinite}
+@keyframes hurt-pulse{0%,100%{opacity:0}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#hurt.blur .b{animation:none;opacity:.6}#hurt.red .r{animation:none;opacity:.5}}
 #lids{position:fixed;inset:0;pointer-events:none;--k:0}#lids i{position:absolute;left:-5%;width:110%;height:calc(var(--k)*52%);background:#000;box-shadow:0 0 60px 40px #000;opacity:min(1,calc(var(--k)*30))}#lids i:first-child{top:0;border-radius:0 0 50% 50%/0 0 30% 30%}#lids i:last-child{bottom:0;border-radius:50% 50% 0 0/30% 30% 0 0}
 #match-over{position:fixed;inset:0;display:grid;place-content:center;gap:10px;text-align:center;background:rgba(0,0,0,.55)}
 #match-over h2{margin:0;font:400 68px/1 var(--title);letter-spacing:.06em;color:#d9cdb5;text-shadow:0 0 18px rgba(170,16,10,.7),0 3px 3px #000}#match-over p{margin:0;color:var(--dim)}
@@ -143,6 +155,7 @@ body.intro .bar,body.intro #hint,body.intro #game,body.intro #game-notes,body.in
 <aside id="demo" hidden aria-label="연출 보기"><h2>연출 보기</h2><p>버튼 하나 = 장면 하나. 아이템·결과 장면은 시연용 판(상대 자동 행동 끔)으로 바꿔 진짜 경기와 같은 경로로 재생하고, 끝나면 그 판이 그대로 이어집니다.</p><div id="demo-now" aria-live="polite"></div><div id="demo-list"></div></aside>
 <div id="flash"></div>
 <div id="black"></div>
+<div id="hurt"><i class="b"></i><i class="r"></i></div>
 <div id="lids"><i></i><i></i></div>
 <div id="match-over" hidden><h2></h2><p></p><div><button id="b-again" type="button" class="act">다시 하기</button></div></div>
 <div id="intro-hint" hidden><b>문을 클릭하세요</b></div>

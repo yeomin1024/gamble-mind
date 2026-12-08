@@ -1,4 +1,6 @@
-// VERSION: v1.17.0 — 2026-12-07 — coin r 5 cm, self-lit faces + a small following light, lands at the table centre (was too small/dark to see)
+// VERSION: v1.21.0 — 2026-12-08 — toss(face, at): the coin lands at `at` (user "동전은 맞춘쪽 결과 카드 중앙에 떨어지고 시점을 확대해서
+//   확인하도록 해" — main.js passes the centre of the result cell of the side that called it right); default the table centre
+// v1.17.0 — 2026-12-07 — coin r 5 cm, self-lit faces + a small following light, lands at the table centre (was too small/dark to see)
 // v1.16.0 — 2026-12-07 — new: the opening coin toss (user "동전 던지기를 해서 앞면, 뒷면을 선택해 맞추면 먼저 순서를
 //   정할 수 있게하고 게임으로 들어가는걸로 해"). A worn brass coin (heads = the mask emblem + 앞, tails = a ring of pips + 뒤, faces
 //   drawn on canvases in code — no image files) is flicked up from my side, spins, lands on the felt right of the dial, rattles
@@ -49,7 +51,8 @@ export function makeCoin(scene, top, sfx = null) {
   const api = {
     get object() { return g; },
     /** result is decided before the flight; resolves when it rests */
-    toss(face) {
+    toss(face, at = null) {
+      if (at) land.set(at.x, at.y + COIN.t / 2 + 0.001, at.z);   // v1.21.0
       return new Promise((res) => {
         g.visible = true; sfx?.play('coin_flip');
         const turns = 7 + Math.floor(Math.random() * 3), endX = face === 'heads' ? 0 : Math.PI;   // whole turns end flat on the wanted side

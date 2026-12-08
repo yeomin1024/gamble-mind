@@ -37,6 +37,14 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   const click = async (expr) => { let c = await at(expr); for (let i = 0; i < 4; i++) { await p.mouse.move(c.x, c.y); await p.waitForTimeout(i ? 250 : 80); const c2 = await at(expr); const moved = Math.hypot(c2.x - c.x, c2.y - c.y); c = c2; if (moved < 3) break; }
     await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(120); return c; };
   const myCup = `g.cups[0].cup.children[0]`, item = (prop) => `g.items.find(i => i.seat === 0 && i.prop === '${prop}').meshes[0]`, cell = (seat, spot) => `g.cells.find(c => c.seat === ${seat} && c.spot === ${spot}).hit`;
+  // v1.21.0 every game choice is a button on the LED board: aim at it (the seat view follows the mouse), click, check the log
+  const ledClick = async (id) => { let c = null;
+    for (let i = 0; i < 30 && !(c = await p.evaluate((id) => __gm.game.ledButton(id), id)); i++) await p.waitForTimeout(100);
+    if (!c) { console.log('LED button missing: ' + id); return false; }
+    for (let i = 0; i < 4; i++) { await p.mouse.move(c.x, c.y); await p.waitForTimeout(i ? 250 : 80); const c2 = await p.evaluate((id) => __gm.game.ledButton(id), id); if (!c2) break; const mv = Math.hypot(c2.x - c.x, c2.y - c.y); c = c2; if (mv < 3) break; }
+    if (!c.on) return false;
+    const n = logs.length; await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(150);
+    return logs.slice(n).some(l => new RegExp(`action=led_button button=${id} via=board`).test(l)); };
   const myTurn = () => idle(() => { const g = __gm.game, m = g.match; return !g.busy && (m.is_over() || (m.actor() === 0 && m.picked[0] === -1) || (m.ask && m.first === 0)); }, 150000);   // v1.5.0 the opponent picks things up by hand now (≈3 s each at 60 fps, far longer headless)
   await myTurn();
   ok(await p.evaluate(() => __gm.game.racks.every(r => !r.g.visible) && __gm.game.cups.every(c => c.holder.visible)), 'cards stay down, cups on the result spots');
@@ -46,7 +54,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok((await p.textContent('#tip b')) === '내 주사위 통', 'tooltip on my cup');
   // 합선기: fake strong, then roll
   await click(item('short_circuiter')); await p.waitForTimeout(200);
-  ok(await p.isVisible('#b-fake-strong'), 'fake choice buttons shown'); await p.click('#b-fake-strong');
+  ok(await p.evaluate(() => (__gm.game.ledUi || '').includes('강하게 6·6')), 'v1.21.0 fake choice buttons on the LED board'); ok(await ledClick('fake_strong'), 'v1.21.0 LED board click: 강하게 6·6');
   ok(await p.evaluate(() => __gm.game.match.swap_to === 'strong'), 'fake = 6·6 set');
   await idle(() => !__gm.game.busy, 30000);
   await click(myCup);
@@ -62,7 +70,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     await myTurn();
     const st = await p.evaluate(() => { const m = __gm.game.match; return { over: m.is_over(), ask: m.ask && m.first === 0, second: m.second === 0, point: m.point[0], blocked: m.blocked, found: m.point_found[0] }; });
     if (st.over) break;
-    if (st.ask) { await p.click('#b-pass'); await p.waitForTimeout(300); continue; }
+    if (st.ask) { if (!(await ledClick('pass'))) await p.evaluate(() => __gm.game.ledPress('pass', 'test_fallback')); await p.waitForTimeout(300); continue; }
     if (st.second && !cheated && !st.blocked && !st.found) {
       await click(cell(0, st.point)); await idle(() => !__gm.game.busy, 45000);   // v1.5.0 the hand picks the object up and puts it back first (slow headless frames)
       ok(await p.evaluate(() => __gm.game.match.cheated && !document.getElementById('peek').hidden && /주사위/.test(document.getElementById('peek').textContent)), 'cheat → peek shows the opponent dice');

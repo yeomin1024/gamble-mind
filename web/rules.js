@@ -1,4 +1,8 @@
-// VERSION: v1.20.0 — 2026-12-08 — ⚠ 전기충격 다이얼 (user "전기조절기는 2까지 딱 한번만 하도록 해"): DIAL [1, 5] → [1, 2] and each
+// VERSION: v1.21.0 — 2026-12-08 — ⚠ two rule changes (user 2026-12-08): (1) 돋보기 — the watched seat cannot 딴짓 for 2 of its
+//   turns in which 딴짓 is possible (this round + its next 'second' round; no_bluff[], refusal 'magnified_no_bluff', bluffs_room 0,
+//   events no_bluff_end). (2) 리모컨 — act_by(seat, 'reset', [spots]) with 1 … RESET_MAX (3) objects, distinct, not the point now
+//   (refusal 'reset_count'); the new point is drawn among them only (was: among all other objects). The AI picks 3 at random.
+// v1.20.0 — 2026-12-08 — ⚠ 전기충격 다이얼 (user "전기조절기는 2까지 딱 한번만 하도록 해"): DIAL [1, 5] → [1, 2] and each
 //   player may turn it up ONCE per match (dial_used; new refusal 'dial_once'); it only goes 1 → 2 (no lowering, no same value —
 //   'dial_floor'). Still back to 1 every round, still only during my own pick turn. The AI's raises are clamped to 2 already.
 // v1.15.0 — 2026-12-07 — ⚠ 리모컨(reset) only before any 속임수·딴짓 this turn (new refusal 'after_bluff'; 'after_cheat' gets its text)
@@ -80,7 +84,9 @@ export const RULES = {
   // v1.8.0 (user 2026-12-06 "탐지기는 계속 사용할 수 있으니까 없어지면 안돼 그리고 모든 물건 다 검사할 수 있도록 해"): 밝혀내기 has no use
   //   limit (as in the web game) and may target ANY place of the second player's board, marked or not
   UNLIMITED: ['expose'],
-  MAX_MARKS: 3, BLUFF_LIMIT_TURNS: 2, BLUFF_LIMIT_ALLOWED: 2,   // v1.11.0 taser: 2 turns, 2 actions in total (was 3 turns, 2 딴짓)
+  MAX_MARKS: 3, BLUFF_LIMIT_TURNS: 2, BLUFF_LIMIT_ALLOWED: 2,
+  MAGNIFY_NO_BLUFF_TURNS: 2, RESET_MAX: 3,   // v1.21.0 ⚠ 돋보기 = the watched seat cannot 딴짓 for 2 of its turns · 리모컨 = the new point among ≤3 chosen objects
+    // v1.11.0 taser: 2 turns, 2 actions in total (was 3 turns, 2 딴짓)
   // v1.11.0 actions the taser limit counts (속임수 · 딴짓 · item uses); 'dial', 'pick', judge 'pass' and turning the alarm off are free
   TASER_COUNTS: ['cheat', 'attention', 'oneshot', 'bluff', 'block', 'bluff_limit', 'swap', 'magnify', 'reset', 'sticker'], DIAL: [1, 2], CAP: 80,   // v1.13.0 judge (detector / expose) not counted
   LEVELS: { low: '하', mid: '중', high: '상' },
@@ -156,7 +162,7 @@ export class GambleMatch {
     this.round_index = -1; this.round_count = 0; this.first = 0; this.second = 1; this.start_first = 0;
     this.phase = Phase.IDLE; this.winner = -1; this.end_reason = ''; this.t = 0;
     this.left = {}; for (const k of Object.keys(RULES.ONCE)) this.left[k] = RULES.UNLIMITED.includes(k) ? [Infinity, Infinity] : [1, 1];
-    this.point_found = [false, false]; this.bluff_limit = [null, null];
+    this.point_found = [false, false]; this.bluff_limit = [null, null]; this.no_bluff = [null, null];   // v1.21.0 magnifier
     this.plan = [{}, {}]; this.events = []; this._cursor = 0; this.dial = 1; this.dial_used = [false, false];   // v1.20.0 once per match
     this._reset_round();
   }
@@ -189,7 +195,7 @@ export class GambleMatch {
   label(v) { return this.dice ? DICE.label(v) : v >= 0 ? CARD_NAMES[v] : '-'; }
   cards_left(s) { return this.hands[s][0] + this.hands[s][1] + this.hands[s][2]; }
   actor() { return this.phase === Phase.FIRST_PICK ? this.first : this.phase === Phase.SECOND_PICK ? this.second : -1; }
-  bluffs_allowed(s) { const b = this.bluff_limit[s]; return b ? Math.max(0, RULES.BLUFF_LIMIT_ALLOWED - b.used) : RULES.MAX_MARKS; }
+  bluffs_allowed(s) { if (this.no_bluff[s]) return 0; const b = this.bluff_limit[s]; return b ? Math.max(0, RULES.BLUFF_LIMIT_ALLOWED - b.used) : RULES.MAX_MARKS; }   // v1.21.0 magnified: none
   // 딴짓 still possible this turn (limit, taser and total marks)
   bluffs_room(s) { return Math.max(0, Math.min(this.bluffs_allowed(s) - (this.bluff_limit[s] ? 0 : this.bluffs_done), RULES.MAX_MARKS - this.marks.length)); }
 
@@ -258,6 +264,7 @@ export class GambleMatch {
         }
         if (action === 'cheat' && this.marks.length >= RULES.MAX_MARKS && !this.marks.includes(this.point[seat])) return 'marks_full';
         if (action === 'bluff') {
+          if (this.no_bluff[seat]) return 'magnified_no_bluff';   // v1.21.0 ⚠ the opponent's magnifier: no 딴짓 for 2 turns
           if (!this.bluff_limit[seat] && this.bluffs_done >= RULES.MAX_MARKS) return 'bluff_limited';   // v1.11.0 the taser limit is checked in why_not
           if (arg === undefined) return this.marks.length >= RULES.MAX_MARKS ? 'marks_full' : '';
           if (!(arg >= 0 && arg < this.spots)) return 'bad_spot';
@@ -275,6 +282,12 @@ export class GambleMatch {
         if (action === 'reset' && this.bluffs_done > 0) return 'after_bluff';
         // v1.8.0 (user "리모컨은 상대가 돋보기를 쓰면 사용못하도록 해"): no point reset while the opponent's magnifier watches my board
         if (action === 'reset' && this.magnify && this.magnify.by !== seat) return 'magnified';
+        // v1.21.0 ⚠ (user "리모컨은 물건 3개까지만 적용되도록 해"): arg = the chosen objects (1 … RESET_MAX, distinct, not the point now) —
+        //   the new point is drawn among them only. No arg = the AI (it picks RESET_MAX at random itself)
+        if (action === 'reset' && arg !== undefined) {
+          if (!Array.isArray(arg) || arg.length < 1 || arg.length > RULES.RESET_MAX || new Set(arg).size !== arg.length) return 'reset_count';
+          for (const sp of arg) { if (!(Number.isInteger(sp) && sp >= 0 && sp < this.spots)) return 'bad_spot'; if (sp === this.point[seat]) return 'point_here'; }
+        }
         if (action === 'sticker') { if (this.sticker) return 'done'; if (arg !== undefined && !(Number.isInteger(arg) && arg >= 0 && arg < this.spots)) return 'bad_spot'; }
         return '';
       case 'magnify':
@@ -364,11 +377,15 @@ export class GambleMatch {
         L('TOOL', { seat, kind, item: 'taser', target: 1 - seat, turns: RULES.BLUFF_LIMIT_TURNS, allowed: RULES.BLUFF_LIMIT_ALLOWED }); this._emit({ type: 'bluff_limit', seat }); return { ok: true };
       case 'reset': {
         const old = this.point[seat], free = []; for (let i = 0; i < this.spots; i++) if (i !== old) free.push(i);
-        this.point[seat] = pick(this.rng, free); this.left.reset[seat] -= 1;
+        // v1.21.0 ⚠ the new point is one of ≤3 chosen objects (player: arg · AI: RESET_MAX of the free ones at random)
+        const pool = Array.isArray(arg) ? arg.slice() : [];
+        if (!pool.length) { const f = free.slice(); while (pool.length < RULES.RESET_MAX && f.length) pool.push(f.splice(Math.floor(this.rng.randf() * f.length), 1)[0]); }
+        this.point[seat] = pick(this.rng, pool); this.left.reset[seat] -= 1;
+        L('TOOL', { seat, kind, item: 'remote', chosen: pool.length, chosen_by: Array.isArray(arg) ? 'player' : 'random (AI)', max: RULES.RESET_MAX, rule: 'new point among the chosen (v1.21)' });
         const was_found = this.point_found[seat]; this.point_found[seat] = false; if (this.brains[1 - seat]) this.brains[1 - seat].hits = {};
         L('TOOL', { seat, kind, item: 'remote', was_found });
         L('TOOL', { seat, kind, from: this.spot_names[old], to: this.spot_names[this.point[seat]] }, 'DEBUG');
-        this._emit({ type: 'reset', seat, was_found }); return { ok: true };
+        this._emit({ type: 'reset', seat, was_found, chosen: pool }); return { ok: true };
       }
       case 'sticker': {
         const sp = arg === undefined ? this.point[seat] : arg;
@@ -379,7 +396,10 @@ export class GambleMatch {
       case 'magnify': {
         const sp = arg === undefined ? Math.floor(this.rng.randf() * this.spots) : arg;
         this.left.magnify[seat] -= 1; this.magnify = { spot: sp, by: seat, saw: null };
-        L('TOOL', { seat, kind, item: 'magnifier', spot: this.spot_names[sp] }); this._emit({ type: 'magnify', seat, spot: sp }); return { ok: true, spot: sp };
+        // v1.21.0 ⚠ (user "돋보기가 적용되면 2턴 동안 딴짓을 하지 못하도록 해"): the watched seat may not 딴짓 for its next 2 turns in
+        //   which 딴짓 is possible (its 'second' turns: this round = 1, its next 'second' round = 2 — a 'first' turn cannot 딴짓 anyway)
+        this.no_bluff[1 - seat] = { turns: 1, by: seat };
+        L('TOOL', { seat, kind, item: 'magnifier', spot: this.spot_names[sp], no_bluff_seat: 1 - seat, no_bluff_turns: RULES.MAGNIFY_NO_BLUFF_TURNS, turn: 1 }); this._emit({ type: 'magnify', seat, spot: sp }); return { ok: true, spot: sp };
       }
       case 'bluff': this._mark(seat, arg, 'bluff'); this.bluffs_done += 1; return { ok: true, spot: arg };
     }
@@ -462,6 +482,9 @@ export class GambleMatch {
     this._reset_round();
     for (const s of [0, 1]) { const bl = this.bluff_limit[s];   // v1.11.0 taser: every round is a turn of the target (was: only its 'second' turns)
       if (bl) { bl.turns += 1; if (bl.turns > RULES.BLUFF_LIMIT_TURNS) { this.bluff_limit[s] = null; L('TOOL', { event: 'bluff_limit_end', seat: s, used: bl.used }); this._emit({ type: 'bluff_limit_end', seat: s }); } } }
+    { const s = this.second, nb = this.no_bluff[s];   // v1.21.0 magnifier: a new 'second' turn of the watched seat
+      if (nb) { nb.turns += 1; if (nb.turns > RULES.MAGNIFY_NO_BLUFF_TURNS) { this.no_bluff[s] = null; L('TOOL', { event: 'no_bluff_end', seat: s, item: 'magnifier' }); this._emit({ type: 'no_bluff_end', seat: s }); }
+        else L('TOOL', { event: 'no_bluff_turn', seat: s, item: 'magnifier', turn: nb.turns, of: RULES.MAGNIFY_NO_BLUFF_TURNS }); } }
     L('ROUND', { event: 'start', mode: this.mode, round: this.round_index + 1, first: this.first, replay, hp: this.hp.join('/'), hands: this._hand_str() });
     this._emit({ type: 'round_start', first: this.first, replay });
     this._start_phase(Phase.FIRST_PICK);
@@ -605,5 +628,5 @@ export const WHY_TEXT = {
   bluff_limited: '딴짓 횟수를 다 썼습니다', taser_limited: '테이저건 — 2턴 동안 속임수·딴짓·아이템 합쳐 2번을 다 썼습니다 (탐지기·거짓말탐지기는 제외)', no_alarm: '경보가 울리고 있지 않습니다', point_here: '내 속임수 포인트입니다', bad_spot: '그곳은 고를 수 없습니다', after_cheat: '속임수를 쓰기 전에만',
   after_cheat: '이번 차례에 속임수를 써서 리모컨을 쓸 수 없습니다', after_bluff: '이번 차례에 딴짓을 해서 리모컨을 쓸 수 없습니다',
   bad_arg: '그렇게는 할 수 없습니다', oneshot_spot: '1회용 속임수는 속임수 포인트가 아닌 물건에만',
-  after_result: '내가 먼저 내고 진 판의 결과 뒤에만', not_marked: '표시(!)가 뜬 곳만 밝혀낼 수 있습니다', sticker: '탐지 차단 스티커가 붙은 곳입니다', magnified: '상대 돋보기가 내 나무판을 지켜보는 중입니다', already_found: '이미 밝혀낸 포인트입니다', one_type: '손에 두 종류 이상 있어야 합니다',
+  after_result: '내가 먼저 내고 진 판의 결과 뒤에만', not_marked: '표시(!)가 뜬 곳만 밝혀낼 수 있습니다', sticker: '탐지 차단 스티커가 붙은 곳입니다', magnified: '상대 돋보기가 내 나무판을 지켜보는 중입니다', magnified_no_bluff: '상대 돋보기 — 2턴 동안 딴짓을 할 수 없습니다', reset_count: '리모컨은 물건 1~3개를 골라야 합니다', already_found: '이미 밝혀낸 포인트입니다', one_type: '손에 두 종류 이상 있어야 합니다',
 };
