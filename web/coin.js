@@ -56,7 +56,7 @@ export function makeCoin(scene, top, sfx = null) {
       return new Promise((res) => {
         g.visible = true; sfx?.play('coin_flip');
         const turns = 7 + Math.floor(Math.random() * 3), endX = face === 'heads' ? 0 : Math.PI;   // whole turns end flat on the wanted side
-        anim = { t: 0, turns, endX, face, res, landed: false, spinY: Math.random() * Math.PI * 2 };
+        anim = { t: 0, turns, endX, face, res, landed: false, spinY: Math.PI / 2 + (Math.random() - 0.5) * 0.24 };   // v1.21.0 rests with its letter upright from my side (cap uv up = +x → yaw π/2 turns it to −z, both faces; ±7° jitter) — was a random yaw (letter sideways in the zoom)
         log('COIN', { step: 'flight', face, turns, from: from.toArray().join(','), to: land.toArray().map(v => +v.toFixed(3)).join(',') });
       });
     },

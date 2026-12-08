@@ -51,6 +51,8 @@
 
 - **v1.21 규칙**: ⚠ 돋보기 → 걸린 쪽 2턴 딴짓 금지(`RULES.MAGNIFY_NO_BLUFF_TURNS`, `match.no_bluff[seat]`, 판 시작마다 +1, 2 넘으면 `no_bluff_end`) · ⚠ 리모컨 = `act_by(0,'reset',[spots])` 1~3개(`RULES.RESET_MAX`), AI 는 빈 칸 3개 무작위 → 그중 하나.
 - **전광판 = 게임 UI (v1.21)**: `turnLed.ui(ledUi())` — 안내·보조 줄·엿본 카드·행동 결과(9초)·버튼(메뉴 딴짓하기/1회용/취소 · 리모컨 적용/취소 · 합선기 1·2/6·6 · 넘어가기). 클릭 = `under()` 의 `{kind:'led', uv}` → `turnLed.hit` → `ledPress`. 화면 DOM 버튼(#b-pass 등)은 CSS 로 화면 밖(키보드·시험용). 시험 훅 `__gm.game.ledButton(id)`(화면 좌표)·`ledUi`·`ledPress`.
+- **전광판 우선순위 (v1.21)**: 선택 버튼이 있으면 버튼(UI)이 마우스 설명(`info`)보다 우선 — `showInfo()`. 버튼이 없을 때만 설명이 판 전체.
+- **시점 섞기 (v1.21)**: `main.js` focusK 는 `min(rawDt, 0.25) × 1.6`/프레임(게임 시계와 맞춤 — 전엔 0.05 로 잘려 느린 화면에서 짧은 시점이 도착 전에 끝남).
 - **테두리 무리 (v1.21)**: 파랑 7 · 노랑(맥박) 6 · 빨강 5 · **gold 4 = 깜박이지 않는 노랑**(리모컨 고른 물건, 마스크 알파 채널). 돋보기 그림은 post 테두리 대신 그림 자식 판 `pic.userData.edge`(돋보기 모양 노란 선, 0.9초 깜박).
 - **경보기 (v1.21)**: `web/alarm.js` 종 1개(왼쪽 TV 위, y = TV 위 + 0.34), `ring(seat,on)` · `view()` 로 `focusOn` — 내 경보 1.8초, 상대 경보 2.6초.
 - **TV (v1.21)**: `TV.view`(엔딩 시점) · 지지직 판(눈 192×108, 1.5~5초마다 터짐 + `sfx tv_static`).
