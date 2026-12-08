@@ -1810,9 +1810,10 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
       //   to hold it (70° → up to 95°) and narrows back to 70° as it comes down; checked on the real camera every step (in_view_steps)
       const fovFor = () => THREE.MathUtils.clamp(2 * (inView() + 6), 70, 95);
       const off0 = inView(), fov0 = fovFor(); focusOn(eye, aimAt(), fov0, 'my helmet coming down');
+      await sleep(0.7);   // v1.21.0 the view gets there first (blend ≈0.63 s), THEN the helmet comes down — was both at once (first frames missed it)
       let seen = 0, steps = 0, first = '-'; const ndc = V3(0, 0, 0);
       await tween(1.5, k => { H.set(k * 0.72); if (focus) { focus.target = aimAt().toArray(); focus.fov = fovFor(); }
-        if (k > 0.45) { steps++; H.hat.getWorldPosition(ndc).project(cam); if (Math.abs(ndc.x) < 1 && Math.abs(ndc.y) < 1 && ndc.z < 1) seen++; if (steps === 1) first = `${ndc.x.toFixed(2)},${ndc.y.toFixed(2)},${ndc.z.toFixed(3)}`; } }, k => k);
+        if (k > 0.1) { steps++; H.hat.getWorldPosition(ndc).project(cam); if (Math.abs(ndc.x) < 1 && Math.abs(ndc.y) < 1 && ndc.z < 1) seen++; if (steps === 1) first = `${ndc.x.toFixed(2)},${ndc.y.toFixed(2)},${ndc.z.toFixed(3)}`; } }, k => k);
       log('GAME', { step: 'helmet_lookup', aim: 'tracks the helmet', helmet_off_centre_deg: off0, fov_start: +fov0.toFixed(1), fov_end: +fovFor().toFixed(1), in_view_steps: `${seen}/${steps}`, first_ndc: first, cam_fov: +cam.fov.toFixed(1), visible: steps > 0 && seen === steps, was: 'fixed aim 48.6° up, fov 70 (helmet over 87° up = out of view)' });
       focusOff();
       await tween(0.45, k => H.set(0.72 + k * 0.28), k => k * k); H.thud?.(); shake = Math.max(shake, 0.45);
