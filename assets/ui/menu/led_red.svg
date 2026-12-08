@@ -1,6 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18">
-<defs>
-<radialGradient id="lens" cx="37%" cy="27%" r="72%"><stop offset="0%" stop-color="#ffe0a2"/><stop offset="34%" stop-color="#ff392b"/><stop offset="70%" stop-color="#8b100a"/><stop offset="100%" stop-color="#120d0b"/></radialGradient>
-</defs>
-<circle cx="9" cy="9" r="8.5" fill="#130d0a" stroke="#68513c"/><circle cx="9" cy="8.9" r="6.8" fill="url(#lens)" stroke="#25120e"/><path d="M5.3 7.2q1.3 -2.5 4.2 -2.6" fill="none" stroke="#fff1d0" stroke-width="0.7" opacity="0.72" stroke-linecap="round"/>
+  <defs>
+    <radialGradient id="light" cx="37%" cy="27%" r="72%">
+      <stop offset="0%" stop-color="#fff0c1"/>
+      <stop offset="24%" stop-color="#ff5437"/>
+      <stop offset="63%" stop-color="#8c170d"/>
+      <stop offset="100%" stop-color="#11120e"/>
+    </radialGradient>
+  </defs>
+  <path d="M6 1h6l5 5v6l-5 5H6l-5-5V6Z" fill="#30271f" stroke="#978571" stroke-width="0.7"/>
+  <circle cx="9" cy="9" r="6.9" fill="#100d09" stroke="#120e0d"/>
+  <circle cx="9" cy="9" r="5.4" fill="url(#light)" stroke="#271311"/>
+  <path d="M5.7 7.1q1-2 3.5-2.1" fill="none" stroke="#ffe7c9" stroke-width="0.7" opacity=".67" stroke-linecap="round"/>
 </svg>

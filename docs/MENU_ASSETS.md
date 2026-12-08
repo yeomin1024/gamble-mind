@@ -1,6 +1,13 @@
 # 메뉴 UI 자산 목록
 
-[메뉴 화면 UI 제작 지시서](https://github.com/yeomin1024/gamble-mind/blob/8842ed11cc186436445a972a7b31d82a83408d66/design/main_menu/README.md)의 7절 자산입니다. 아래 파일은 모두 [`assets/ui/menu/`](../assets/ui/menu/)에 있으며, 각 이름에 `.svg`와 `.png`를 붙여 사용합니다. SVG는 1배 기준의 편집 가능한 벡터이고, PNG는 투명 배경의 2배 출력입니다. [1920×1080 화면 기준 이미지](../assets/reference/final/ui/)는 같은 부품으로 조립했습니다.
+[메뉴 화면 UI 제작 지시서](https://github.com/yeomin1024/gamble-mind/blob/8842ed11cc186436445a972a7b31d82a83408d66/design/main_menu/README.md)의 7절 자산입니다. 아래 파일은 모두 [`assets/ui/menu/`](../assets/ui/menu/)에 있으며, 각 이름에 `.svg`와 `.png`를 붙여 사용합니다. SVG는 1배 크기이며 윤곽, 클리핑, 표면 질감을 따로 편집할 수 있습니다. 질감 이미지는 SVG 안에 포함되어 있습니다. PNG는 투명 배경의 2배 출력입니다. [1920×1080 화면 기준 이미지](../assets/reference/final/ui/)는 같은 부품으로 조립했습니다.
+
+## 게임에서 가져온 재질과 표시
+
+- 메인 명판은 테이블의 검게 닳은 목재와 녹슨 철을 사용합니다. CRT 틀은 게임 속 매립형 모니터와 같은 금속 재질을 쓰며, 메인의 생명력 표시는 실제 테이블 화면처럼 위에 빨간 상대 맥박, 아래에 초록 플레이어 맥박을 배치합니다. [테이블 화면](../assets/reference/revised/room-and-table.png) · [재질과 모델 인수 문서](2026-12-05-final-implementation.md)
+- 게임 선택의 주사위 두 개에는 게임의 주사위 재질을 적용했습니다. 가위바위보에는 플레이어가 보는 빨강 주먹·파랑 손바닥·초록 가위의 카드 앞면을, 크레딧 양옆의 뒤집힌 카드에는 게임의 카드 뒷면을 사용했습니다. [게임 재질 폴더](../assets/textures/)
+
+## 파일과 상태
 
 | 파일 이름 | 1배 크기 (px) | 상태 | 9-slice 여백 (1배 px) |
 |---|---:|---|---|

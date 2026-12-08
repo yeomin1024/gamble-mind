@@ -1,6 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="508" height="90" viewBox="0 0 508 90">
-<defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="508" height="90" viewBox="0 0 508 90" preserveAspectRatio="none">
+  <defs>
 
 </defs>
-<path d="M0 55H78l8-4 8 4h39l8 5 11-8 9-27 12 53 9-23h103l7-5 8 5h19l7 4 8-10 11-32 11 66 11-28H508" fill="none" stroke="#26ed5e" stroke-width="8" opacity=".12" stroke-linejoin="round"/><path d="M0 55H78l8-4 8 4h39l8 5 11-8 9-27 12 53 9-23h103l7-5 8 5h19l7 4 8-10 11-32 11 66 11-28H508" fill="none" stroke="#48ff74" stroke-width="4" opacity=".24" stroke-linejoin="round"/><path d="M0 55H78l8-4 8 4h39l8 5 11-8 9-27 12 53 9-23h103l7-5 8 5h19l7 4 8-10 11-32 11 66 11-28H508" fill="none" stroke="#69ff89" stroke-width="1.9" stroke-linejoin="round"/>
+  <path d="M0 49H82l7 5 8-7 8 2h35l8 6 8-12 8-29 10 62 10-33 8 6h108l7 4 6-10 8 6h8l9-36 11 62 8-33 8 7h143" fill="none" stroke="#238f38" stroke-width="9" opacity=".16" stroke-linejoin="round"/>
+  <path d="M0 49H82l7 5 8-7 8 2h35l8 6 8-12 8-29 10 62 10-33 8 6h108l7 4 6-10 8 6h8l9-36 11 62 8-33 8 7h143" fill="none" stroke="#42e568" stroke-width="4" opacity=".34" stroke-linejoin="round"/>
+  <path d="M0 49H82l7 5 8-7 8 2h35l8 6 8-12 8-29 10 62 10-33 8 6h108l7 4 6-10 8 6h8l9-36 11 62 8-33 8 7h143" fill="none" stroke="#a2ff8d" stroke-width="1.55" stroke-linejoin="round"/>
 </svg>
