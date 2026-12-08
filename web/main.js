@@ -1,4 +1,5 @@
-// VERSION: v1.21.0 — 2026-12-08 — the wall alarm bell (alarm.js), say() for the win ending, TV static with its sound, HP edge overlay
+// VERSION: v1.22.0 — 2026-12-08 — (no change of its own; the game version follows play.js / rules.js / tv.js / sfx.js v1.22.0)
+// v1.21.0 — 2026-12-08 — the wall alarm bell (alarm.js), say() for the win ending, TV static with its sound, HP edge overlay
 //   (hud.hurt), the coin lands in the winner's result cell and the view zooms on it.
 // v1.20.0 — 2026-12-08 — (no change of its own; the game version follows play.js / tablefit.js / arrange.js / rules.js v1.20.0)
 // v1.19.0 — 2026-12-08 — (no change of its own; the game version follows play.js / tablefit.js / post.js v1.19.0)
@@ -65,7 +66,7 @@ import { makeSfx } from './sfx.js';
 import { makeCoin } from './coin.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.21.0';
+export const VERSION = 'v1.22.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;

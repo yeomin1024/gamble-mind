@@ -88,7 +88,7 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
 { const m = mk(7, { humanFirst: true }); ok(m.why_not(0, 'dial', 3) === 'bad_value', 'v1.20 dial max 2'); ok(m.act_by(0, 'dial', 2).ok, 'dial 2');
   ok(m.why_not(0, 'dial', 2) === 'dial_once', 'v1.20 once per match'); m.pick_by(0, 1);
   ok(m.why_not(1, 'dial', 2) === 'dial_floor', 'second: already at 2'); ok(m.why_not(1, 'dial', 1) === 'dial_floor', 'second cannot lower'); m.pick_by(1, 0); // paper beats rock: human wins
-  ok(m.hp[1] === m.cfg.hp - 2 && m.dial_used[0] && !m.dial_used[1], 'dial 2 → 2 lives, only my use spent'); }
+  ok(m.hp[1] === m.cfg.hp - 2 && m.dial_next[0] > 0 && m.dial_next[1] === 0, 'dial 2 → 2 lives, only my use spent'); }
 // 6. swap: real card must differ from the shown one
 { const m = mk(8, { humanFirst: true }); ok(m.swap_by(0, 0).ok, 'swap set rock'); ok(m.why_not(0, 'pick', 0) === 'same_as_swap', 'shown must differ'); m.pick_by(0, 2);
   m.act_by(1, 'cheat'); ok(m.info === 2, 'opponent peeks the shown card'); m.pick_by(1, 0); ok(m.swapped && m.picked[0] === 0 && m.shown === 2, 'reveal uses the real card'); }

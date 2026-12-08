@@ -1,4 +1,5 @@
-// VERSION: v1.21.0 — 2026-12-08 — tv_static: a quiet crackle burst for the wall TV (the static recording high-passed, or noise); logged DEBUG
+// VERSION: v1.22.0 — 2026-12-08 — (user "소리는 좀 작게해") TV crackle 0.16 → 0.06 (noise fallback 0.06 → 0.025)
+// v1.21.0 — 2026-12-08 — tv_static: a quiet crackle burst for the wall TV (the static recording high-passed, or noise); logged DEBUG
 // v1.16.0 — 2026-12-07 — (user "효과음 실제 녹음처럼 더 리얼하게 바꿔 방 분위기에 맞춰서") real recordings where a CC0 one fits
 //   (assets/sfx/*.mp3, 30 files, 280 KB — SFX Kit by Wyzowl, CC0, taken from the npm package @fastmotion/sfx 0.5.0: card, wood,
 //   glass, lock/latch, ratchet, switch, slider, coin, alarm bell, electrical interference, static, scan …) layered with code
@@ -165,7 +166,7 @@ export function makeSfx(log, { base = 'assets/sfx/' } = {}) {
     },
     tv_static(t, o) {   // v1.21.0 the wall TV's crackle burst (quiet): the static recording, or filtered noise
       const d = Math.max(0.12, o.dur || 0.3);
-      if (!smp('digital-static', t, { v: 0.16, rate: rnd(0.9, 1.25), off: rnd(0, 0.4), dur: d, hp: 900 })) { const g = gain(1); env(g, t, 0.01, 0.06, d); noise(t, d + 0.02, g, { type: 'bandpass', f: 3000, q: 0.6 }); }
+      if (!smp('digital-static', t, { v: 0.06, rate: rnd(0.9, 1.25), off: rnd(0, 0.4), dur: d, hp: 900 })) { const g = gain(1); env(g, t, 0.01, 0.025, d); noise(t, d + 0.02, g, { type: 'bandpass', f: 3000, q: 0.6 }); }
     },
     taser(t) {   // static burst (recording) + a fast clicking arc
       smp('digital-static', t, { v: 0.7, rate: 1.2, dur: 0.85 });

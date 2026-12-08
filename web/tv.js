@@ -1,4 +1,5 @@
-// VERSION: v1.21.0 — 2026-12-08 — static (user "왼쪽벽면 큰 티비는 치지직거리게 해"): a noise layer over the feed (192×108 snow redrawn
+// VERSION: v1.22.0 — 2026-12-08 — (user "티비는 계속 치지직거리는거고 소리는 좀 작게해") steady snow 0.34–0.48, bursts every 0.3–1.3 s
+// v1.21.0 — 2026-12-08 — static (user "왼쪽벽면 큰 티비는 치지직거리게 해"): a noise layer over the feed (192×108 snow redrawn
 //   every 2nd frame, always faintly on) + bursts every 1.5–5 s (0.15–0.7 s: heavy snow, white tear bands rolling, the feed
 //   jumps sideways and dims); update(t, on, onBurst) calls onBurst(seconds) so main.js plays a short static crackle.
 //   ScreenView: TV.view = a camera spot facing the screen (the win ending turns to it)
@@ -83,16 +84,16 @@ export function buildWallTV({ scene, renderer, imgs, makeTex, log }, cfg = TV) {
   const cam = new THREE.PerspectiveCamera(cfg.cam.fov, cfg.rt[0] / cfg.rt[1], 0.05, 12); cam.position.set(...cfg.cam.pos); cam.lookAt(new THREE.Vector3(...cfg.cam.look));
   const glow = new THREE.PointLight('#8fb0c8', 0.9, 2.2, 2); glow.position.set(front + 0.35, cy, cz); g.add(glow);
   let n = 0, lastDraw = -1;
-  log('BUILD', { step: 'wall_tv_static', snow: `${NW}x${NH} every 2nd frame`, idle_opacity: '0.14–0.22', bursts: '0.15–0.7 s every 1.5–5 s (snow 0.75–0.95, tear bands, feed jump)' });
+  log('BUILD', { step: 'wall_tv_static', snow: `${NW}x${NH} every 2nd frame`, idle_opacity: '0.34–0.48 (v1.22)', bursts: '0.15–0.7 s every 0.3–1.3 s (v1.22) (snow 0.75–0.95, tear bands, feed jump)' });
   log('BUILD', { step: 'wall_tv', centre: cfg.centre.join(','), screen_m: `${w}x${h}`, feed: 'camera B (render target)', rt: cfg.rt.join('x'), every_frames: cfg.every, extras: 'arm, speakers x2, DVR shelf, cables, junction box' });
   return {
     group: g, cam,
     /** call once per frame BEFORE the main render */
     update(t, on = true, onBurst = null) {
       // v1.21.0 static: snow every 2nd frame; a burst now and then
-      if (t > nextBurst && burstEnd < t) { const len = 0.15 + Math.random() * 0.55; burstEnd = t + len; nextBurst = t + len + 1.5 + Math.random() * 3.5; onBurst?.(len); }
+      if (t > nextBurst && burstEnd < t) { const len = 0.15 + Math.random() * 0.55; burstEnd = t + len; nextBurst = t + len + 0.3 + Math.random() * 1.0;   /* v1.22.0 crackling all the time (was a gap of 1.5–5 s) */ onBurst?.(len); }
       const heavy = t < burstEnd;
-      if (++frameN % 2 === 0 || heavy) { drawSnow(t, heavy); nmat.opacity = heavy ? 0.75 + Math.random() * 0.2 : 0.14 + Math.random() * 0.08; }
+      if (++frameN % 2 === 0 || heavy) { drawSnow(t, heavy); nmat.opacity = heavy ? 0.75 + Math.random() * 0.2 : 0.34 + Math.random() * 0.14;   /* v1.22.0 steady snow 0.34–0.48 (was 0.14–0.22) */ }
       scr.position.z = cz + (heavy ? (Math.random() - 0.5) * 0.05 : 0); screenMat.color.set(heavy ? '#7d8878' : '#b8c8b0');   // the feed jumps sideways and dims
       if (!on || ++n % cfg.every) return;
       const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;

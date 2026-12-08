@@ -1,4 +1,8 @@
-// VERSION: v1.21.0 — 2026-12-08 — ⚠ magnifier → the watched seat can't 딴짓 for 2 turns (its picture's BORDER blinks); ⚠ remote = pick 1–3 of my
+// VERSION: v1.22.0 — 2026-12-08 — ⚠ remote: the cheat object can be chosen, only the chosen objects sink and come back, the red X marks stay ·
+//   opponent detector = the same scene as mine · a stickered object shows its sticker to the detector user, then it goes back ·
+//   the standing magnifier gets the in-use yellow outline on a lens + handle silhouette (was its own blinking plane) · ⚠ dial again
+//   3 turns after a use · the alarm view = a head turn from my seat · ⚠ 딴짓 3 per turn (rules.js).
+// v1.21.0 — 2026-12-08 — ⚠ magnifier → the watched seat can't 딴짓 for 2 turns (its picture's BORDER blinks); ⚠ remote = pick 1–3 of my
 //   objects (steady yellow outline) → the point lands on one of them; pass / peek / action results / every choice (menu, fake 6·6/1·1,
 //   remote apply, cancel) live on the LED board (clickable buttons); LED shows WIN / LOSE / DRAW at the reveal; HP ≤50 % blur pulse,
 //   ≤25 % red pulse at the view edge; the alarm rings the ONE wall bell and the view turns to it; helmet look-up tracks the helmet;
@@ -229,16 +233,17 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     // v1.21.0 (user "돋보기 그림의 테두리를 깜박이게 하라고"): the picture's own BORDER — a yellow line round the lens ring and the
     //   handle, in the magnifier's shape (the post outline drew the plane's rectangle) — blinks while the magnifier is in use
     //   (updateFrames: on ≈0.45 s / off ≈0.45 s, soft edges). A second canvas the same size, drawn as a child plane just above.
-    { const ec = document.createElement('canvas'); ec.width = cv.width; ec.height = cv.height; const e = ec.getContext('2d'), LW = Math.max(4, ring * 0.34), PAD = LW * 0.9;
-      e.save(); e.shadowColor = 'rgba(255,200,40,0.95)'; e.shadowBlur = LW * 2.2; e.strokeStyle = '#ffd21e'; e.lineWidth = LW; e.lineJoin = 'round';
-      e.beginPath(); e.arc(u(rc.x), v(rc.z), r + PAD, 0, Math.PI * 2); e.stroke(); e.strokeRect(hx0 - PAD, hz0 - PAD, hx1 - hx0 + 2 * PAD, hz1 - hz0 + 2 * PAD); e.restore();
-      e.globalCompositeOperation = 'destination-out'; e.fillStyle = '#000';   // no line inside the joined shape (lens ∪ handle = one outline)
-      e.beginPath(); e.arc(u(rc.x), v(rc.z), r + PAD - LW / 2, 0, Math.PI * 2); e.fill(); e.fillRect(hx0 - PAD + LW / 2, hz0 - PAD + LW / 2, hx1 - hx0 + 2 * PAD - LW, hz1 - hz0 + 2 * PAD - LW);
-      const et = new THREE.CanvasTexture(ec); et.colorSpace = THREE.SRGBColorSpace; et.anisotropy = 8;
-      const em = new THREE.MeshBasicMaterial({ map: et, transparent: true, depthWrite: false, toneMapped: false, name: 'magnifier_picture_edge', polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-      const edge = new THREE.Mesh(new THREE.PlaneGeometry(w, d), em); edge.name = s.id + '_magnifier_picture_edge'; edge.position.z = 0.0008; edge.renderOrder = 4; edge.visible = false;
-      pic.add(edge); pic.userData.edge = edge; }
-    log('BUILD', { step: 'magnifier_picture', slot: s.id, edge: 'blinking yellow border in the magnifier shape (v1.21)', size_m: `${w.toFixed(3)}x${d.toFixed(3)}`, rim_r_m: +(r / PX).toFixed(3), handle_m: `${(hd.max.x - hd.min.x).toFixed(3)}x${(hd.max.z - hd.min.z).toFixed(3)}`, was_m: '0.296x0.296 square' });
+    // v1.22.0 (user "돋보기 그림 테두리가 아닌 사각형 테두리가 깜박이는거 수정하고 깜박이는거 사용중이랑 똑같은 방식으로 해"): no own
+    //   blinking plane any more — two flat SILHOUETTE meshes (lens disc + handle) in the magnifier's shape, hidden from the normal
+    //   render (no layer 0), go into the post.js yellow group while in use → the same breathing yellow outline as any in-use item,
+    //   following the magnifier's outline (the picture plane itself is a rectangle, so it is never outlined)
+    { const sm = new THREE.MeshBasicMaterial({ color: '#ffffff', name: 'magnifier_silhouette' }), sil = [];
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(r / PX * 1.04, 48), sm); lens.position.set(rc.x - c.x, -(rc.z - c.z), 0.001);
+      const hw = hd.max.x - hd.min.x, hdp = hd.max.z - hd.min.z, hc = hd.getCenter(new THREE.Vector3());
+      const hand = new THREE.Mesh(new THREE.PlaneGeometry(hw * 1.08, hdp * 1.02), sm); hand.position.set(hc.x - c.x, -(hc.z - c.z), 0.001);
+      for (const o of [lens, hand]) { o.layers.disableAll(); o.name = s.id + '_magnifier_silhouette'; pic.add(o); sil.push(o); }
+      pic.userData.sil = sil; }
+    log('BUILD', { step: 'magnifier_picture', slot: s.id, edge: 'in-use yellow outline on a lens + handle silhouette (v1.22)', size_m: `${w.toFixed(3)}x${d.toFixed(3)}`, rim_r_m: +(r / PX).toFixed(3), handle_m: `${(hd.max.x - hd.min.x).toFixed(3)}x${(hd.max.z - hd.min.z).toFixed(3)}`, was_m: '0.296x0.296 square' });
     return pic;
   }
   let itemOutlinesHidden = 0, notebookTinted = 0;
@@ -929,8 +934,10 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   const BELLS = actors.alarms || null;
   async function bellLook(seat, hold, why) {
     if (!BELLS) return;
-    const v = BELLS.view(seat); focusOn(V3(...v.pos), V3(...v.target), v.fov, why);
-    log('CAMERA', { step: 'alarm_view', seat: seat === 0 ? 'me' : 'opponent', hold_s: hold, eye: v.pos.map(x => +x.toFixed(2)).join(','), table_in_view: false, why });
+    // v1.22.0 (user "경보기 사용 시 고개를 돌려 자연스럽게 시점 전환하도록 해"): the eye stays in my seat and only turns to the bell
+    //   (the focus blend slerps the rotation = a head turn) — was a jump to a camera spot by the wall
+    const v = BELLS.view(seat); focusOn(MY_EYE.clone(), V3(...v.target), 58, why);
+    log('CAMERA', { step: 'alarm_view', seat: seat === 0 ? 'me' : 'opponent', hold_s: hold, eye: 'my seat (head turn)', target: v.target.map(x => +x.toFixed(2)).join(','), fov: 58, why });
     await sleep(hold); if (focus?.why === why) focusOff();
   }
   // v1.12.0 (user "결과 확인 시 결과 카드 쪽으로 시점 확대후 테이블 시점으로"): at the reveal the view closes in on the result (both played
@@ -1100,6 +1107,16 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     if (hole && dy < 0) { hole.visible = true; log('GAME', { step: 'board_hole_open', seat: seat === 0 ? 'me' : 'opponent', depth_m: +(-dy).toFixed(3), look: 'black space where the board was' }); }
     return tween(dur, k => { const v = from + (dy - from) * k, d = v - boardDy[seat]; for (const o of parts) o.position.y += d; boardDy[seat] = v; })
       .then(() => { if (hole && boardDy[seat] > -0.0005) { hole.visible = false; if (from < 0) log('GAME', { step: 'board_hole_closed', seat: seat === 0 ? 'me' : 'opponent' }); } }); };
+  // v1.22.0 (user "리모컨 … 선택한 것만 아래로 내렸다가 나타나도록 해"): only the chosen objects sink under the felt and come back —
+  //   the board, its cell floors and the red X marks stay where they are. No chosen list (old demo) → the whole board as before.
+  async function chosenDownUp(seat, spots, onDown) {
+    if (!Array.isArray(spots) || !spots.length) { await boardTo(seat, boardSink(seat), 0.6); onDown && onDown(); await sleep(0.3); await boardTo(seat, 0, 0.6); return; }
+    const parts = []; for (const c of cells) if (c.seat === seat && spots.includes(c.spot) && !c.gone) parts.push(...c.meshes);
+    const b = new THREE.Box3(); for (const o of parts) b.expandByObject(o); const d = b.isEmpty() ? 0.09 : Math.max(0.09, b.max.y - top + 0.02);
+    log('GAME', { step: 'remote_sink', seat: seat === 0 ? 'me' : 'opponent', objects: spots.map(SN).join('/'), depth_m: +d.toFixed(3), board: 'stays', x_marks: 'stay' });
+    let cur = 0; const go = (to, dur) => { const from = cur; return tween(dur, k => { const v = from + (to - from) * k; for (const o of parts) o.position.y += v - cur; cur = v; }); };
+    await go(-d, 0.6); onDown && onDown(); await sleep(0.3); await go(0, 0.6);
+  }
   // the opponent's own item use (v1.5.0): its nearer hand really grabs the thing (grip data), lifts and turns it, then puts it back.
   // Things out of its reach slide to its hand like mine.
   async function oppTool(it) {
@@ -1160,7 +1177,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
       case 'reset': return myItem(it, async (car, side) => {   // 리모컨: turned toward me, the thumb presses — my board sinks and comes back clean
         await showHeld(car, side, { roll: 20, pitch: 35 }, V3(0, 0.05, -0.05));
         await press(side, 2); blink(car.top(), '#ff4a3a', 2, 0.05);
-        await boardTo(0, boardSink(0), 0.6); ev.onDown && ev.onDown(); await sleep(0.3); await boardTo(0, 0, 0.6); });
+        await chosenDownUp(0, ev.chosen, ev.onDown); });
       case 'sticker': {   // v1.8.0 (user "그 자리에서 없어지지 말고 있도록 하고 어디에 붙였는지 티내지 않도록 해"): it is lifted,
         //   the backing is peeled (a pinch), it goes back to its own place — nothing moves to the chosen object
         // v1.17.0 (user "탐지 차단 스티커 선택하면 먼저 들고 선택하도록 하고"): clicking the sticker already lifted it (stickerHold);
@@ -1205,6 +1222,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
           } else await handTo(side, mid.clone().add(V3(-0.12, 0, 0.05)), 0.55);
           const t = HA.arms[side].target.clone(); await tween(0.7, k => { HA.arms[side].target.copy(t).add(V3(Math.sin(k * Math.PI * 3) * 0.04, 0, -Math.sin(k * Math.PI) * 0.03)); });
           await detectorGlow(it, ev.hit, 1.4, anchor);   // v1.14.0 the rod shows the result (was a 「탐지!」/「없음」 label)
+          if (ev.stuck && obj) await stickerReveal(obj.g, 0);   // v1.22.0
           if (obj && obj.held) await release(HA, other, obj);
         });
         rodWordsRefit('my detector back in place'); return;
@@ -1236,15 +1254,42 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     if (skill === 'block' && t) { await press(t.side, 1, OP); setBlocker(it, true); await sleep(0.4); }
     else if (skill === 'swap' && t) { await press(t.side, 1, OP); await sparks(t.car.top(), 0.45); }
     else if (skill === 'attention' && t) { await press(t.side, 2, OP); await blink(t.car.top(), '#ff3020', 4, 0.12); }
-    else if (skill === 'reset') { if (t) await press(t.side, 2, OP); await boardTo(1, boardSink(1), 0.6); ev.onDown && ev.onDown(); await sleep(0.3); await boardTo(1, 0, 0.6); }
+    else if (skill === 'reset') { if (t) await press(t.side, 2, OP); await chosenDownUp(1, ev.chosen, ev.onDown); }
     else if (skill === 'sticker' && t) { await press(t.side, 2, OP); }   // v1.8.0 stays in its place; where it went is not shown
-    else if (skill === 'expose' && t) { S('detector'); const c = cellAt(0, ev.spot), obj = c && c.meshes.length ? carry(c.meshes, c.slot.prop) : null;
-      if (obj) { await carTo(obj, obj.base.clone().add(V3(0, 0.14, -0.12)), 0.5); await tween(0.5, k => { obj.g.rotation.y = Math.sin(k * Math.PI * 4) * 0.2; }); }
-      await detectorGlow(it, ev.hit, 1.3);   // v1.14.0 rod colour
-      if (obj) { await carTo(obj, obj.base, 0.4, new THREE.Quaternion()); obj.release(); } }
+    else if (skill === 'expose' && t) {   // v1.22.0 (user "상대 탐지기 사용하는 거 내가 하는거랑 똑같이 하도록 해"): like mine — one hand holds
+      //   the detector, the other picks the checked object up to the middle, the detector sweeps over it, the result word above it
+      S('detector'); const c = cellAt(0, ev.spot), obj = c && c.meshes.length ? carry(c.meshes, c.slot.prop) : null;
+      const anchor = c && c.meshes.length ? (() => { const bb = boxOf(c.meshes); return bb.getCenter(V3(0, 0, 0)).setY(bb.max.y + 0.08); })() : null;
+      const other = t.side === 'L' ? 'R' : 'L', mid = V3(0.02, 1.1, -0.74), off = (sd) => (OP && OP.arms[sd].target.x < 0 ? -1 : 1);
+      if (obj && OP) {
+        await grab(OP, other, obj, 'opp');
+        await Promise.all([oppHandTo(other, mid.clone().add(V3(0.12 * off(other), 0, -0.05)), 0.55), oppHandTo(t.side, mid.clone().add(V3(0.16 * off(t.side), 0.08, -0.12)), 0.55)]);
+        const t0 = OP.arms[t.side].target.clone(); await tween(0.7, k => { OP.arms[t.side].target.copy(t0).add(V3(Math.sin(k * Math.PI * 3) * 0.04, 0, Math.sin(k * Math.PI) * 0.03)); });
+      } else if (obj) { await carTo(obj, obj.base.clone().add(V3(0, 0.14, -0.12)), 0.5); }
+      log('GAME', { step: 'opp_expose_scene', look: 'same as mine (v1.22): object lifted to the middle, detector sweeps, word above it', spot: SN(ev.spot) });
+      await detectorGlow(it, ev.hit, 1.4, anchor);
+      if (ev.stuck && obj) await stickerReveal(obj.g, 1);
+      if (obj && OP && obj.held) await release(OP, other, obj); else if (obj) { await carTo(obj, obj.base, 0.4, new THREE.Quaternion()); obj.release(); } }
     else await sleep(0.3);
     if (t) await t.done();
     if (skill === 'expose') rodWordsRefit('opponent detector back in place');   // v1.19.0
+  }
+  // v1.22.0 (user "차단 스티커 붙은 물건 탐지 시 결과가 나온 후 물건에서 스티커가 나와 상대또는 나에게 보여주고 제자리로 가는걸로 해"):
+  //   a small sticker comes out of the checked object, turns to whoever used the detector (seat 0 = my eye, 1 = the mask), then goes back in
+  let stickerFly = null;
+  async function stickerReveal(objG, viewer) {
+    if (!stickerFly) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; stickerIcon(cv.getContext('2d'), 32, 32); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+      stickerFly = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.07), new THREE.MeshBasicMaterial({ map: tx, transparent: true, side: THREE.DoubleSide, depthTest: false, toneMapped: false }));
+      stickerFly.name = 'sticker_reveal'; stickerFly.renderOrder = 20; SC.add(stickerFly); }
+    const from = boxOf([objG]).getCenter(V3(0, 0, 0)), eye = viewer === 0 ? MY_EYE.clone() : (FACE ? FACE.group.getWorldPosition(V3(0, 0, 0)) : V3(0, 1.5, -0.95));
+    const show = from.clone().lerp(eye, viewer === 0 ? 0.55 : 0.6);
+    stickerFly.visible = true; stickerFly.scale.setScalar(0.3); stickerFly.position.copy(from); stickerFly.lookAt(eye);
+    log('GAME', { step: 'sticker_reveal', to: viewer === 0 ? 'me' : 'opponent', from: from.toArray().map(v => +v.toFixed(2)).join(','), then: 'back into the object' });
+    S('pickup', { what: 'sticker' });
+    await tween(0.5, k => { stickerFly.position.lerpVectors(from, show, k); stickerFly.scale.setScalar(0.3 + 0.7 * k); stickerFly.lookAt(eye); }, k => 1 - (1 - k) * (1 - k));
+    await tween(1.2, k => { stickerFly.position.copy(show).add(V3(0, Math.sin(k * Math.PI * 2) * 0.006, 0)); stickerFly.rotation.z += 0.002; });
+    await tween(0.45, k => { stickerFly.position.lerpVectors(show, from, k); stickerFly.scale.setScalar(1 - 0.7 * k); stickerFly.lookAt(eye); }, k => k * k);
+    stickerFly.visible = false;
   }
   // ---- board objects: 딴짓 / 속임수 (same motion; the peek follows for a real cheat) ----
   // v1.12.0 (user 2026-12-07 "술잔: 얼굴 살짝 들어올리며 마시는 느낌으로 / 술병: 술잔에 따르는 행동 / 라이터: 얼굴쪽으로 가져가서 불피우고
@@ -1641,7 +1686,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
           const txt = {
             block: me ? '전파차단기 — 이번 판 상대 속임수 사용금지' : '상대가 전파차단기를 켰습니다 — 이번 판 속임수를 못 씁니다 (딴짓은 됨)',
             bluff_limit: me ? '테이저건 — 상대는 2턴 동안 속임수·딴짓·아이템 합쳐 2번만' : '테이저건에 맞았습니다 — 2턴 동안 속임수·딴짓·아이템 합쳐 2번만',
-            reset: me ? `리모컨 — 새 포인트: ${SN(m.point[0])}${ev.was_found ? ' · 들킴 풀림' : ''}` : '상대가 리모컨으로 포인트를 옮겼습니다 — 내 메모가 틀릴 수 있습니다',
+            reset: me ? `리모컨 — 새 포인트: ${SN(m.point[0])}${ev.was_found ? ' · 들킨 표시는 그대로' : ''}` : '상대가 리모컨으로 포인트를 옮겼습니다 — 내 메모가 틀릴 수 있습니다',
             sticker: me ? `탐지 차단 스티커 — 이번 판 내 ${J(SN(ev.spot), '은', '는')} 검사해도 안 나옵니다 (상대는 어디인지 모름)` : '상대가 탐지 차단 스티커를 썼습니다 — 어딘가 한 곳은 검사해도 안 나옵니다',
             magnify: me ? `돋보기 — 상대 ${J(SN(ev.spot), '을', '를')} 지켜봅니다` : `상대가 돋보기로 내 ${J(SN(ev.spot), '을', '를')} 지켜봅니다`,
             swap: me ? (gameMode === 'dice' ? `합선기 — 상대가 엿보면 가짜 결과 ${DICE.FAKE_NAMES[ev.to] || ''}가 보입니다` : '합선기 — 바꿔치기 준비됨') : '',
@@ -1651,8 +1696,8 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
           let wipedOnce = false;
           const wipe = () => { if (skill !== 'reset' || wipedOnce) return; wipedOnce = true;
             if (me) for (const c of cells) if (c.seat === 0) c.know = 'none';
-            let wiped = 0; for (const c of cells) if (c.seat === ev.seat && (c.found || c.gone)) { c.found = null; c.tempFound = false; restoreCell(c); for (const o of c.meshes) o.position.y += boardDy[c.seat]; wiped++; }
-            log('GAME', { step: 'reset_marks', board: me ? 'mine' : 'opponent', x_marks_wiped: wiped, engraving: me ? 'moved to ' + SN(m.point[0]) : 'n/a' }); drawCells(); };
+            const wiped = 0;   // v1.22.0 ⚠ (user "리모컨 써도 들킨 속임수 초기화되지 않도록 해 … 빨간 엑스는 계속") the found X marks stay
+            log('GAME', { step: 'reset_marks', board: me ? 'mine' : 'opponent', x_marks_wiped: wiped, x_marks: 'kept (v1.22)', engraving: me ? 'moved to ' + SN(m.point[0]) : 'n/a' }); drawCells(); };
           if (skill === 'sticker') drawCells();
           await itemScene(skill, ev.seat, { ...ev, onDown: wipe, onStick: drawCells });
           wipe(); if (skill === 'block') setBlocker(it, true);   // also without the hands model
@@ -1969,7 +2014,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
       }
       if (mode === 'sticker') return { act: 'sticker_at', w: m.why_not(0, 'sticker', c.spot) };
       if (mode === 'reset') { const on = resetPick.includes(c.spot);   // v1.21.0 리모컨: choose up to RESET_MAX new-point candidates
-        return { act: 'reset_toggle', w: c.gone ? 'bad_spot' : c.spot === m.point[0] ? 'point_here' : !on && resetPick.length >= RULES.RESET_MAX ? 'reset_count' : '', on }; }
+        return { act: 'reset_toggle', w: c.gone ? 'bad_spot' : !on && resetPick.length >= RULES.RESET_MAX ? 'reset_count' : '', on }; }
       if (choosingTarget()) return { act: 'cheat', w: 'choosing' };
       if (c.spot === m.point[0]) return { act: 'cheat', w: busy ? 'not_your_turn' : m.why_not(0, 'cheat') };
       // v1.4.0 not my point → a menu: [딴짓하기] [1회용 속임수] (allowed when either is)
@@ -2004,7 +2049,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
         foot: mode === 'reset' ? (it.w ? '못 함 — ' + why(it.w) : it.on ? '클릭해서 후보에서 빼기' : '클릭해서 새 포인트 후보로') : mode === 'sticker' ? (it.w ? '못 함 — ' + why(it.w) : '클릭해서 스티커 붙이기') : it.act === 'object_menu' ? (it.w === '' ? '지금 클릭해서 메뉴 열기' : '지금은 못 함 — ' + why(it.w)) : can };
     }
     if (h.kind === 'cup') return { title: h.seat === 0 ? '내 주사위 통' : '상대의 주사위 통', body: '블라인드 다이스 — 주사위 2개를 가린 채 굴립니다. 둘 다 굴리면 함께 열어 합이 큰 쪽이 이기고, 같으면 비깁니다 (굴린 사람도 결과를 모름).', foot: h.seat === 0 ? (it.w === '' ? '지금 클릭해서 굴리기' : '지금은 못 함 — ' + why(it.w)) : '' };
-    if (h.kind === 'dial') return { title: '전기충격 다이얼', body: `이번 판 진 쪽이 잃는 목숨 수 — 지금 ${m.dial}. 경기당 한 번, 내 ${m.dice ? '주사위 굴리는' : '카드 고르는'} 차례에 클릭해서 2로 올립니다 (${m.dial_used[0] ? '이미 썼음' : '남음 1번'}). 다음 판엔 1로 돌아갑니다.`, foot: can };   // v1.20.0
+    if (h.kind === 'dial') return { title: '전기충격 다이얼', body: `이번 판 진 쪽이 잃는 목숨 수 — 지금 ${m.dial}. 내 ${m.dice ? '주사위 굴리는' : '카드 고르는'} 차례에 클릭해서 2로 올립니다 — 쓰고 3턴 뒤에 다시 (${m.round_index < m.dial_next[0] ? `${m.dial_next[0] - m.round_index}턴 뒤 다시 가능` : '지금 가능'}). 다음 판엔 1로 돌아갑니다.`, foot: can };   // v1.20.0
     if (h.kind === 'stock_screen' && m.dice) return { title: '주사위 결과', body: '결과를 확인하는 동안에만 두 사람의 주사위와 합이 뜹니다 (위 상대 · 아래 나).' };
     if (h.kind === 'stock_screen') return { title: '남은 카드', body: `위 상대 · 아래 나 — 바위·보·가위 장수. 나 ${m.hands[0].join('·')} / 상대 ${m.hands[1].join('·')}` };
     if (h.kind === 'life_screen') return { title: '목숨', body: `나 ${m.hp[0]} · 상대 ${m.hp[1]} (0이 되면 패배)` };
@@ -2037,7 +2082,8 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
   function outlines() {
     const blue = [], yellow = [], red = [], gold = [], tag = [];
     for (const c of cells) if (mode === 'reset' && c.seat === 0 && resetPick.includes(c.spot) && c.meshes.length) { gold.push(...c.meshes); tag.push('g:' + SN(c.spot)); }   // v1.21.0 리모컨 picks: steady yellow
-    for (const it of items) { if (it.frame.on) { blue.push(...it.meshes); tag.push('b:' + it.prop); } if (it.dash.on && !(it.stand && it.ghost)) { yellow.push(...it.meshes); tag.push('y:' + (it.seat ? 'opp_' : '') + it.prop); } }   // v1.21.0 a standing magnifier: its picture's own blinking border instead
+    for (const it of items) { if (it.frame.on) { blue.push(...it.meshes); tag.push('b:' + it.prop); } if (it.dash.on && !(it.stand && it.ghost)) { yellow.push(...it.meshes); tag.push('y:' + (it.seat ? 'opp_' : '') + it.prop); }
+      else if (it.dash.on && it.stand && it.ghost?.visible && it.ghost.userData.sil) { yellow.push(...it.ghost.userData.sil); tag.push('y:' + (it.seat ? 'opp_' : '') + 'magnifier@shape'); } }   // v1.22.0   // v1.21.0 a standing magnifier: its picture's own blinking border instead
     for (const c of cells) if (c.frame.on && !c.gone && c.meshes.length && !(mode === 'reset' && c.seat === 0 && resetPick.includes(c.spot))) { blue.push(...c.meshes); tag.push('b:' + (c.seat ? 'opp_' : '') + SN(c.spot)); }
     if (dialFrame.on) { blue.push(...dialMeshes); tag.push('b:dial'); }
     if (starWaiting && star?.visible) { blue.push(star); tag.push('b:star'); }   // v1.21.0
@@ -2112,10 +2158,9 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
       if (st) cf.state = st;
       cf.g.visible = false; cf.state = st;   // v1.11.0 the card itself is outlined (blue = can be the real card, red = chosen)
     }
-    // v1.21.0 the magnifier picture's own border blinks while it is in use (on ≈0.45 s / off ≈0.45 s, soft 0.1 s edges)
-    for (const it of items) { const e = it.ghost?.userData.edge; if (!e) continue;
-      const on = !!(it.ghost.visible && it.stand && it.dash.on); if (on !== e.visible) { e.visible = on; log('GAME', { step: 'magnifier_edge', seat: it.seat ? 'opponent' : 'me', blinking: on, period_s: 0.9, was: 'v1.20 breathing yellow post outline round the picture rectangle' }); }
-      if (on) { const ph = (now % 0.9) / 0.9; e.material.opacity = ph < 0.5 ? THREE.MathUtils.smoothstep(ph, 0, 0.1) : 1 - THREE.MathUtils.smoothstep(ph, 0.5, 0.6); } }
+    // v1.22.0 the standing magnifier's picture: the in-use outline goes on its silhouette (outlines()) — log the switch only
+    for (const it of items) { if (!it.ghost?.userData.sil) continue; const on = !!(it.ghost.visible && it.stand && it.dash.on);
+      if (on !== !!it.silOn) { it.silOn = on; log('GAME', { step: 'magnifier_outline', seat: it.seat ? 'opponent' : 'me', on, look: 'breathing yellow like in-use, magnifier shape', was: 'v1.21 own blinking plane (read as a rectangle)' }); } }
     outlines(); liftStep(dt);
   }
   // ---------- v1.4.0 board-object menu: [딴짓하기] [1회용 속임수] next to the clicked object ----------

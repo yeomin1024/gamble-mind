@@ -163,7 +163,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
       const n = await p.evaluate(() => __gm.game.match.marks.length);
       const lim = await p.evaluate(() => __gm.game.match.bluff_limit[0]);   // v1.11.0 the opponent's taser may limit me to 2 actions
       const nb = await p.evaluate(() => __gm.game.match.no_bluff[0]);   // v1.21.0 the opponent's magnifier: no 딴짓 for 2 turns
-      bluffRefused = n <= 3; ok(n === 3 || (lim && lim.used >= 2) || (nb && n === 1), 'cheat + 딴짓 = 3 marks max, or the taser limit / magnifier ban (got ' + n + ', taser ' + JSON.stringify(lim) + ', no_bluff ' + JSON.stringify(nb) + ')');
+      bluffRefused = n <= 4; ok(n === 4 || (lim && lim.used >= 2) || (nb && n === 1), 'v1.22.0 cheat + 딴짓 3 = 4 marks max, or the taser limit / magnifier ban (got ' + n + ', taser ' + JSON.stringify(lim) + ', no_bluff ' + JSON.stringify(nb) + ')');
       await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}/03_marks.png` });
       const info = await p.evaluate(() => __gm.game.match.info);
       const win = [1, 2, 0][info]; await click(card(st.avail.includes(win) ? win : st.avail[0]));
