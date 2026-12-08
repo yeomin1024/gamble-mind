@@ -614,12 +614,14 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
       uiFit = { font_px: pick.fp, rows: pick.out.length, buttons: ui.buttons.map(b => b.label + (b.on ? '' : '(off)')).join('/') || '-' };
     }
     let uiFit = null;
+    // v1.21.0 choice buttons on the board win over the pointer explanation (the mouse is often still on the item just clicked)
+    const showInfo = () => !!info && !ui.buttons.length;
     function draw() {   // v1.19.0 tall board: turn + what to do on top, a rule, then what the pointer is on (title + up to 4 lines)
       // v1.20.0 (user "전광판이 설명 표시할 때는 전광판 전체 쓰도록 해"): while the pointer is on something the WHOLE board is the
       //   explanation (title + rule + body, the body font the largest that fits all of it); otherwise the turn display as before
       const col = new THREE.Color(COLOR[cur.state] || '#ffb21e'), infoCol = '#ffd27a', M = 8, RW = COLS - 2 * M, U = Math.min(ROWS, COLS * 0.5);
       lx.clearRect(0, 0, COLS, ROWS); lx.textAlign = 'center'; lx.textBaseline = 'middle';
-      if (info) {
+      if (showInfo()) {
         lx.fillStyle = infoCol;
         lx.font = `900 ${Math.round(U * 0.2)}px sans-serif`; lx.fillText(info.title, COLS / 2, ROWS * 0.13, RW);
         lx.fillRect(M, Math.round(ROWS * 0.255), COLS - 2 * M, 1);
@@ -674,17 +676,17 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
         log('GAME', { step: 'turn_led', state, text: `${a} / ${b}`, lit_dots: lit }); },
       /** v1.21.0 the game UI part (see drawUi) — redrawn only when it changes */
       ui(u) { const nx = { prompt: u.prompt || '', peek: u.peek || '', note: u.note ? { text: u.note.text, tone: u.note.tone } : null, sub: u.sub || '', buttons: u.buttons || [] };
-        if (JSON.stringify(nx) === JSON.stringify(ui)) return; ui = nx; if (!info) draw();
+        if (JSON.stringify(nx) === JSON.stringify(ui)) return; ui = nx; draw();
         log('GAME', { step: 'led_ui', prompt: ui.prompt || '-', peek: ui.peek || '-', note: ui.note?.text || '-', ...(uiFit || {}) }, 'DEBUG'); },
       /** v1.21.0 the button under a board uv (PlaneGeometry: 0,0 = bottom-left) — null outside one or while the pointer info covers the board */
-      hit(uv) { if (info || !uv) return null; const c = uv.x * COLS, r = (1 - uv.y) * ROWS; const b = btnRects.find(q => c >= q.x0 && c <= q.x1 && r >= q.y0 && r <= q.y1); return b ? { id: b.id, on: b.on } : null; },
-      hover(id) { id = id || ''; if (id === hoverBtn) return; hoverBtn = id; if (!info) draw(); },
+      hit(uv) { if (showInfo() || !uv) return null; const c = uv.x * COLS, r = (1 - uv.y) * ROWS; const b = btnRects.find(q => c >= q.x0 && c <= q.x1 && r >= q.y0 && r <= q.y1); return b ? { id: b.id, on: b.on } : null; },
+      hover(id) { id = id || ''; if (id === hoverBtn) return; hoverBtn = id; draw(); },
       /** v1.21.0 test hook: the board-local centre (metres, screen plane) of a button */
       btnLocal(id) { const b = btnRects.find(q => q.id === id); return b ? { x: ((b.x0 + b.x1) / 2 / COLS - 0.5) * w, y: (0.5 - (b.y0 + b.y1) / 2 / ROWS) * h, on: b.on } : null; },
       get screen() { return boards[0].children.find(o => /_screen$/.test(o.name)); }, get uiText() { return { ...ui, fit: uiFit }; },
       info(t) { const nx = t ? { title: t.title || '', body: t.body || '' } : null; if (JSON.stringify(nx) === JSON.stringify(info)) return; info = nx; draw();
         if (nx) log('GAME', { step: 'led_info', title: nx.title, layout: 'whole board (v1.20)', ...infoFit }, 'DEBUG'); },
-      get text() { return { ...cur, info: info?.title || '' }; }, get fit() { return info ? infoFit : null; },
+      get text() { return { ...cur, info: info?.title || '' }; }, get fit() { return showInfo() ? infoFit : null; },
       update(t) { const k = cur.state === 'mine' ? 0.8 + 0.2 * Math.sin(t * 4.2) : 1; mat.color.setScalar(k); glow.intensity = 0.18 * k; },
     };
   })();

@@ -590,7 +590,7 @@ async function main() {
     // v1.8.0 game focus (돋보기 / 거짓말탐지기 scenes — user "시점도 같이 이동", "시점 거짓말 탐지기로 이동해서 결과 확인 후 제자리로"):
     //   play.js sets game.focus = { pos, target, fov } and clears it; the camera blends there and back (FOCUS_RATE per s)
     // v1.14.0 + the opponent-turn view (자동 시점 on): game.turnView while the opponent picks
-    { const fc = game.focus || ((flowCam || autoCam) && !introOn ? game.turnView : null); if (fc) focusLast = fc; focusK = THREE.MathUtils.clamp(focusK + (fc ? 1 : -1) * dt * FOCUS_RATE, 0, 1);
+    { const fc = game.focus || ((flowCam || autoCam) && !introOn ? game.turnView : null); if (fc) focusLast = fc; focusK = THREE.MathUtils.clamp(focusK + (fc ? 1 : -1) * Math.min(rawDt, 0.25) * FOCUS_RATE, 0, 1);   /* v1.21.0 the blend keeps up with the game clock (real time) — at a low frame rate a short view (the bell, 1.8–2.6 s) ended before the camera got there */
       if (focusK > 0 && focusLast) { const k = smooth(focusK); fcam.position.set(...focusLast.pos); fcam.lookAt(new THREE.Vector3(...focusLast.target));
         cam.position.lerp(fcam.position, k); cam.quaternion.slerp(fcam.quaternion, k); cam.fov = THREE.MathUtils.lerp(cam.fov, focusLast.fov || 45, k);
         if (focusLast.roll) cam.rotateZ(focusLast.roll * k);   // v1.15.0 a tipped view (my collapse)
