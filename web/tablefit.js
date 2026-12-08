@@ -1,4 +1,9 @@
-// VERSION: v1.19.0 — 2026-12-08 — (user "결과카드는 테이블 안쪽에서 올라오지 말고 예전처럼 그냥 테이블 결과카드 칸에 놓는걸로 하자 /
+// VERSION: v1.20.0 — 2026-12-08 — (user "…전광판 최대한 크게해" / "결과 확인 칸도 카드에 맞춰서 줄이고 전광판과의 여백도 최대한
+//   줄여서"): the slot is ±compact.slot_half_w wide (0.60, was ±0.418 = the cards), the front apron is cut in the slot (the cards lie at
+//   the table edge) with a filler under the floor; result cell = card + compact.result_margin (1.2 cm, was 3.5 cm); the LED board's
+//   lean/height are solved here (led: foot at the cards' far edge, rim top compact.led_gap_m before the result cell under the seat's
+//   sight line) and the slot's inner wall goes where the board's back leaves the felt
+// v1.19.0 — 2026-12-08 — (user "결과카드는 테이블 안쪽에서 올라오지 말고 예전처럼 그냥 테이블 결과카드 칸에 놓는걸로 하자 /
 //   전기 충격 조절기는 현재 위치에서 왼쪽으로 살짝 빼서 생명 전광판면이랑 닿아있게 하자 / 파여 있는 부분도 적절한 텍스처 이미지 적용해
 //   구분되도록"): the result pit is a shallow CELL (compact.result_depth 1.4 cm, was 27 cm computed from the opponent's eye — only the
 //   face-down played card lies there now, nothing to hide) without its under-lip lamp; every carved part is lined with images: floors =
@@ -139,8 +144,34 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   //   from the owner's edge): per seat ONE rectangular slot, open to that seat's table edge (felt, wood layer and the raised end rail
   //   are all cut), floor at floorY; the 3 card stacks lie side by side in it. The rail is split with clipping planes + end caps.
   const m = C.slot_margin ?? 0.035;
-  const xa = Math.min(...pits.map(p => p.x)) - pw / 2 - m, xb = Math.max(...pits.map(p => p.x)) + pw / 2 + m;
-  const zIn = (C.cards_z ?? 0.77) - pd / 2 - m;   // inner edge (towards the table centre), mirrored for the opponent
+  const xa = Math.min(Math.min(...pits.map(p => p.x)) - pw / 2 - m, -(C.slot_half_w ?? 0)), xb = Math.max(Math.max(...pits.map(p => p.x)) + pw / 2 + m, C.slot_half_w ?? 0);
+  const zInCards = (C.cards_z ?? 0.77) - pd / 2 - m;   // inner edge (towards the table centre), mirrored for the opponent
+  // v1.20.0 result cell fitted to the (smaller) card: card + compact.result_margin (was card + 3.5 cm)
+  // v1.18.0 one card wide (the 3 stacks are back in the edge slot; only the chosen card comes here), at |z| = compact.result_z
+  const RZ = C.result_z ?? 0.32, RM = C.result_margin ?? 0.035, rpW = cs[0] + RM, rpD = cs[1] + RM;
+  // v1.19.0 a shallow cell: the played card is laid in it (no lift from 27 cm down) — the card is face down, nothing to hide
+  const rpFloor = +(top - (C.result_depth ?? 0.014)).toFixed(4);
+  // v1.20.0 (user "전광판 각도를 적절하게 기울여서 전체 테이블 시점으로 해도 잘 보이게" · "결과 확인 칸도 카드에 맞춰서 줄이고 전광판과의
+  //   여백도 최대한 줄여서"): the LED board's geometry is solved here (the slot's inner wall depends on it). Foot = the screen's
+  //   bottom edge at my cards' far edge on the slot floor; top = its rim's top edge, compact.led_gap_m in front of the result cell
+  //   (horizontally) and just under my seat's sight line to the result card's near edge — so the whole played card shows right
+  //   over the board. The lean follows from the foot and the top (the smaller the gap, the flatter the board).
+  const led = (() => {
+    const E = C.seat_eye || [0, 2.18, 2.17], RIM = 0.015, T = 0.013, gap = C.led_gap_m ?? 0.03;
+    const zFoot = (C.cards_z ?? 0.77) - cs[1] / 2 - 0.003, yLo = floorY + 0.004;
+    const zN = RZ + rpD / 2, zQ = RZ + cs[1] / 2 + 0.005, yQ = rpFloor + cs[2] + 0.001, k = (E[1] - yQ) / (E[2] - zQ);
+    const zT = zN + gap, yT = yQ + k * (zT - zQ) - 0.003;
+    const lean = Math.atan2(zFoot - zT, yT - yLo), hRim = Math.hypot(zFoot - zT, yT - yLo), h = hRim - RIM, cL = Math.cos(lean), sL = Math.sin(lean);
+    // the board's back (T behind the screen face) leaves the slot where it passes the felt top — the slot's inner wall goes there
+    const yBackTop = yLo + hRim * cL - T * sL;
+    const zCross = yBackTop > top ? zFoot - ((top - yLo + T * sL) / cL) * sL - T * cL : zT - T * cL;
+    const zIn = Math.max(zN + 0.008, zCross - 0.006);
+    return { lean, h, hRim, zFoot, yLo, zT, yT, gap, zIn, zN, felt_between_m: +(zIn - zN).toFixed(3) };
+  })();
+  const zIn = Math.min(zInCards, led.zIn);
+  log('BUILD', { step: 'led_geometry', lean_from_vertical_deg: +(led.lean * 180 / Math.PI).toFixed(1), screen_h_m: +led.h.toFixed(3), foot_z: +led.zFoot.toFixed(3), top_z: +led.zT.toFixed(3),
+    top_y: +led.yT.toFixed(3), result_cell_near_edge_z: +led.zN.toFixed(3), gap_to_result_cell_m: led.gap, slot_inner_wall_z: +zIn.toFixed(3), slot_inner_wall_was: +zInCards.toFixed(3),
+    felt_between_wall_and_cell_m: led.felt_between_m, result_cell_m: `${rpW.toFixed(3)}x${rpD.toFixed(3)}`, result_cell_was: `${(cs[0] + 0.035).toFixed(3)}x${(cs[1] + 0.035).toFixed(3)}` });
   const slots = [{ owner: 'player', side: 1 }, { owner: 'opponent', side: -1 }].map(o => ({ ...o, xa, xb, zIn }));
   const holes = [];
   // the shock-dial housing is flush with the felt (both tops at 0.85 → z-fighting patches): the felt gets a hole for it too
@@ -148,10 +179,7 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   const sc = layout.stake_control; void sc;
   // v1.16.0 result pits; floor hidden from the opponent's eye like the slot
   // v1.18.0 one card wide (the 3 stacks are back in the edge slot; only the chosen card comes here), at |z| = compact.result_z
-  const RZ = C.result_z ?? 0.32, rpW = cs[0] + 0.035, rpD = cs[1] + 0.035;
   for (const r of layout.result_slots || []) { r.position = [0, r.position[1], Math.sign(r.position[2]) * RZ]; r.size = [+rpW.toFixed(4), r.size[1], +rpD.toFixed(4)]; }
-  // v1.19.0 a shallow cell: the played card is laid in it (no lift from 27 cm down) — the card is face down, nothing to hide
-  const rpFloor = +(top - (C.result_depth ?? 0.014)).toFixed(4);
   const resultPits = (layout.result_slots || []).map(r => ({ owner: r.id.startsWith('player') ? 'player' : 'opponent', x: r.position[0], z: r.position[2], w: rpW, d: rpD, floorY: rpFloor }));
   for (const rp of resultPits) holes.push(pitPath(rp.x, rp.z, rp.w, rp.d, 0, 0));
   let feltNew = null, wood = null, railCut = [];
@@ -200,7 +228,7 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
     const inSlot = [];
     table.traverse(o => { if (!o.isMesh || !o.visible || o === feltNew || o === wood || KEEP.test(o.name) || /felt|table_slab|card_slot/.test(o.name)) return;
       o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
-      for (const sl of slots) if (b.max.y > floorY + 0.004 && b.min.y > floorY - 0.02 && b.min.x < sl.xb && b.max.x > sl.xa && (sl.side > 0 ? b.max.z > sl.zIn + 0.02 && b.min.z > sl.zIn : b.min.z < -sl.zIn - 0.02 && b.max.z < -sl.zIn)) { inSlot.push([o, b]); break; } });
+      for (const sl of slots) if (b.max.y > floorY + 0.004 && (b.min.y > floorY - 0.02 || /apron/.test(o.name)) && b.min.x < sl.xb && b.max.x > sl.xa && (sl.side > 0 ? b.max.z > sl.zIn + 0.02 && b.min.z > sl.zIn : b.min.z < -sl.zIn - 0.02 && b.max.z < -sl.zIn)) { inSlot.push([o, b]); break; } });
     for (const [o, b] of inSlot) {
       const keepL = new THREE.Plane(new THREE.Vector3(-1, 0, 0), xa), keepR = new THREE.Plane(new THREE.Vector3(1, 0, 0), -xb);
       const mats = (Array.isArray(o.material) ? o.material : [o.material]);
@@ -211,6 +239,12 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
       for (const x of [xa, xb]) {
         const cap = new THREE.Mesh(new THREE.BoxGeometry(0.003, b.max.y - b.min.y, b.max.z - b.min.z), mats[0]);
         cap.position.set(x, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2); cap.name = `card_slot_cap_${o.name}`; cap.castShadow = cap.receiveShadow = true; table.add(cap);
+      }
+      // v1.20.0 the front apron is cut in the slot too (its top stood over the cards moved to the edge); below the slot floor a
+      //   filler of the same wood closes the front
+      if (/apron/.test(o.name) && b.min.y < floorY - 0.005) {
+        const fill = new THREE.Mesh(new THREE.BoxGeometry(xb - xa, floorY - b.min.y, Math.max(0.004, b.max.z - b.min.z)), mats[0]);
+        fill.position.set((xa + xb) / 2, (floorY + b.min.y) / 2, (b.min.z + b.max.z) / 2); fill.name = `card_slot_apron_fill_${o.name}`; fill.receiveShadow = true; table.add(fill);
       }
       railCut.push(o.name);
     }
@@ -227,7 +261,7 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
     card_slot_m: `x ${xa.toFixed(3)}..${xb.toFixed(3)} z ${zIn.toFixed(3)}..edge`, slot_depth_m: +(top - floorY).toFixed(3), rail_split: railCut.join('/') || 'none', cards_z: C.cards_z, felt: feltNew ? 'code (notched)' : 'glb' });
   const dialOnLife = moveDialToLife(table, layout, log);   // v1.17.0
   bridgeDivider(table, log);   // v1.18.0
-  return { cardScale: CK, dialOnLife, pits, floorY: felt && slab ? floorY : top, S, dz: +(1.35 * (1 - S)).toFixed(4), slot: felt && slab ? { xa, xb, zIn } : null, resultPits: felt && slab ? resultPits : [] };   // v1.16.0 result pits   // v1.14.0 slot box (play.js turn LED on its inner wall)
+  return { cardScale: CK, dialOnLife, pits, floorY: felt && slab ? floorY : top, S, dz: +(1.35 * (1 - S)).toFixed(4), slot: felt && slab ? { xa, xb, zIn } : null, led: felt && slab ? led : null, resultPits: felt && slab ? resultPits : [] };   // v1.16.0 result pits   // v1.14.0 slot box (play.js turn LED on its inner wall)
 }
 
 // v1.17.0 (user "전기충격 조절기는 생명 전광판 중간에 놓자"): the whole shock control (housing, ⚡ number face, bezel, ticks, the dial

@@ -1,4 +1,5 @@
-// VERSION: v1.19.0 — 2026-12-08 — (no change of its own; the game version follows play.js / tablefit.js / post.js v1.19.0)
+// VERSION: v1.20.0 — 2026-12-08 — (no change of its own; the game version follows play.js / tablefit.js / arrange.js / rules.js v1.20.0)
+// v1.19.0 — 2026-12-08 — (no change of its own; the game version follows play.js / tablefit.js / post.js v1.19.0)
 // v1.18.0 — 2026-12-07 — (no change of its own; the game version follows play.js / tablefit.js v1.18.0)
 // v1.17.0 — 2026-12-07 — screens.setLifeGap from the table fit (dial on the life board) · actors.seatTarget (taser hold)
 // v1.16.0 — 2026-12-07 — opening: no [건너뛰기]; handle → door sounds; the mask's 3 lines (#intro-talk, typed, click =
@@ -61,7 +62,7 @@ import { makeSfx } from './sfx.js';
 import { makeCoin } from './coin.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.19.0';
+export const VERSION = 'v1.20.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;

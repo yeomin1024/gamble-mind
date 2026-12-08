@@ -1,4 +1,7 @@
-// VERSION: v1.19.0 — 2026-12-08 — result card laid in a shallow cell (no lift), LED board upright in the slot touching the cards,
+// VERSION: v1.20.0 — 2026-12-08 — cards ×0.78 at the table edge (apron cut), slot ±0.60, result cell = card + 1.2 cm, LED board
+//   1.18 m leaning back (lean solved from a 3 cm gap to the result cell), opponent board off, info on the whole board, ⚠ dial ≤ 2
+//   once per match
+// v1.19.0 — 2026-12-08 — result card laid in a shallow cell (no lift), LED board upright in the slot touching the cards,
 //   detector word fitted inside the rod (no glow, kept to the turn end), remote board hole, dial beside the life board, carved
 //   liners, red mark outline breathing, cheat point = red border / 1회용 = dashed
 // v1.18.0 — 2026-12-07 — cards back in the edge slot (× 0.85), one-card result pit, LED board standing between them (65°),
@@ -207,8 +210,13 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     const want = ['card', 'result', 'dial', 'shock', 'scream_op', 'scream_me', 'pickup'];
     ok(want.every(n => names.has(n)), 'sounds played (logged): ' + [...names].join(',') + ' · missing ' + want.filter(n => !names.has(n)).join(',')); }
   // v1.16.0 result pits · LED board · pick flow · detector word · polygraph colour · marks texture · lamp · recordings
-  ok(logs.some(l => /step=result_pits pits=2 size_m=0\.22x0\.32 .*depth_m=0\.014 kind=shallow cell/.test(l)) && logs.some(l => /step=cards_in_slot card_scale=0\.85 card_m=0\.187x0\.289 /.test(l)), 'v1.19.0 cards (× 0.85) in the edge slot · shallow one-card result cell');
-  ok(logs.some(l => /step=led_board where=upright in the card slot touching the far edge of the cards .*tilt_deg=90/.test(l)), 'v1.19.0 LED board upright in the slot, touching the cards');
+  ok(logs.some(l => /step=result_pits pits=2 size_m=0\.18x0\.28 .*depth_m=0\.014 kind=shallow cell/.test(l)) && logs.some(l => /step=cards_in_slot card_scale=0\.78 card_m=0\.172x0\.265 /.test(l)), 'v1.19.0 cards (× 0.85) in the edge slot · shallow one-card result cell');
+  ok(logs.some(l => /step=led_board where=leaning back in the card slot, the screen foot touching the far edge of the cards .*size_m=1\.180x0\.5\d\d .*fits_slot=true .*opponent_screen=off/.test(l)), 'v1.20.0 LED board 1.18 m wide leaning back in the slot, touching the cards, opponent screen off');
+  ok(logs.some(l => /step=led_geometry lean_from_vertical_deg=(6|7)\d\.\d .*gap_to_result_cell_m=0\.03 .*result_cell_m=0\.184x0\.277/.test(l)), 'v1.20.0 LED board lean solved from a 3 cm gap to the card-sized result cell');
+  ok(logs.some(l => /step=card_slot_inner_wall|step=table_compact .*card_slot_m=x -0\.600\.\.0\.600 /.test(l)) && logs.some(l => /rail_split=.*front_apron_slotL/.test(l)), 'v1.20.0 slot ±0.60 m, front apron cut (cards at the table edge)');
+  ok(logs.some(l => /step=card_hide_check .*visible_to_opponent=0/.test(l)), 'my cards still hidden from the opponent\'s eye');
+  { const r = await p.evaluate(() => { const g = __gm.game, f = g.debugInfo({ title: '테스트', body: '전광판 전체에 설명이 나오는지 확인하는 긴 문장입니다. 글씨는 들어가는 가장 큰 크기로 그려집니다.' }); g.debugInfo(null); return f; });
+    ok(r && r.font_px >= 12 && r.lines >= 2, 'v1.20.0 pointer info uses the whole LED board: ' + JSON.stringify(r)); }
   ok(logs.some(l => /step=card_to_result_cell seat=me .*then=stays \(no lift\)/.test(l)) && logs.some(l => /step=card_laid seat=me .*face=down where=result cell/.test(l)), 'v1.19.0 pick: the card is laid face down in the result cell (no lift)');
   ok(logs.some(l => /step=detector_word text=(CHEAT DETECTED|CLEAN) colour=#\w+ place=inside the rod .*text_axis=paddle length .*fits_inside=true/.test(l)), 'v1.19.0 detector: coloured English word inside the rod, along its length');
   ok(logs.some(l => /step=carved_liners floor=prop_dice_cup_leather\.jpg walls=iron_rust\.jpg/.test(l)) && logs.some(l => /step=carved_liner kind=floor .*loaded=true/.test(l)) && logs.some(l => /step=carved_liner kind=wall .*loaded=true/.test(l)), 'v1.19.0 carved parts lined with images (leather floor, rusted iron walls)');
@@ -228,6 +236,8 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok(logs.some(l => /step=lights_out screen=black/.test(l)) && logs.some(l => /step=lights_on/.test(l)), 'lights out = black screen, then back');
   ok(!logs.some(l => /why=taser: aim/.test(l)), 'taser: fired from the normal view (no aim view)');
   ok(logs.some(l => /step=map bang_at=object front centre/.test(l)), '「!」 at the object front centre');
+  ok(logs.some(l => /\[TOOL\].*kind=dial .*after=2 .*rule=max 2, once per match/.test(l)), 'v1.20.0 ⚠ dial: up to 2, once per match');
+  ok(!logs.some(l => /\[TOOL\].*kind=dial .*after=[3-5]/.test(l)), 'v1.20.0 ⚠ dial never above 2');
   ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
   console.log(`[TEST] e2e_play pass=${pass} fail=${fail} rounds=${rounds}`);
   fs.writeFileSync(`${OUT}/log.txt`, logs.join('\n'));

@@ -20,13 +20,13 @@
    "right_r2c3"
   ],
   "size": [
-   1.2,
+   1.02,
    0.025,
    0.48
   ],
   "material": "table wood (table_blockout.glb `wood` image)",
   "cell_size": [
-   0.36,
+   0.32,
    0.002,
    0.2
   ],
@@ -91,18 +91,43 @@
    0.43,
    1.0
   ],
-  "cards_z": 0.77,
+  "cards_z": 1.0,
   "pit_floor_y": 0.8,
   "notch_r": 0.045,
   "note": "v1.6.0 (user '테이블 세로 크기를 좀 줄여 아이템 물건, 상대 테이블 경계선 간 여백을 최소한으로 줄여'): table structure × 0.85 along z (2.7 → 2.295 m; felt edge ±1.033), item rows pulled in to |z| 0.30 / 0.79 (0.44-deep slots end 1 cm inside the felt edge, the board 0.48 deep ends at 1.03); card pits at |z| 0.77 between the left and right item groups; result spots and the dial unchanged.",
-  "cards_x_scale": 1.12,
-  "card_scale": 0.85,
+  "cards_x_scale": 0.746,
+  "card_scale": 0.78,
   "result_z": 0.19,
   "result_depth": 0.014,
   "liner_floor": "prop_dice_cup_leather.jpg",
   "liner_wall": "iron_rust.jpg",
   "liner_tile_m": 0.3,
+  "over_eye": [
+   0,
+   3.2,
+   1.4
+  ],
+  "note_v1_20": "v1.20.0 (user '전광판 각도를 적절하게 기울여서 전체 테이블 시점으로 해도 잘 보이게' · '카드 크기를 조금 줄이고 카드 여백을 최대한 줄이고 파인 부분 테이블 모서리도 없애서 카드 놓는 자리로 하고 아이템, 물건간 좌우 여백도 최대한 줄여서 전광판 최대한 크게해' · '결과 확인 칸도 카드에 맞춰서 줄이고 전광판과의 여백도 최대한 줄여서 적용해'): cards x0.78 (was 0.85), 1.5 cm apart (cards_x_scale 0.746, was 1.12), at the table edge (cards_z 1.0, was 0.77 — the front apron is cut in the slot); item columns |x| legacy_col_x -> col_x (0.64/1.04/1.44 -> 0.78/1.12/1.46, outlines x col_w_scale 0.889, board 1.2 -> 1.02 m, cells 0.36 -> 0.32); slot +-slot_half_w 0.60 (was +-0.418); result cell = card + result_margin 1.2 cm (was +3.5 cm); LED board solved in tablefit.js: foot at the cards' far edge on the slot floor, rim top led_gap_m in front of the result cell and just under the sight line from seat_eye to the result card -> lean and height follow; over_eye = whole-table camera at 16:9, only for the facing log",
   "note_v1_18": "v1.18.0 (user '카드랑 전광판 위치 변경 … 결과 카드 공간은 전광판, 카드 크기 조절해서 적절하게 마련해'): cards x0.85 (0.22x0.34 -> 0.187x0.289) back in the edge slot, a one-card result pit at |z| 0.19, the LED board stands between them",
-  "note_v1_19": "v1.19.0 (user '결과카드는 테이블 안쪽에서 올라오지 말고 예전처럼 그냥 테이블 결과카드 칸에 놓는걸로' · '파여 있는 부분도 적절한 텍스처 이미지 적용해 구분되도록'): result cell 1.4 cm deep (was 27 cm with a lift), the played card is laid in it; carved parts lined: floor = old oxblood leather (prop_dice_cup_leather), walls = rusted iron (iron_rust), 0.3 m tile"
+  "note_v1_19": "v1.19.0 (user '결과카드는 테이블 안쪽에서 올라오지 말고 예전처럼 그냥 테이블 결과카드 칸에 놓는걸로' · '파여 있는 부분도 적절한 텍스처 이미지 적용해 구분되도록'): result cell 1.4 cm deep (was 27 cm with a lift), the played card is laid in it; carved parts lined: floor = old oxblood leather (prop_dice_cup_leather), walls = rusted iron (iron_rust), 0.3 m tile",
+  "slot_half_w": 0.6,
+  "legacy_col_x": [
+   0.64,
+   1.04,
+   1.44
+  ],
+  "col_x": [
+   0.78,
+   1.12,
+   1.46
+  ],
+  "col_w_scale": 0.889,
+  "result_margin": 0.012,
+  "led_gap_m": 0.03,
+  "seat_eye": [
+   0,
+   2.18,
+   2.17
+  ]
  }
 }

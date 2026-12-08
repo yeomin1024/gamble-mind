@@ -1,4 +1,7 @@
-// VERSION: v1.6.0 — 2026-12-06 — compact rows (arr.compact: item rows pulled toward the centre for the shorter table), cells per
+// VERSION: v1.20.0 — 2026-12-08 — item columns packed toward the sides (user "아이템, 물건간 좌우 여백도 최대한 줄여서"): legacy |x|
+//   compact.legacy_col_x → compact.col_x (0.64/1.04/1.44 → 0.78/1.12/1.46), slot outlines × compact.col_w_scale (0.889) in x, board
+//   cells and wood follow (board 1.02 m, cells 0.32 m in the JSON)
+// v1.6.0 — 2026-12-06 — compact rows (arr.compact: item rows pulled toward the centre for the shorter table), cells per
 //   owner (board.cells_by_owner — my glass/bottle/lighter on the row near me), my board back on the row near me
 // v1.4.0 — 2026-12-06 — my board moves to the row near the table centre and my 3 right-hand items to the row near me
 //   (board.player_board_near_centre — user "내 물건도 큰 물건을 뒤쪽에": from my seat the low items are in front, the tall board
@@ -42,7 +45,11 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
   const board = arr.board, bh = board.size[1];
   // v1.6.0 compact table (data/table_arrangement.json compact): slot rows at |z| row_z instead of legacy_row_z (linear between them)
   const C = arr.compact, zmap = (z) => { if (!C) return z; const [a0, a1] = C.legacy_row_z, [b0, b1] = C.row_z, az = Math.abs(z); return Math.sign(z) * (b0 + (az - a0) * (b1 - b0) / (a1 - a0)); };
-  const P = (p) => [p[0], p[1], +zmap(p[2]).toFixed(4)];
+  // v1.20.0 columns packed toward the sides (compact.col_x replaces the legacy |x| columns legacy_col_x)
+  const LX = C?.legacy_col_x || [0.64, 1.04, 1.44], NX = C?.col_x || LX;
+  const xmap = (x) => { const ax = Math.abs(x); let i = LX.findIndex(v => Math.abs(v - ax) < 1e-3); if (i < 0) return x; return Math.sign(x) * NX[i]; };
+  const KX = C?.col_w_scale ?? 1;
+  const P = (p) => [+xmap(p[0]).toFixed(4), p[1], +zmap(p[2]).toFixed(4)];
   for (const owner of ['opponent', 'player']) {
     // plain slots keep their legacy position and markers
     const mir = owner === 'opponent' && arr.mirror_opponent !== false;
@@ -55,13 +62,13 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
     }
     // board cells: x of the replaced slots, two rows around the replaced row's centre
     const rep = board.replaces.map(k => byId[`${owner}_${legacyKey(k)}`]);
-    const cz = zmap(rep[0].position[2]), cx = rep.reduce((a, s) => a + s.position[0], 0) / rep.length;
+    const cz = zmap(rep[0].position[2]), cx = rep.reduce((a, s) => a + xmap(s.position[0]), 0) / rep.length;
     const cellsOf = board.cells_by_owner?.[owner] || board.cells;   // v1.6.0 the two boards can hold different cells
     for (const [key, prop] of Object.entries(cellsOf)) {
       const [, r, c] = key.match(/r(\d)c(\d)/).map(Number);
       slots.push({ id: `${owner}_board_${key}`, owner, group: `${owner}_board`, row: r, column: c,
         // v1.3.0 rows_seen_from_player: row 1 = farther from the player's eye on BOTH boards (tall objects there never hide the low ones)
-        position: [rep[c - 1].position[0], top + bh, cz + board.cell_rows_offset_z[r - 1] * (mir && !board.rows_seen_from_player ? -1 : 1)], size: board.cell_size, prop, base_y: top + bh, cell: true });
+        position: [xmap(rep[c - 1].position[0]), top + bh, cz + board.cell_rows_offset_z[r - 1] * (mir && !board.rows_seen_from_player ? -1 : 1)], size: board.cell_size, prop, base_y: top + bh, cell: true });
     }
     // wooden board + white cell lines (v0.8.0: no badge per cell — the cell's game state is drawn by play.js marks)
     const g = new THREE.Group(); g.name = `${owner}_board`; table.add(g);
@@ -84,6 +91,7 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
   for (const s of slots.filter(x => !x.cell)) for (const m of parts[s.legacy_id]?.markers || []) if (m.parent) {
     if (s.legacy_id !== s.id) m.name = s.id + m.name.slice(s.legacy_id.length);
     m.position.z += s.position[2] - s.legacy_position[2];   // v1.6.0 the outline moves with its (pulled-in) slot
+    m.position.x = s.position[0] + (m.position.x - s.legacy_position[0]) * KX; m.scale.x *= KX;   // v1.20.0 narrower, packed outline
   }
   // move GLB items to their new slot (polygraph: GLB form dropped, the hand-rest one is code-built)
   for (const s of slots) {

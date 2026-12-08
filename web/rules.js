@@ -1,4 +1,7 @@
-// VERSION: v1.15.0 — 2026-12-07 — ⚠ 리모컨(reset) only before any 속임수·딴짓 this turn (new refusal 'after_bluff'; 'after_cheat' gets its text)
+// VERSION: v1.20.0 — 2026-12-08 — ⚠ 전기충격 다이얼 (user "전기조절기는 2까지 딱 한번만 하도록 해"): DIAL [1, 5] → [1, 2] and each
+//   player may turn it up ONCE per match (dial_used; new refusal 'dial_once'); it only goes 1 → 2 (no lowering, no same value —
+//   'dial_floor'). Still back to 1 every round, still only during my own pick turn. The AI's raises are clamped to 2 already.
+// v1.15.0 — 2026-12-07 — ⚠ 리모컨(reset) only before any 속임수·딴짓 this turn (new refusal 'after_bluff'; 'after_cheat' gets its text)
 //   · ⚠ while my alarm rings 속임수·딴짓·1회용 make no 「!」 and do not end the alarm
 // v1.13.0 — 2026-12-07 — ⚠ two rule fixes found by tests/overlap.test.mjs (user 2026-12-07 "테이저건 쓰면 느낌표 뜬곳에
 //   탐지기가 안되는데 수정해 … 겹칠 경우의 수를 모두 계산해서 버그 확인하고 있으면 수정해"):
@@ -43,7 +46,8 @@
 //       경보 스위치 alarm_switch → 시선 끌기 attention  탐지 차단 스티커 block_sticker → 1곳 탐지 금지 sticker
 //       리모컨 remote → 포인트 리셋 reset
 //   * 1회용 속임수 (oneshot) has no item → (v0.10.0) a choice in the board-object menu instead
-//   * 생명력 2칸 걸기 → the shared 전기충격 다이얼: the loser of the round loses `dial` lives (1–5). Whoever is picking
+//   * 생명력 2칸 걸기 → the shared 전기충격 다이얼: the loser of the round loses `dial` lives (1–2; v1.20.0 each player may raise it
+//     to 2 once per match — was 1–5 any number of times). Whoever is picking
 //     may turn it during their own pick turn; it can only go up from the value it had when their turn started
 //     (정한 것 — otherwise the second player could always undo the first's raise). Back to 1 every round.
 //   * 탐지 차단 스티커 = one of my own board places cannot be exposed this round (web 탐지 차단 = the whole round)
@@ -78,7 +82,7 @@ export const RULES = {
   UNLIMITED: ['expose'],
   MAX_MARKS: 3, BLUFF_LIMIT_TURNS: 2, BLUFF_LIMIT_ALLOWED: 2,   // v1.11.0 taser: 2 turns, 2 actions in total (was 3 turns, 2 딴짓)
   // v1.11.0 actions the taser limit counts (속임수 · 딴짓 · item uses); 'dial', 'pick', judge 'pass' and turning the alarm off are free
-  TASER_COUNTS: ['cheat', 'attention', 'oneshot', 'bluff', 'block', 'bluff_limit', 'swap', 'magnify', 'reset', 'sticker'], DIAL: [1, 5], CAP: 80,   // v1.13.0 judge (detector / expose) not counted
+  TASER_COUNTS: ['cheat', 'attention', 'oneshot', 'bluff', 'block', 'bluff_limit', 'swap', 'magnify', 'reset', 'sticker'], DIAL: [1, 2], CAP: 80,   // v1.13.0 judge (detector / expose) not counted
   LEVELS: { low: '하', mid: '중', high: '상' },
   // once-per-match skills: side = first (defence, before my pick) · second (attack, before my pick) · judge (after a lost round as first)
   ONCE: { attention: 'second', oneshot: 'second', reset: 'second', sticker: 'second', block: 'first', bluff_limit: 'first', swap: 'first', magnify: 'first', detector: 'judge', expose: 'judge' },
@@ -153,7 +157,7 @@ export class GambleMatch {
     this.phase = Phase.IDLE; this.winner = -1; this.end_reason = ''; this.t = 0;
     this.left = {}; for (const k of Object.keys(RULES.ONCE)) this.left[k] = RULES.UNLIMITED.includes(k) ? [Infinity, Infinity] : [1, 1];
     this.point_found = [false, false]; this.bluff_limit = [null, null];
-    this.plan = [{}, {}]; this.events = []; this._cursor = 0; this.dial = 1;
+    this.plan = [{}, {}]; this.events = []; this._cursor = 0; this.dial = 1; this.dial_used = [false, false];   // v1.20.0 once per match
     this._reset_round();
   }
   _reset_round() {
@@ -225,8 +229,9 @@ export class GambleMatch {
         return '';
       case 'dial':
         if (!myPick) return 'my_pick_only';
+        if (this.dial_used[seat]) return 'dial_once';   // v1.20.0 once per match
         if (!(Number.isInteger(arg) && arg >= RULES.DIAL[0] && arg <= RULES.DIAL[1])) return 'bad_value';
-        if (arg < this.dial_floor) return 'dial_floor';
+        if (arg <= Math.max(this.dial_floor, this.dial)) return 'dial_floor';   // v1.20.0 up only (was: down to the turn's floor)
         return '';
       case 'block': case 'bluff_limit':
         if (seat !== this.first || this.phase !== Phase.FIRST_PICK || this.picked[seat] !== -1) return 'first_pick_only';
@@ -350,8 +355,8 @@ export class GambleMatch {
   _act(seat, kind, arg) {
     switch (kind) {
       case 'dial': {
-        const before = this.dial; this.dial = arg; this.dial_by = seat;
-        L('TOOL', { seat, kind, before, after: arg, floor: this.dial_floor, round: this.round_index + 1 });
+        const before = this.dial; this.dial = arg; this.dial_by = seat; this.dial_used[seat] = true;
+        L('TOOL', { seat, kind, before, after: arg, floor: this.dial_floor, round: this.round_index + 1, uses_left: 0, rule: 'max 2, once per match (v1.20)' });
         this._emit({ type: 'dial', seat, value: arg, before }); return { ok: true };
       }
       case 'block': this.left.block[seat] -= 1; this.blocked = true; L('TOOL', { seat, kind, item: 'signal_blocker' }); this._emit({ type: 'block', seat }); return { ok: true };
@@ -593,7 +598,7 @@ export class GambleMatch {
 // player-facing reason text for why_not codes (tooltips + notices)
 export const WHY_TEXT = {
   not_your_turn: '내 차례가 아닙니다', empty: '그 카드가 없습니다', same_as_swap: '바꿔치기로 정한 카드와 다른 종류를 내야 합니다',
-  my_pick_only: '내가 카드를 고르는(주사위를 굴리는) 차례에만', bad_value: '1~5 사이', dial_floor: '이번 판에 이미 올라간 숫자보다 낮출 수 없습니다',
+  my_pick_only: '내가 카드를 고르는(주사위를 굴리는) 차례에만', bad_value: '1~2 사이', dial_floor: '이미 2로 올라가 있습니다 (2까지만)', dial_once: '전기충격 다이얼은 경기당 한 번만 올릴 수 있습니다',
   first_pick_only: '내가 먼저 내는 차례, 카드 고르기(주사위 굴리기) 전에만', no_uses: '이미 썼습니다', done: '이번 판에 이미 했습니다',
   not_second: '내가 나중에 내는 차례에만', second_pick_only: '내가 나중에 내는 차례, 카드 고르기(주사위 굴리기) 전에만', blocked: '상대가 전파차단기로 속임수를 막았습니다',
   point_found: '속임수 포인트가 들켜서 속임수를 쓸 수 없습니다 (리모컨으로 리셋하면 다시 가능)', marks_full: '이번 차례 표시가 다 찼습니다 (최대 3곳)',

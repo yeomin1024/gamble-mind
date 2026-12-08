@@ -1,4 +1,5 @@
-// VERSION: v1.15.0 — 2026-12-07 — ⚠ the alarm keeps ringing through 속임수·딴짓 (no 「!」) · 리모컨 refused after a 속임수 or 딴짓 this turn
+// VERSION: v1.20.0 — 2026-12-08 — ⚠ dial: max 2, once per match per player, up only (section 5)
+// v1.15.0 — 2026-12-07 — ⚠ the alarm keeps ringing through 속임수·딴짓 (no 「!」) · 리모컨 refused after a 속임수 or 딴짓 this turn
 // v1.13.0 — 2026-12-07 — judge free under the taser · a clean-round point find does not void the round
 // v1.12.0 — 2026-12-07 — SPOTS has 6 places (+ 시계)
 // v1.11.0 — 2026-12-07 — taser = 2 turns, 2 actions in total (속임수·딴짓·items) · two-step 경보 스위치 (arm / unseen cheat / off)
@@ -82,10 +83,11 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
   m.pick_by(0, 2); m.act_by(1, 'bluff', 0); m.pick_by(1, 0); if (m.ask) ok(m.why_not(0, 'judge', 'spot:2') === 'already_found', 'found point cannot be exposed again'); else ok(true, 'found point (no ask this seed)'); }
 { const m = mk(12, { humanFirst: true, p1: 3 }); m.act_by(0, 'magnify', 1); m.pick_by(0, 0); ok(m.why_not(1, 'reset') === 'magnified', 'remote refused under the opponent magnifier'); }
 
-// 5. dial: damage = dial, raise only within the round
-{ const m = mk(7, { humanFirst: true }); ok(m.act_by(0, 'dial', 4).ok, 'dial 4'); ok(m.act_by(0, 'dial', 3).ok, 'own turn: can lower to floor'); m.pick_by(0, 1);
-  ok(m.why_not(1, 'dial', 2) === 'dial_floor', 'second cannot lower'); m.act_by(1, 'dial', 5); m.pick_by(1, 0); // paper beats rock: human wins
-  ok(m.hp[1] === 0 && m.is_over(), 'dial 5 → 5 lives'); }
+// 5. dial: damage = dial · v1.20.0 ⚠ max 2, each player raises it once per match, up only
+{ const m = mk(7, { humanFirst: true }); ok(m.why_not(0, 'dial', 3) === 'bad_value', 'v1.20 dial max 2'); ok(m.act_by(0, 'dial', 2).ok, 'dial 2');
+  ok(m.why_not(0, 'dial', 2) === 'dial_once', 'v1.20 once per match'); m.pick_by(0, 1);
+  ok(m.why_not(1, 'dial', 2) === 'dial_floor', 'second: already at 2'); ok(m.why_not(1, 'dial', 1) === 'dial_floor', 'second cannot lower'); m.pick_by(1, 0); // paper beats rock: human wins
+  ok(m.hp[1] === m.cfg.hp - 2 && m.dial_used[0] && !m.dial_used[1], 'dial 2 → 2 lives, only my use spent'); }
 // 6. swap: real card must differ from the shown one
 { const m = mk(8, { humanFirst: true }); ok(m.swap_by(0, 0).ok, 'swap set rock'); ok(m.why_not(0, 'pick', 0) === 'same_as_swap', 'shown must differ'); m.pick_by(0, 2);
   m.act_by(1, 'cheat'); ok(m.info === 2, 'opponent peeks the shown card'); m.pick_by(1, 0); ok(m.swapped && m.picked[0] === 0 && m.shown === 2, 'reveal uses the real card'); }
