@@ -1796,7 +1796,7 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
     log('GAME', { step: 'shock_stage', seat: me ? 'me' : 'opponent', dmg, hits, helmet: !!H, face: !!FACE });
     if (!me && FACE) { FACE.setExpr({ dread: 1 }, 2.2); await sleep(0.7); }
     if (H && me) {   // I look up at it coming down from the ceiling, then it drops over my head and my view comes back down
-      const eye = cam.position.clone(); log('GAME', { step: 'helmet', seat: loser, action: 'lower', hits, view: 'look up' });
+      const eye = MY_EYE.clone(); log('GAME', { step: 'helmet', seat: loser, action: 'lower', hits, view: 'look up' });   // v1.21.0 the seat eye (was cam.position — wrong right after a bell / zoom view)
       // v1.21.0 fix (user "내가 올려다 볼때 전기모자가 가끔 보이지 않는 버그"): the look-up aimed at a fixed point 48.6° up while the
       //   hanging helmet is ≈87° up, straight over my eye — outside the 70° view (top edge 83.6°) until it had come part way down
       //   (and never with the eye leaning forward). Now the view tracks the helmet itself every frame, aimed 8° short of vertical
@@ -1804,9 +1804,15 @@ export function makeGame({ sfx = null, W, layout, arrangement, screens, stake, c
       const aimAt = () => { const hp = H.hat.getWorldPosition(V3(0, 0, 0)), dy = Math.max(0.05, hp.y - eye.y), maxZ = eye.z - dy * Math.tan(THREE.MathUtils.degToRad(8));
         return V3(hp.x, hp.y, Math.min(hp.z, maxZ)); };
       const inView = () => { const hp = H.hat.getWorldPosition(V3(0, 0, 0)), a = aimAt(); return +THREE.MathUtils.radToDeg(a.clone().sub(eye).angleTo(hp.clone().sub(eye))).toFixed(1); };
-      focusOn(eye, aimAt(), 70, 'my helmet coming down');
-      log('GAME', { step: 'helmet_lookup', aim: 'tracks the helmet', helmet_off_centre_deg: inView(), half_vfov_deg: 35, visible: inView() < 33, was: 'fixed aim 48.6° up (helmet 87° up = out of view)' });
-      await tween(1.5, k => { H.set(k * 0.72); if (focus) focus.target = aimAt().toArray(); }, k => k); focusOff();
+      // v1.21.0 the helmet hangs a little BEHIND the eye (over 90° up) — the aim can't reach it, so the view also widens just enough
+      //   to hold it (70° → up to 95°) and narrows back to 70° as it comes down; checked on the real camera every step (in_view_steps)
+      const fovFor = () => THREE.MathUtils.clamp(2 * (inView() + 6), 70, 95);
+      const off0 = inView(), fov0 = fovFor(); focusOn(eye, aimAt(), fov0, 'my helmet coming down');
+      let seen = 0, steps = 0, first = '-'; const ndc = V3(0, 0, 0);
+      await tween(1.5, k => { H.set(k * 0.72); if (focus) { focus.target = aimAt().toArray(); focus.fov = fovFor(); }
+        if (k > 0.45) { steps++; H.hat.getWorldPosition(ndc).project(cam); if (Math.abs(ndc.x) < 1 && Math.abs(ndc.y) < 1 && ndc.z < 1) seen++; if (steps === 1) first = `${ndc.x.toFixed(2)},${ndc.y.toFixed(2)},${ndc.z.toFixed(3)}`; } }, k => k);
+      log('GAME', { step: 'helmet_lookup', aim: 'tracks the helmet', helmet_off_centre_deg: off0, fov_start: +fov0.toFixed(1), fov_end: +fovFor().toFixed(1), in_view_steps: `${seen}/${steps}`, first_ndc: first, cam_fov: +cam.fov.toFixed(1), visible: steps > 0 && seen === steps, was: 'fixed aim 48.6° up, fov 70 (helmet over 87° up = out of view)' });
+      focusOff();
       await tween(0.45, k => H.set(0.72 + k * 0.28), k => k * k); H.thud?.(); shake = Math.max(shake, 0.45);
     } else if (H) { log('GAME', { step: 'helmet', seat: loser, action: 'lower', hits }); await tween(0.8, k => H.set(k), k => k * k); H.thud?.(); }
     if (me) shake = Math.max(shake, 0.25);

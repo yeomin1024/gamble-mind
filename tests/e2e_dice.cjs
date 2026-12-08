@@ -54,7 +54,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok((await p.textContent('#tip b')) === '내 주사위 통', 'tooltip on my cup');
   // 합선기: fake strong, then roll
   await click(item('short_circuiter')); await p.waitForTimeout(200);
-  ok(await p.evaluate(() => (__gm.game.ledUi || '').includes('강하게 6·6')), 'v1.21.0 fake choice buttons on the LED board'); ok(await ledClick('fake_strong'), 'v1.21.0 LED board click: 강하게 6·6');
+  ok(await p.evaluate(() => JSON.stringify(__gm.game.ledUi || {}).includes('강하게 6·6')), 'v1.21.0 fake choice buttons on the LED board'); ok(await ledClick('fake_strong'), 'v1.21.0 LED board click: 강하게 6·6');
   ok(await p.evaluate(() => __gm.game.match.swap_to === 'strong'), 'fake = 6·6 set');
   await idle(() => !__gm.game.busy, 30000);
   await click(myCup);
