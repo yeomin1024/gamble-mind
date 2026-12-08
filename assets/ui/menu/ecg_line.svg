@@ -2,7 +2,7 @@
   <defs>
 
 </defs>
-  <path d="M0 49H82l7 5 8-7 8 2h35l8 6 8-12 8-29 10 62 10-33 8 6h108l7 4 6-10 8 6h8l9-36 11 62 8-33 8 7h143" fill="none" stroke="#238f38" stroke-width="9" opacity=".16" stroke-linejoin="round"/>
-  <path d="M0 49H82l7 5 8-7 8 2h35l8 6 8-12 8-29 10 62 10-33 8 6h108l7 4 6-10 8 6h8l9-36 11 62 8-33 8 7h143" fill="none" stroke="#42e568" stroke-width="4" opacity=".34" stroke-linejoin="round"/>
-  <path d="M0 49H82l7 5 8-7 8 2h35l8 6 8-12 8-29 10 62 10-33 8 6h108l7 4 6-10 8 6h8l9-36 11 62 8-33 8 7h143" fill="none" stroke="#a2ff8d" stroke-width="1.55" stroke-linejoin="round"/>
+  <path d="M0 53H57l5 2 5-4 7 2h70l6 5 6-12 6-35 8 64 10-33 8 11h90l6-5 7 5h44l6 4 4-10 8-33 8 58 10-29 7 10h138" fill="none" stroke="#276c31" stroke-width="10" opacity=".26" stroke-linejoin="round"/>
+  <path d="M0 53H57l5 2 5-4 7 2h70l6 5 6-12 6-35 8 64 10-33 8 11h90l6-5 7 5h44l6 4 4-10 8-33 8 58 10-29 7 10h138" fill="none" stroke="#54d85e" stroke-width="4.2" opacity=".4" stroke-linejoin="round"/>
+  <path d="M0 53H57l5 2 5-4 7 2h70l6 5 6-12 6-35 8 64 10-33 8 11h90l6-5 7 5h44l6 4 4-10 8-33 8 58 10-29 7 10h138" fill="none" stroke="#b2ffa8" stroke-width="1.75" stroke-linejoin="round"/>
 </svg>

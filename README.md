@@ -31,7 +31,7 @@
 | `data/materials.json` | 재질 시작값과 제작 메모 |
 | `assets/models/` | Blender 원본 + 테이블/방/유리잔/라이터/팔찌 GLB 블록아웃 |
 | `assets/ui/` | 손 그림, 카드 앞뒷면, 검사 상태, CRT 목업 SVG/PNG |
-| `assets/ui/menu/` | 최종 메뉴 부품 SVG·투명 2배 PNG, [자산 목록과 9-slice 여백](docs/MENU_ASSETS.md), [화면 기준 JPG 5장](assets/reference/final/ui/) |
+| `assets/ui/menu/` | 메뉴 부품 SVG·투명 2배 PNG, [감옥 도박장 배경 5장](assets/ui/menu/backgrounds/), [자산 목록과 9-slice 여백](docs/MENU_ASSETS.md), [화면 기준 JPG 5장](assets/reference/final/ui/) |
 | `tools/` | 좌표·설계도·모델 재생성 및 검증 스크립트 |
 | `docs/` | 모델·재질·조명·Godot·게임 계약·검수·자산 목록 |
 
