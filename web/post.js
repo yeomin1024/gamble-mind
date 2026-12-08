@@ -1,4 +1,7 @@
-// VERSION: v1.13.0 — 2026-12-07 — outline brightness (uGain, outlineGain(v) 0–1.5, default 0.6) and a softer breath 0.3 → 1 (user 2026-12-07
+// VERSION: v1.19.0 — 2026-12-08 — red can breathe like blue (outline({ …, redPulse: true }) — user "빨간 테두리 깜박이는건 파란 테두리
+//   서서히 깜박이는 거랑 동일하게 해 색을 더 잘보이는 빨간색으로"): uK.z = the same 1.6 s breath while redPulse, steady 1 otherwise;
+//   red = vivid #ff1a0f (was 1.0,0.16,0.1) with rim ×1.7 and halo ×1.6 of the shared gain so it reads as strongly as the blue
+// v1.13.0 — 2026-12-07 — outline brightness (uGain, outlineGain(v) 0–1.5, default 0.6) and a softer breath 0.3 → 1 (user 2026-12-07
 //   "까박이는건 너무 밝게하지마(밝기 조정도 넣어봐)"): rim mix C×1.0 (was ×1.25), halo ×0.4 (was 0.55)
 // v1.11.0 — 2026-12-07 — outlines in three colours that breathe slowly: blue = can be chosen now, yellow = in use,
 //   red = chosen (user 2026-12-07 "하얀선 표시로 하지말고 테두리 파란색(커서 올려놓을 때 효과)으로 서서히 깜박이는 느낌으로 표시해 …
@@ -51,12 +54,12 @@ void main() {
       near = max(near, texture2D(tMask, vUv + d * px * 2.5).rgb);
       far = max(far, texture2D(tMask, vUv + d * px * 6.0).rgb); }
     vec3 rim = clamp(near - m0, 0.0, 1.0), halo = clamp(far - m0, 0.0, 1.0) * 0.45;
-    vec3 C[3]; C[0] = vec3(0.22, 0.62, 1.0); C[1] = vec3(1.0, 0.78, 0.1); C[2] = vec3(1.0, 0.16, 0.1);
+    vec3 C[3]; C[0] = vec3(0.22, 0.62, 1.0); C[1] = vec3(1.0, 0.78, 0.1); C[2] = vec3(1.0, 0.10, 0.06);
     for (int j = 0; j < 3; j++) { float k = j == 0 ? uK.x : j == 1 ? uK.y : uK.z; float r = j == 0 ? rim.x : j == 1 ? rim.y : rim.z;
       float h = j == 0 ? halo.x : j == 1 ? halo.y : halo.z; float i0 = j == 0 ? m0.x : j == 1 ? m0.y : m0.z;
-      k *= uGain;
-      col = mix(col, C[j], clamp(r * 0.9 * k, 0.0, 1.0));
-      col += C[j] * (h * 0.4 + i0 * 0.05) * k; }
+      k *= uGain; float rb = j == 2 ? 1.7 : 1.0, hb = j == 2 ? 1.6 : 1.0;   // v1.19.0 red reads as strongly as blue
+      col = mix(col, C[j], clamp(r * 0.9 * k * rb, 0.0, 1.0));
+      col += C[j] * (h * 0.4 * hb + i0 * 0.05) * k; }
   }
   gl_FragColor = linearToOutputTexel(vec4(clamp(col, 0.0, 1.0), 1.0));
 }`;
@@ -66,7 +69,7 @@ export function makeHorrorFilter(renderer, { samples = 4, log } = {}) {
   const maskRT = new THREE.WebGLRenderTarget(2, 2);
   const LAYERS = { blue: 7, yellow: 6, red: 5 }, CH = { blue: '#ff0000', yellow: '#00ff00', red: '#0000ff' };
   const maskMats = Object.fromEntries(Object.keys(LAYERS).map(k => [k, new THREE.MeshBasicMaterial({ color: CH[k], fog: false, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false })]));
-  const groups = { blue: [], yellow: [], red: [] };
+  const groups = { blue: [], yellow: [], red: [] }; let redPulse = false;   // v1.19.0
   const setGroup = (k, list) => { for (const o of groups[k]) o.layers.disable(LAYERS[k]); groups[k] = list ? list.filter(o => o.isMesh) : []; for (const o of groups[k]) o.layers.enable(LAYERS[k]); };
   const any = () => groups.blue.length + groups.yellow.length + groups.red.length;
   const mat = new THREE.ShaderMaterial({
@@ -88,7 +91,8 @@ export function makeHorrorFilter(renderer, { samples = 4, log } = {}) {
     /** meshes to outline in blue (null = none) — the old hover API, = outline({ blue }) */
     highlight(list) { setGroup('blue', list); },
     /** v1.11.0 { blue, yellow, red }: mesh lists (null / missing = none) */
-    outline(g) { for (const k of Object.keys(LAYERS)) setGroup(k, g?.[k] || null); },
+    outline(g) { for (const k of Object.keys(LAYERS)) setGroup(k, g?.[k] || null); redPulse = !!g?.redPulse; },
+    get redPulse() { return redPulse; },
     /** v1.13.0 outline brightness 0 … 1.5 (0.6 = default, was ≈ 1.25 before) */
     outlineGain(v) { const g = Math.max(0, Math.min(1.5, +v || 0)); mat.uniforms.uGain.value = g; log?.('FILTER', { action: 'outline_gain', gain: +g.toFixed(2), percent: Math.round(g / 0.6 * 100) }); return g; },
     get gain() { return mat.uniforms.uGain.value; },
@@ -107,7 +111,7 @@ export function makeHorrorFilter(renderer, { samples = 4, log } = {}) {
         renderer.autoClear = ac;
         scene.background = bg; scene.overrideMaterial = ov; cam.layers.mask = lm; renderer.shadowMap.autoUpdate = sm; renderer.setClearAlpha(cc);
         const breath = 0.3 + 0.7 * (0.5 - 0.5 * Math.cos(Math.PI * t / 0.8));   // slow (1.6 s), never a hard blink · v1.13.0 floor 0.3 (was 0.15) so it never fully vanishes
-        mat.uniforms.uK.value.set(groups.blue.length ? breath : 0, groups.yellow.length ? breath : 0, groups.red.length ? 1 : 0);
+        mat.uniforms.uK.value.set(groups.blue.length ? breath : 0, groups.yellow.length ? breath : 0, groups.red.length ? (redPulse ? breath : 1) : 0);
         mat.uniforms.uHl.value = 1;
       } else mat.uniforms.uHl.value = 0;
       renderer.setRenderTarget(rt); renderer.render(scene, cam);

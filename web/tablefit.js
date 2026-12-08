@@ -1,4 +1,11 @@
-// VERSION: v1.18.0 — 2026-12-07 — (user "카드랑 전광판 위치 변경하고 전광판을 각도를 세우고 크기는 줄이자 결과 카드 놓을 공간
+// VERSION: v1.19.0 — 2026-12-08 — (user "결과카드는 테이블 안쪽에서 올라오지 말고 예전처럼 그냥 테이블 결과카드 칸에 놓는걸로 하자 /
+//   전기 충격 조절기는 현재 위치에서 왼쪽으로 살짝 빼서 생명 전광판면이랑 닿아있게 하자 / 파여 있는 부분도 적절한 텍스처 이미지 적용해
+//   구분되도록"): the result pit is a shallow CELL (compact.result_depth 1.4 cm, was 27 cm computed from the opponent's eye — only the
+//   face-down played card lies there now, nothing to hide) without its under-lip lamp; every carved part is lined with images: floors =
+//   old oxblood leather (compact.liner_floor), walls = rusted iron (compact.liner_wall), tiled every compact.liner_tile_m — the card
+//   slot gets wall liners too (it showed the wood layer's cut); the shock control leaves the life board's top: it stands on the felt
+//   just left of the board, its right side against the board housing's inner side (same height, same scale)
+// v1.18.0 — 2026-12-07 — (user "카드랑 전광판 위치 변경하고 전광판을 각도를 세우고 크기는 줄이자 결과 카드 놓을 공간
 //   마련해야하니까 / 결과 카드 공간은 전광판, 카드 크기 조절해서 적절하게 마련해 / 상대, 나 경계 나무선 끊어져 있으니 다시 잇고 /
 //   전기충격 조절기 세로로하지말고 가로로해"): cards × compact.card_scale (0.85) — the edge slot is sized for them again (the cards
 //   go back there); the RESULT PIT holds ONE card now (card + 3.5 cm, at |z| compact.result_z = 0.19, was 3 cards wide at 0.32) and
@@ -34,6 +41,17 @@ import * as THREE from 'three';
 import { stripUV } from './lines.js';
 
 const KEEP = /^(player|opponent)_|^stake_|^dice|_result/;
+
+// v1.19.0 carved-part liners: one shared image material per kind, UVs scaled per plane to a fixed tile size in metres
+const TL = new THREE.TextureLoader(), linerMats = {};
+function linerMat(kind, file, tint, rough, log) {
+  if (linerMats[kind]) return linerMats[kind];
+  const t = TL.load('assets/textures/' + file, () => log('TEXTURE', { step: 'carved_liner', kind, file, loaded: true }), undefined,
+    () => log('TEXTURE', { step: 'carved_liner', kind, file, loaded: false, next: 'check assets/textures — the plane keeps its tint colour' }, 'WARNING'));
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return (linerMats[kind] = new THREE.MeshStandardMaterial({ map: t, color: tint, roughness: rough, metalness: kind === 'wall' ? 0.35 : 0, side: kind === 'wall' ? THREE.DoubleSide : THREE.FrontSide, name: 'carved_' + kind }));
+}
+function tiled(geo, w, h, T) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / T, uv.getY(i) * h / T); uv.needsUpdate = true; return geo; }
 
 /** world-space z squash of one mesh (geometry baked; the mesh then has a world-identity transform) */
 function bakeSquash(o, M, S, ySquash) {
@@ -131,10 +149,9 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
   // v1.16.0 result pits; floor hidden from the opponent's eye like the slot
   // v1.18.0 one card wide (the 3 stacks are back in the edge slot; only the chosen card comes here), at |z| = compact.result_z
   const RZ = C.result_z ?? 0.32, rpW = cs[0] + 0.035, rpD = cs[1] + 0.035;
-  const rpNear = RZ - rpD / 2, rpFarCard = RZ + cs[1] / 2;   // |z| (mirrored for the opponent): lip nearest the centre, far card end
   for (const r of layout.result_slots || []) { r.position = [0, r.position[1], Math.sign(r.position[2]) * RZ]; r.size = [+rpW.toFixed(4), r.size[1], +rpD.toFixed(4)]; }
-  const rpSlope = (E[1] - top) / (rpNear - E[2]), rpLine = top - rpSlope * (rpFarCard - rpNear);
-  const rpFloor = +(rpLine - stackH - (C.hide_margin ?? 0.012)).toFixed(4);
+  // v1.19.0 a shallow cell: the played card is laid in it (no lift from 27 cm down) — the card is face down, nothing to hide
+  const rpFloor = +(top - (C.result_depth ?? 0.014)).toFixed(4);
   const resultPits = (layout.result_slots || []).map(r => ({ owner: r.id.startsWith('player') ? 'player' : 'opponent', x: r.position[0], z: r.position[2], w: rpW, d: rpD, floorY: rpFloor }));
   for (const rp of resultPits) holes.push(pitPath(rp.x, rp.z, rp.w, rp.d, 0, 0));
   let feltNew = null, wood = null, railCut = [];
@@ -147,27 +164,38 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
     felt.visible = false; felt.name = 'felt_glb_hidden';
     table.add(feltNew, wood);
     // slot floor: darker worn wood under the cards, so the cut reads as carved
-    for (const sl of slots) {
-      const zOut = sb.max.z, d = zOut - sl.zIn;
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(sl.xb - sl.xa, d), new THREE.MeshStandardMaterial({ color: '#1a120c', roughness: 0.95 }));
-      f.rotation.x = -Math.PI / 2; f.position.set((sl.xa + sl.xb) / 2, floorY + 0.0006, sl.side * (sl.zIn + d / 2)); f.name = `card_slot_floor_${sl.owner}`; f.receiveShadow = true; table.add(f);
-    }
+    const slotLiner = [];   // filled below once the liner materials exist
     // v1.16.0 result pit liners + dice lids + hide the old painted outlines
-    const feltTop = fb.max.y, linerF = new THREE.MeshStandardMaterial({ color: '#2a1d12', roughness: 0.95 }), linerW = new THREE.MeshStandardMaterial({ color: '#2e2015', roughness: 0.9, side: THREE.DoubleSide });
+    // v1.19.0 liners with images (were flat #2a1d12 / #2e2015 / #1a120c): leather floor, rusted iron walls
+    const T = C.liner_tile_m ?? 0.3, linerF = linerMat('floor', C.liner_floor || 'prop_dice_cup_leather.jpg', '#c9b2a6', 0.85, log), linerW = linerMat('wall', C.liner_wall || 'iron_rust.jpg', '#a8978a', 0.8, log);
+    const feltTop = fb.max.y;
     for (const rp of resultPits) {
       const g = new THREE.Group(); g.name = `result_pit_${rp.owner}`; table.add(g);
-      const fl = new THREE.Mesh(new THREE.PlaneGeometry(rp.w, rp.d), linerF); fl.rotation.x = -Math.PI / 2; fl.position.set(rp.x, rp.floorY, rp.z); fl.name = `result_pit_floor_${rp.owner}`; fl.receiveShadow = true; g.add(fl);
+      const fl = new THREE.Mesh(tiled(new THREE.PlaneGeometry(rp.w, rp.d), rp.w, rp.d, T), linerF); fl.rotation.x = -Math.PI / 2; fl.position.set(rp.x, rp.floorY, rp.z); fl.name = `result_pit_floor_${rp.owner}`; fl.receiveShadow = true; g.add(fl);
       const h = feltTop - rp.floorY;
       for (const [w, px, pz, ry] of [[rp.w, rp.x, rp.z - rp.d / 2, 0], [rp.w, rp.x, rp.z + rp.d / 2, Math.PI], [rp.d, rp.x - rp.w / 2, rp.z, Math.PI / 2], [rp.d, rp.x + rp.w / 2, rp.z, -Math.PI / 2]]) {
-        const wl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), linerW); wl.position.set(px, rp.floorY + h / 2, pz); wl.rotation.y = ry; wl.name = `result_pit_wall_${rp.owner}`; wl.receiveShadow = true; g.add(wl); }
+        const wl = new THREE.Mesh(tiled(new THREE.PlaneGeometry(w, h), w, h, T), linerW); wl.position.set(px, rp.floorY + h / 2, pz); wl.rotation.y = ry; wl.name = `result_pit_wall_${rp.owner}`; wl.receiveShadow = true; g.add(wl); }
       const lid = new THREE.Mesh(new THREE.BoxGeometry(rp.w + 0.004, 0.008, rp.d + 0.004), felt.material); lid.position.set(rp.x, feltTop - 0.004, rp.z); lid.name = `result_pit_lid_${rp.owner}`; lid.visible = false; lid.receiveShadow = true; table.add(lid);
       // a small warm lamp hidden under the lip lights the cards on the dark floor (the room lamp cannot reach 29 cm down)
-      const lamp = new THREE.PointLight('#ffd6a0', rp.owner === 'player' ? 0.55 : 0.3, 0.7, 1.6); lamp.position.set(rp.x, rp.floorY + 0.17, rp.z + (rp.owner === 'player' ? -0.1 : 0.1)); lamp.name = `result_pit_lamp_${rp.owner}`; g.add(lamp);
-      rp.group = g; rp.lid = lid; rp.lamp = lamp;
+      // v1.19.0 no lamp under the lip any more (the cell is 1.4 cm deep, the room lamp lights it)
+      rp.group = g; rp.lid = lid; rp.lamp = null;
     }
+    // v1.19.0 the card slot: leather floor + rusted iron on its 3 cut walls (inner wall at zIn, the two sides) — slightly inside the cut
+    for (const sl of slots) {
+      const zOut = sb.max.z, d = zOut - sl.zIn, wS = sl.xb - sl.xa, hS = feltTop - floorY, e = 0.0015;
+      const f = new THREE.Mesh(tiled(new THREE.PlaneGeometry(wS, d), wS, d, T), linerF);
+      f.rotation.x = -Math.PI / 2; f.position.set((sl.xa + sl.xb) / 2, floorY + 0.0006, sl.side * (sl.zIn + d / 2)); f.name = `card_slot_floor_${sl.owner}`; f.receiveShadow = true; table.add(f);
+      const inner = new THREE.Mesh(tiled(new THREE.PlaneGeometry(wS, hS), wS, hS, T), linerW); inner.position.set((sl.xa + sl.xb) / 2, floorY + hS / 2, sl.side * (sl.zIn + e)); inner.rotation.y = sl.side > 0 ? 0 : Math.PI;
+      inner.name = `card_slot_wall_${sl.owner}`; inner.receiveShadow = true; table.add(inner); slotLiner.push(inner);
+      for (const [x, ry] of [[sl.xa + e, Math.PI / 2], [sl.xb - e, -Math.PI / 2]]) {
+        const sw = new THREE.Mesh(tiled(new THREE.PlaneGeometry(d, hS), d, hS, T), linerW); sw.position.set(x, floorY + hS / 2, sl.side * (sl.zIn + d / 2)); sw.rotation.y = ry;
+        sw.name = `card_slot_wall_${sl.owner}`; sw.receiveShadow = true; table.add(sw); slotLiner.push(sw); }
+    }
+    log('TEXTURE', { step: 'carved_liners', floor: C.liner_floor || 'prop_dice_cup_leather.jpg', walls: C.liner_wall || 'iron_rust.jpg', tile_m: T,
+      planes: `slot floor 2 + slot walls ${slotLiner.length} + result floor ${resultPits.length} + result walls ${resultPits.length * 4}`, was: 'flat dark colours #1a120c / #2a1d12 / #2e2015' });
     let paintHidden = 0; table.traverse(o => { if (o.isMesh && /_result_paint/.test(o.name)) { o.visible = false; paintHidden++; } });
     log('BUILD', { step: 'result_pits', pits: resultPits.length, size_m: `${rpW.toFixed(2)}x${rpD.toFixed(2)}`, floor_y: rpFloor, depth_m: +(top - rpFloor).toFixed(3),
-      why: `opponent eye ${E.join(',')} over the lip |z|=${rpNear.toFixed(2)} passes y=${rpLine.toFixed(3)} at the far card end`, old_outlines_hidden: paintHidden });
+      kind: 'shallow cell, the card is laid in it', was: 'v1.18 27 cm pit (floor 0.577) + lift', lamp: 'none', old_outlines_hidden: paintHidden });
     // everything else standing above the slot floor inside the slot (the end rails + their trim): split in two by clipping
     const inSlot = [];
     table.traverse(o => { if (!o.isMesh || !o.visible || o === feltNew || o === wood || KEEP.test(o.name) || /felt|table_slab|card_slot/.test(o.name)) return;
@@ -210,6 +238,7 @@ export function compactTable({ table, layout, arr, log, lineKit = null }) {
 function moveDialToLife(table, layout, log) {
   const scr = []; table.traverse(o => { if (o.isMesh && o.name === 'life_screen') scr.push(o); });
   const parts = table.children.filter(o => /^stake_/.test(o.name));
+  const top = layout.table.top_y;   // v1.19.0 felt top (the dial stands on the felt now)
   if (!scr.length || !parts.length) { log('BUILD', { step: 'dial_on_life_board', result: 'skipped', life_screen: scr.length, stake_parts: parts.length, next: 'dial stays at the table centre' }, 'WARNING'); return null; }
   table.updateMatrixWorld(true);
   const sb = new THREE.Box3(); for (const o of scr) sb.expandByObject(o);
@@ -224,15 +253,21 @@ function moveDialToLife(table, layout, log) {
   }
   // v1.18.0 (user "전기충격 조절기 세로로하지말고 가로로해"): no −90° turn — the long side runs left-right (⚡ face left, knob right),
   //   scaled so it spans the board's width + 5 cm on each side (was turned along the board, 0.23 × 0.52 m)
-  const width = sb.max.x - sb.min.x, K = Math.min(1, (width + 0.1) / sc.size[0]);
-  g.rotation.y = 0; g.scale.setScalar(K);
-  g.position.set((sb.min.x + sb.max.x) / 2, sc.position[1], (sb.min.z + sb.max.z) / 2); g.updateMatrixWorld(true);
-  const gb = new THREE.Box3().setFromObject(g); g.position.y += sb.max.y + 0.0015 - gb.min.y; g.updateMatrixWorld(true);
+  const width = sb.max.x - sb.min.x;
+  const K = Math.min(1, (width + 0.1) / sc.size[0]);
+  // v1.19.0 (user "전기 충격 조절기는 현재 위치에서 왼쪽으로 살짝 빼서 생명 전광판면이랑 닿아있게 하자"): off the board's top, onto the
+  //   felt just left of it — its right side against the board housing's inner (left) side, bottom on the felt, same scale as v1.18
+  const hb = new THREE.Box3(); table.traverse(o => { if (o.isMesh && o.name === 'life_housing') hb.expandByObject(o); });
+  const sideX = hb.isEmpty() ? sb.min.x : hb.min.x;
+  g.rotation.y = 0; g.scale.setScalar(K); g.position.set(0, sc.position[1], (sb.min.z + sb.max.z) / 2); g.updateMatrixWorld(true);
+  const gb = new THREE.Box3().setFromObject(g);
+  g.position.x += sideX - gb.max.x; g.position.y += top + 0.0015 - gb.min.y; g.updateMatrixWorld(true);
   const fb = new THREE.Box3().setFromObject(g), len = sb.max.z - sb.min.z;
-  const gapFrac = Math.min(0.5, (fb.max.z - fb.min.z + 0.05) / len);
+  const gapFrac = 0;   // v1.19.0 the board's middle band is free again (the dial is beside it)
   log('BUILD', { step: 'dial_on_life_board', parts: parts.length, at: `${g.position.x.toFixed(3)},${fb.min.y.toFixed(3)},${g.position.z.toFixed(3)}`,
     size_m: `${(fb.max.x - fb.min.x).toFixed(3)}x${(fb.max.z - fb.min.z).toFixed(3)}x${(fb.max.y - fb.min.y).toFixed(3)}`, scale: +K.toFixed(3), turn_deg: 0, lies: 'along x (가로)',
-    knob: 'right (outer side)', number_face: 'left, as built', overhang_m: +(((fb.max.x - fb.min.x) - width) / 2).toFixed(3), life_board_len_m: +len.toFixed(3), free_band: +gapFrac.toFixed(3), was: 'v1.17 turned −90° along the board (세로)' });
+    place: 'on the felt left of the life board, right side touching its housing', dial_x: `${fb.min.x.toFixed(3)}..${fb.max.x.toFixed(3)}`, board_side_x: +sideX.toFixed(3), gap_to_board_m: +(sideX - fb.max.x).toFixed(4),
+    life_board_len_m: +len.toFixed(3), free_band: gapFrac, was: 'v1.18 on the board top (x 1.665..2.095)' });
   return { gapFrac };
 }
 

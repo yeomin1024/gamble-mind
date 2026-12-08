@@ -98,6 +98,11 @@
   "cards_x_scale": 1.12,
   "card_scale": 0.85,
   "result_z": 0.19,
-  "note_v1_18": "v1.18.0 (user '카드랑 전광판 위치 변경 … 결과 카드 공간은 전광판, 카드 크기 조절해서 적절하게 마련해'): cards x0.85 (0.22x0.34 -> 0.187x0.289) back in the edge slot, a one-card result pit at |z| 0.19, the LED board stands between them"
+  "result_depth": 0.014,
+  "liner_floor": "prop_dice_cup_leather.jpg",
+  "liner_wall": "iron_rust.jpg",
+  "liner_tile_m": 0.3,
+  "note_v1_18": "v1.18.0 (user '카드랑 전광판 위치 변경 … 결과 카드 공간은 전광판, 카드 크기 조절해서 적절하게 마련해'): cards x0.85 (0.22x0.34 -> 0.187x0.289) back in the edge slot, a one-card result pit at |z| 0.19, the LED board stands between them",
+  "note_v1_19": "v1.19.0 (user '결과카드는 테이블 안쪽에서 올라오지 말고 예전처럼 그냥 테이블 결과카드 칸에 놓는걸로' · '파여 있는 부분도 적절한 텍스처 이미지 적용해 구분되도록'): result cell 1.4 cm deep (was 27 cm with a lift), the played card is laid in it; carved parts lined: floor = old oxblood leather (prop_dice_cup_leather), walls = rusted iron (iron_rust), 0.3 m tile"
  }
 }
