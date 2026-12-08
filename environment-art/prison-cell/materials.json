@@ -19,6 +19,11 @@
     "bench_residue.png": {"size_m": [0.56, 1.09], "use": "uneven vessel rings, dirty wipes and specks on worktop", "roughness": 0.58},
     "floor_runoff.png": {"size_m": [1.27, 1.96], "use": "thin damp patches with a broken dirty tide line", "roughness": 0.29}
   },
+  "television_maps": {
+    "bezel": "assets/textures/crt_monitor_front_v2.jpg",
+    "glass": "assets/textures/crt_screen_glass.jpg",
+    "housing": "assets/textures/monitor_housing_steel.jpg"
+  },
   "fixture_maps": {
     "amber_glass_grime.png": {"use": "grayscale, linear emission mask; white passes light and black cuts emission"}
   }

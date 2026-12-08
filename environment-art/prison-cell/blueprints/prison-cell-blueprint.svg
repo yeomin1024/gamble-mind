@@ -46,7 +46,12 @@
 <rect x="211.69" y="573.56" width="52.05" height="28.16" fill="none" stroke="#76aeb8" stroke-width="1.4"/>
 <text x="237.72" y="653.24" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="13" text-anchor="middle">BED</text>
 <rect x="384.24" y="640.04" width="57.20" height="133.76" fill="#48362b" stroke="#f1af68" stroke-width="1.4"/>
-<text x="412.84" y="706.92" fill="#f1af68" font-family="DejaVu Sans, sans-serif" font-size="12" text-anchor="middle">BENCH</text>
+<text x="412.84" y="736.92" fill="#f1af68" font-family="DejaVu Sans, sans-serif" font-size="12" text-anchor="middle">BENCH</text>
+<polygon points="397.02,654.98 408.85,693.69 437.46,684.94 425.63,646.23" fill="#3e5658" stroke="#a5d9ea" stroke-width="2"/>
+<line x1="397.02" y1="654.98" x2="408.85" y2="693.69" stroke="#a5d9ea" stroke-width="4"/>
+<text x="417.24" y="673.96" fill="#e6edf0" font-family="DejaVu Sans, sans-serif" font-size="11" text-anchor="middle">TV</text>
+<line x1="284.36" y1="655.00" x2="417.24" y2="669.96" stroke="#a5d9ea" stroke-width="1" stroke-dasharray="6 6"/>
+<circle cx="284.36" cy="655.00" r="4" fill="#a5d9ea"/>
 <line x1="412.40" y1="385.02" x2="346.57" y2="448.59" stroke="#f1af68" stroke-width="4"/>
 <line x1="412.40" y1="385.02" x2="320.88" y2="385.02" stroke="#f1af68" stroke-width="1" stroke-dasharray="6 6"/>
 <line x1="320.88" y1="385.02" x2="321.02" y2="390.03" stroke="#f1af68" stroke-width="1"/>

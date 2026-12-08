@@ -1,6 +1,7 @@
 """Blender 4.x background script. Run with --render to refresh the camera preview."""
 import json
 from math import cos, exp, pi, radians, sin
+from os.path import relpath
 from pathlib import Path
 import random
 import sys
@@ -528,7 +529,7 @@ for i, material in enumerate(("red","linen_oatmeal"),1):
         return (x+(u-.5)*sx+.025*i, y+(v-.5)*sy+.025*sin(u*9)+.043*i,
                 z+i*.013+(.005+.015*sin(pi*u))*sin(u*23+v*12+i))
     mesh_grid(f"Bench_Rag_{i}",36,38,rag,material,.005,(sx,sy))
-box("Bench_Folded_Paper",(2.57,2.61,.969),(.22,.12,.038),"paper",.008)
+box("Bench_Folded_Paper",(2.58,1.79,.969),(.22,.12,.038),"paper",.008)
 p = props["Floor_Rubble"]
 x, y, _ = p["center"]
 sx, sy, _ = p["size"]
@@ -624,17 +625,120 @@ for i,(x,y) in enumerate(((2.10,1.87),(2.29,2.12),(2.36,1.73)),1):
                 .008+.019*u**3+.004*sin(u*18+v*14))
     mesh_grid(f"Floor_Bench_Damp_Litter_{i}",20,17,litter,"paper",.001,(.16,.115))
 
+collection("04d Bench television")
+tv = LAYOUT["television"]
+base = Vector(tv["base_center"])
+width, depth, height = (tv[k] for k in ("width","depth","height"))
+heading = radians(tv["facing_deg_from_x"])
+tv_root = bpy.data.objects.new(tv["id"],None)
+bpy.context.collection.objects.link(tv_root)
+tv_root.location = base
+tv_root.rotation_euler.z = heading
+tv_root.empty_display_size = .08
+
+for role, roughness in (("bezel",.66),("glass",.30),("housing",.68)):
+    mat = surface("CRT "+role,(.2,.18,.15),roughness)
+    nodes,links = mat.node_tree.nodes,mat.node_tree.links
+    uv = nodes.new("ShaderNodeTexCoord")
+    source = ROOT.parents[1]/MANIFEST["television_maps"][role]
+    image = image_texture(nodes,links,uv.outputs["UV"],source)
+    image.image.pack()
+    bsdf = nodes.get("Principled BSDF")
+    links.new(image.outputs["Color"],bsdf.inputs["Base Color"])
+    MAT["crt_"+role] = mat
+
+
+def crt_object(name, positions, faces, uv_at, material, smooth=False):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(positions,[],faces)
+    mesh.update()
+    uv = mesh.uv_layers.new()
+    for face in mesh.polygons:
+        face.use_smooth = smooth
+        for i in face.loop_indices:
+            uv.data[i].uv = uv_at(mesh.vertices[mesh.loops[i].vertex_index].co)
+    obj = bpy.data.objects.new(name,mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.parent = tv_root
+    return finish(obj,name,material)
+
+
+def crt_outline(left, right, bottom, top, radius):
+    points = []
+    for j,(y,z) in enumerate(((right-radius,top-radius),(left+radius,top-radius),
+                              (left+radius,bottom+radius),(right-radius,bottom+radius))):
+        for i in range(9):
+            angle = (j+i/8)*pi/2
+            points.append((y+radius*cos(angle),z+radius*sin(angle)))
+    return points
+
+
+def join_crt_rings(count, parallel_rings):
+    return [(j*count+i,j*count+(i+1)%count,(j+1)*count+(i+1)%count,(j+1)*count+i)
+            for j in range(parallel_rings-1) for i in range(count)]
+
+
+front = depth/2-.014
+lower = .017
+outer = crt_outline(-width/2,width/2,lower,height,.019)
+glass_lower,glass_upper = lower+.247*(height-lower),lower+.921*(height-lower)
+glass_width = width*.862
+inner = crt_outline(-glass_width/2,glass_width/2,glass_lower,glass_upper,.027)
+count = len(outer)
+bezel_verts = [(front,y,z) for y,z in outer] + [(front-.005,y,z) for y,z in inner]
+crt_object("CRT_Cracked_Bezel",bezel_verts,join_crt_rings(count,2),
+           lambda v: (v.y/width+.5,(v.z-lower)/(height-lower)),"crt_bezel")
+mid_z = (glass_lower+glass_upper)/2
+screen = []
+for t in (1,.76,.52,.28,.05):
+    for y,z in inner:
+        screen.append((front-.007+.025*(1-t*t),y*t,mid_z+(z-mid_z)*t))
+screen_faces = join_crt_rings(count,5)+[tuple(range(count*4,count*5))]
+crt_object("CRT_Convex_Screen",screen,screen_faces,
+           lambda v:(v.y/glass_width+.5,(v.z-glass_lower)/(glass_upper-glass_lower)),
+           "crt_glass",smooth=True)
+
+back = crt_outline(-width*.385,width*.385,.039,height*.91,.029)
+cabinet_verts = ([(front-.003,y,z) for y,z in outer]
+                +[(front-.095,y,z) for y,z in outer]
+                +[(-depth/2,y,z) for y,z in back])
+cabinet_faces = [tuple(reversed(face)) for face in join_crt_rings(count,3)]
+cabinet_faces.append(tuple(reversed(range(count*2,count*3))))
+crt_object("CRT_Tapered_Steel_Cabinet",cabinet_verts,cabinet_faces,
+           lambda v:(.55+v.y/width+v.x/depth*.44,v.z/height*.62+.2-v.x*.57),"crt_housing")
+for i,(offset,radius) in enumerate(((.770,.0175),(.900,.0185)),1):
+    knob = ring_prop(f"CRT_Tuning_Knob_{i}",(0,0,0),(radius*2,radius*2,.020),"crt_housing",
+                     [(0,-.50),(.98,-.5),(1,.25),(.83,.5),(0,.5)],normalized_uv=True)
+    knob.parent = tv_root
+    knob.location = (front+.007,width*(offset-.5),lower+(height-lower)*.095)
+    knob.rotation_euler.y = pi/2
+for i in (-1,1):
+    foot = box("CRT_Rubber_Foot",(0,i*width*.32,.013),(.25,.046,.026),"black",.005)
+    foot.parent = tv_root
+for i in range(7):
+    vent = path("CRT_Top_Vent",[(front-.040-i*.008,-.121,height+.0009),
+                               (front-.040-i*.008,.121,height+.0009)],.0014,"black")
+    vent.parent = tv_root
+cord_start = base + Matrix.Rotation(heading,3,"Z") @ Vector((-depth/2,.10,.067))
+path("CRT_Fray_Cord",[cord_start,(2.99,2.45,.983),(3.015,2.38,.963),
+                     (3.022,2.28,.82),(3.013,2.18,.46),(2.975,2.21,.11)],.006,"black",True)
+
 collection("05 Camera and lighting")
 cam = LAYOUT["camera"]
-bpy.ops.object.camera_add(location=cam["position"])
-camera = bpy.context.object
-camera.name = "SHOT_Reference"
-camera.rotation_euler = (Vector(cam["look_at"]) - camera.location).to_track_quat("-Z","Y").to_euler()
-camera.data.sensor_fit = "HORIZONTAL"
-camera.data.lens = cam["lens_mm"]
-camera.data.sensor_width = cam["sensor_width_mm"]
-camera.data.clip_start, camera.data.clip_end = cam["clip_m"]
-SCENE.camera = camera
+def make_camera(name, spec):
+    bpy.ops.object.camera_add(location=spec["position"])
+    camera = bpy.context.object
+    camera.name = name
+    camera.rotation_euler = (Vector(spec["look_at"])-camera.location).to_track_quat("-Z","Y").to_euler()
+    camera.data.sensor_fit = "HORIZONTAL"
+    camera.data.lens = spec["lens_mm"]
+    camera.data.sensor_width = cam["sensor_width_mm"]
+    camera.data.clip_start,camera.data.clip_end = cam["clip_m"]
+    return camera
+
+
+SCENE.camera = make_camera("SHOT_Reference",cam)
+bed_camera = make_camera("SHOT_Bed_To_TV",tv["bed_view"])
 for light in LAYOUT["lights"]:
     x, y, z = light["position"]
     fs = light["fixture_size"]
@@ -733,11 +837,20 @@ for screen in bpy.data.screens:
 bpy.context.preferences.filepaths.save_version = 0
 for image in bpy.data.images:
     if image.source == "FILE":
-        image.filepath = "//" + Path(image.filepath).relative_to(ROOT).as_posix()
+        image.filepath = "//" + Path(relpath(image.filepath, ROOT)).as_posix()
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / "prison-cell-blockout.blend"), compress=True)
 if "--draft" in sys.argv:
     SCENE.render.resolution_percentage = 60
     SCENE.cycles.samples = 12
     SCENE.render.filepath = "/tmp/prison-cell-draft.jpg"
 if "--render" in sys.argv or "--draft" in sys.argv:
+    bpy.ops.render.render(write_still=True)
+if "--render-bed-view" in sys.argv or "--draft-bed-view" in sys.argv:
+    SCENE.camera = bed_camera
+    SCENE.cycles.samples = 30
+    SCENE.render.filepath = "//reference/bed-to-tv-preview.jpg"
+    if "--draft-bed-view" in sys.argv:
+        SCENE.render.resolution_percentage = 60
+        SCENE.cycles.samples = 12
+        SCENE.render.filepath = "/tmp/prison-cell-tv-draft.jpg"
     bpy.ops.render.render(write_still=True)

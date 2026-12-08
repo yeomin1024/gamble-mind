@@ -15,6 +15,8 @@
 
 ![기준 카메라에서 본 텍스처 적용 블록아웃](reference/blockout-preview.jpg)
 
+[침대에서 일어나 작업대를 보는 렌더](reference/bed-to-tv-preview.jpg)로 낡은 CRT TV의 위치를 확인할 수 있습니다. TV는 작업대 뒤쪽에 있고, 화면은 침대 옆으로 향합니다.
+
 모델링 치수와 가려진 면은 사진 비율에 맞춘 추정값입니다. 텍스처는 사진에서 읽은 재질과 색을 바탕으로 직접 생성했습니다. 원본 사진은 Claude에 이 패키지와 함께 첨부합니다. Blender 파일의 이미지 경로는 패키지 폴더 기준 상대 경로이므로 `textures/`를 같이 옮겨야 합니다.
 
 ## 이번 연출 기준
@@ -23,7 +25,7 @@
 
 ## 재생성
 
-이 디렉터리에서 실행합니다. 텍스처 생성에는 Python, NumPy, Pillow 10.1 이상이 필요합니다. 도면의 PNG와 PDF 변환에는 Inkscape가 필요합니다.
+이 디렉터리에서 실행합니다. TV 재생성은 저장소 루트의 `assets/textures/`에 있는 CRT 원본 세 장을 사용합니다. 저장된 Blender 장면에는 TV 텍스처가 패킹되어 있습니다. 텍스처 생성에는 Python, NumPy, Pillow 10.1 이상이 필요합니다. 도면의 PNG와 PDF 변환에는 Inkscape가 필요합니다.
 
 ```sh
 python tools/build_textures.py
@@ -31,7 +33,7 @@ python tools/build_blueprints.py
 inkscape blueprints/prison-cell-blueprint.svg --export-filename=blueprints/prison-cell-blueprint.png
 inkscape blueprints/prison-cell-blueprint.svg --export-filename=blueprints/prison-cell-blueprint.pdf
 inkscape blueprints/prison-cell-details.svg --export-filename=blueprints/prison-cell-details.png
-blender -b -t 3 --python-exit-code 1 --python tools/build_blockout.py -- --render
+blender -b -t 3 --python-exit-code 1 --python tools/build_blockout.py -- --render --render-bed-view
 ```
 
 ![재질 9종 베이스 컬러 비교](reference/material-sheet.jpg)

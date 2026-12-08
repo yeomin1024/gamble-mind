@@ -61,6 +61,25 @@ def plan_box(cx,cy,w,h,stroke,fill="none"):
     rect(x,y,w*SCALE,h*SCALE,stroke,fill,1.4)
 
 
+tv = L["television"]
+tv_x,tv_y,_ = tv["base_center"]
+tv_heading = radians(tv["facing_deg_from_x"])
+
+
+def draw_tv(project):
+    c,s = cos(tv_heading),sin(tv_heading)
+    half_depth,half_width = tv["depth"]/2,tv["width"]/2
+    corners = [(tv_x+c*x-s*y,tv_y+s*x+c*y)
+               for x,y in ((half_depth,-half_width),(half_depth,half_width),
+                           (-half_depth,half_width),(-half_depth,-half_width))]
+    corners = [project(x,y) for x,y in corners]
+    points = " ".join(f"{x:.2f},{y:.2f}" for x,y in corners)
+    svg.append(f'<polygon points="{points}" fill="#3e5658" stroke="{COOL}" stroke-width="2"/>')
+    line(*corners[0],*corners[1],COOL,4)
+    x,y = project(tv_x,tv_y)
+    label(x,y+4,"TV",11,INK,"middle")
+
+
 label(65,67,"PRISON CELL / MODELING BLUEPRINT",33)
 label(66,99,"Meters   •   Proposed dimensions from one 16:9 view   •   Grid = 0.50 m",16,DIM)
 label(66,139,"A   FLOOR PLAN",19)
@@ -101,7 +120,11 @@ bench=L["bench"]
 x,y=bench["center_xy"]
 plan_box(x,y,bench["width"],bench["length"],GOLD,"#48362b")
 tx,ty=px(x,y)
-label(tx,ty,"BENCH",12,GOLD,"middle")
+label(tx,ty+30,"BENCH",12,GOLD,"middle")
+draw_tv(px)
+bed_view = tv["bed_view"]["position"]
+line(*px(*bed_view[:2]),*px(tv_x,tv_y),COOL,1,True)
+circle(*px(*bed_view[:2]),4,COOL)
 start = (OPEN_RIGHT-.025,D-.032)
 a = radians(DOOR["angle_from_hinge_deg"])
 end = (start[0]+DOOR["width"]*cos(a),start[1]+DOOR["width"]*sin(a))
@@ -283,6 +306,9 @@ for i,(key,label_text) in enumerate((
     circle(u,v,9,"#121a22")
     label(u,v+4,str(i),11,INK,"middle")
     label(1266,ty+32+i*32,f"{i}  {label_text}",13,INK)
+draw_tv(lambda x,y: (tx+(x-bx+table_w/2)*table_scale,ty+(by+table_l/2-y)*table_scale))
+label(1266,ty+257,"TV   Worn CRT",13,COOL)
+label(1266,ty+277,f'{tv["width"]:.2f} × {tv["depth"]:.2f} m footprint',12,DIM)
 label(tx,ty-15,"REAR",12,DIM)
 label(tx,ty+table_l*table_scale+24,"CAMERA SIDE",12,DIM)
 svg.append("</svg>")
