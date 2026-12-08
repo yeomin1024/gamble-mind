@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="70" height="80" viewBox="0 0 70 80">
+<defs>
+<linearGradient id="lockIron" x2="0" y2="100%"><stop offset="0%" stop-color="#ccb897"/><stop offset="45%" stop-color="#756751"/><stop offset="100%" stop-color="#4c4236"/></linearGradient>
+</defs>
+<path d="M20 39V26a15 15 0 0 1 30 0v13" fill="none" stroke="#261d17" stroke-width="11" /><path d="M20 39V26a15 15 0 0 1 30 0v13" fill="none" stroke="url(#lockIron)" stroke-width="7" /><rect x="9" y="34" width="52" height="42" rx="6" fill="url(#lockIron)" stroke="#2f241a" stroke-width="2"/><rect x="13" y="38" width="44" height="34" rx="4" fill="none" stroke="#9b886e" stroke-width="0.7"/><path d="M35 45a5 5 0 0 0-2 9l-2 9h8l-2-9a5 5 0 0 0-2-9Z" fill="#201712" stroke="none" stroke-width="1" />
+</svg>
