@@ -74,6 +74,7 @@ Godot 없이 브라우저에서 보는 확인용 판이다. `index.html` + `web/
 | `data/materials.json` | 재질 시작값과 제작 메모 |
 | `assets/models/` | Blender 원본 + 테이블/방/유리잔/라이터/팔찌 GLB 블록아웃 |
 | `assets/ui/` | 손 그림, 카드 앞뒷면, 검사 상태, CRT 목업 SVG/PNG |
+| `assets/ui/menu/` | 메뉴 부품 SVG·투명 2배 PNG, [감옥 도박장 배경 5장](assets/ui/menu/backgrounds/), [자산 목록과 9-slice 여백](docs/MENU_ASSETS.md), [화면 기준 JPG 5장](assets/reference/final/ui/) |
 | `tools/` | 좌표·설계도·모델 재생성 및 검증 스크립트 |
 | `docs/` | 모델·재질·조명·Godot·게임 계약·검수·자산 목록 |
 
@@ -86,3 +87,7 @@ GLB는 치수·배치·카드 앞뒷면·흰색 선을 확인하는 교체용 �
 이전 생성 문서와 이미지는 현재 트리에서 교체했습니다. Git 이력은 보존하여 변경을 검토하거나 되돌릴 수 있습니다.
 
 [2026-12-05 최종 구현 인수 지시서](docs/2026-12-05-final-implementation.md)에서 오전 8시 이전 기준 대비 변경 사항, 재질 매핑과 웹 뷰어 반영 순서를 확인할 수 있습니다.
+
+## 감옥방 환경 제작 자료
+
+[첨부 이미지 기반 감옥방 3D 제작 패키지](environment-art/prison-cell/README.md)에 Claude Opus 5.5용 지시서, 치수 도면, PBR 텍스처, Blender 블록아웃이 있습니다.

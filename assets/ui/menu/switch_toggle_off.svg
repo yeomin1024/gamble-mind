@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="118" height="50" viewBox="0 0 118 50">
+  <defs>
+    <pattern id="body" width="118" height="50" patternUnits="userSpaceOnUse">
+      <image width="118" height="50" href="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUEBAQEAwUEBAQGBQUGCA0ICAcHCBALDAkNExAUExIQEhIUFx0ZFBYcFhISGiMaHB4fISEhFBkkJyQgJh0gISD/2wBDAQUGBggHCA8ICA8gFRIVICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICD/wAARCABGAKsDASIAAhEBAxEB/8QAGgAAAwEBAQEAAAAAAAAAAAAAAAECAwQFCP/EACsQAQACAQMDAwMEAwEAAAAAAAECEQASITEDQVEiYXETgaEEMpGxJELRUv/EABYBAQEBAAAAAAAAAAAAAAAAAAABAv/EABcRAQEBAQAAAAAAAAAAAAAAAAABEUH/2gAMAwEAAhEDEQA/APlvqGlSnY3t75USUv0cqLIy/wCYuswnMYnbennJ1S+hKMeF/wCZOIc1+h0qKS8DURG8Gvo9Mva3EBXvgaQkm1NZrGTWw3/WY79+c01BCmLftgUamwPxhab1iJAcS3332wmTRTfbAcLlYAmTOMga3D8YdISSrXzh1LWxJX55ckVkq33xDsD24wWnc/GMRGTv7ZpFx2bp5ylJHnEWx1Ox5x1sI4EpvtmkTc0teXMzz7uaFgeMDStvSjjCPMmvjJ3rj75N7u2ZqxUqlJeMRKj8Y5OoRKDJKIkePfzhTrSW9zbJ1vZxsWK3kMZLeVGHVk9SVtXdFcYCfTlHzIwnpHVFuPjJ/wBUvnCBrSGzzlFBbklmbhq6SpxWUSNoXw5Uq0J3rasUTevvlQN5CffAQjDy++MZbb49Iy0ydv8A1iuKb+mjau+ArSxjTkty5f5KyhE8Pvko1uP84EMe6r5pwoT0l5TucfjHGKHzgULKJyNb5X7YkeaxG0ucciUnbtkC2Metrfj+8k3jTyeMcYqN8nGA2Tq4r75WoeDY5rIjGdtFhu5cSOixG+cYouS9/fKOlNbRr38YoaRFUv8AGaHULpjrHvWRWbCerZZX+cSNu9e1ZqzD9vbM9LL1W74RyMNnVQ+MlvuOdWjUUG3nMovTJ11FYHNc5dMQFvH5zp6cf8ecu52zGhmkGznjOnoi/puqLRhGMT1r7ZWxe/bJhJZC7njCS2SLiZRRKLGm1yJdUutJfxg1WRJqV3kqxeob02V2xshNzjMx2pdsYO9YRVAd8NrB4xD5xytBC/fKHNlQdj+cqMo/uGz+MhGsADvkGmv1au+KPUNW5t85Cm5V4adbxWBUpMiroffKiRPQun35yAbqvvjRva34wNOdtI/DlmkOftWRBikm9LWVvZAgrI2cKUkiCF+cCe37ccuh1IfuSHsyN8jSO71I398g6OrHo/TOnB3rk7fOeew087++bSbjGngp85C07HGIVO/T6nN8f1nV+mdptbNZh1qmwmeN8n9PrlNhGVAi4pAKXe9cY4rt43yVFWu+MakH9ZpCZF4kEKMc4vFI+5kJK/jJRsBsfa8nTIsDccu2UaU4rbERIlXzzvlGTKpLxmsd78GSgz9XGDYmmzA0rx475NerAad+cW97ORVkXm9vOaw+nq9ZQ9x2zKk2bl8ZVBG9vfAmcgnW9Yi7rnFKRePjtkONCJttWVOHpDt75J+2ssaKOfjKhK6d4nydsipdjKvdHJZQveSOCMNWmI+d8U3TtyvnDDAp3I9vTeLpyelPV5wwwJGgvvmkNOqMpR1aUavnDDKhkiPV1Gzz7Y5x/wAiUXkd/nDDI0l2v2cL1NOGGVlmqNX3zTey28MMKacvvkE0lthhkGsZJvbeEwJpJW8MMomVbGMcMMirWgy4Gpq/fDDCIlO+xb3zORGUlQtwwyo//9k=" preserveAspectRatio="none"/>
+    </pattern>
+    <linearGradient id="bakelite" x2="0" y2="100%">
+      <stop offset="0%" stop-color="#766858"/>
+      <stop offset="28%" stop-color="#574338"/>
+      <stop offset="69%" stop-color="#302525"/>
+      <stop offset="100%" stop-color="#21191a"/>
+    </linearGradient>
+  </defs>
+  <path d="M6 1H112l5 5v38l-5 5H6l-5 -5v-38Z" fill="url(#body)" stroke="#8f7663" stroke-width="1"/>
+  <rect x="4" y="4" width="110" height="42" rx="3" fill="#0b0b0d" stroke="#6c5545" stroke-width="1"/>
+  <path d="M10 6H52l4 4v29l-4 4H10l-4 -4v-29Z" fill="url(#bakelite)" stroke="#5a4a46" stroke-width="1"/>
+  <path d="M15 12h32M15 37h32" fill="none" stroke="#8e7161" stroke-width="0.75"/>
+  <path d="M17 18v13" fill="none" stroke="#0b0b0c" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M18.2 19v12.5" fill="none" stroke="#7f6d5b" stroke-width="0.45" opacity=".45"/>
+  <path d="M22 18v13" fill="none" stroke="#0b0b0c" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M23.2 19v12.5" fill="none" stroke="#7f6d5b" stroke-width="0.45" opacity=".45"/>
+  <path d="M27 18v13" fill="none" stroke="#0b0b0c" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M28.2 19v12.5" fill="none" stroke="#7f6d5b" stroke-width="0.45" opacity=".45"/>
+  <path d="M32 18v13" fill="none" stroke="#0b0b0c" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M33.2 19v12.5" fill="none" stroke="#7f6d5b" stroke-width="0.45" opacity=".45"/>
+  <path d="M37 18v13" fill="none" stroke="#0b0b0c" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M38.2 19v12.5" fill="none" stroke="#7f6d5b" stroke-width="0.45" opacity=".45"/>
+  <path d="M42 18v13" fill="none" stroke="#0b0b0c" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M43.2 19v12.5" fill="none" stroke="#7f6d5b" stroke-width="0.45" opacity=".45"/>
+  <path d="M47 18v13" fill="none" stroke="#0b0b0c" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M48.2 19v12.5" fill="none" stroke="#7f6d5b" stroke-width="0.45" opacity=".45"/>
+</svg>

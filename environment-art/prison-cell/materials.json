@@ -1,0 +1,30 @@
+{
+  "maps": {"basecolor.jpg": "sRGB, unlit albedo", "normal_gl.png": "linear, tangent space +Y (OpenGL)", "orm.png": "linear, R micro-occlusion, G roughness, B metallic"},
+  "materials": {
+    "left_plaster": {"tile_m": [2.0, 2.0], "use": "left wall; spall and damp decals vary silhouette and stain coverage"},
+    "floor_concrete": {"tile_m": [2.3, 2.3], "use": "floor; ceiling with dark tint and higher roughness"},
+    "rear_block": {"tile_m": [1.5, 1.2], "use": "back wall, 4 blocks across and 6 courses per tile"},
+    "right_wood": {"tile_m": [1.8, 2.5], "use": "right wall silhouette zone; V runs along upright planks"},
+    "bench_wood": {"tile_m": [1.3, 1.0], "use": "worktop and wooden shelf; U runs along grain"},
+    "rusted_iron": {"tile_m": [0.85, 0.85], "use": "gate, bed frames, hooks, pipes, fixture trim and fasteners"},
+    "linen_oatmeal": {"tile_m": [0.8, 0.8], "use": "blankets, pillow covers, hanging towels and rags"},
+    "mattress_ticking": {"tile_m": [0.85, 0.85], "use": "mattresses; V runs along the mattress length"},
+    "chipped_enamel": {"tile_m": [0.48, 0.48], "use": "tabletop ceramics, pail and electrical cover; separate rim and worn edges"}
+  },
+  "decals": {
+    "damp_streaks.png": {"size_m": [1.0, 1.6], "use": "left wall below pipe, alpha blend; image top stays up"},
+    "plaster_spall.png": {"size_m": [1.35, 0.54], "use": "upper-left peeling band, alpha blend; add modeled edge in foreground"},
+    "floor_grime.png": {"size_m": [1.49, 2.12], "use": "local track and damp grit near bed, bench and threshold; roughness around 0.43", "roughness": 0.51},
+    "sconce_soot.png": {"size_m": [0.81, 0.95], "use": "vertical soot plume behind and above the amber fixture", "roughness": 0.93},
+    "bench_residue.png": {"size_m": [0.56, 1.09], "use": "uneven vessel rings, dirty wipes and specks on worktop", "roughness": 0.58},
+    "floor_runoff.png": {"size_m": [1.27, 1.96], "use": "thin damp patches with a broken dirty tide line", "roughness": 0.29}
+  },
+  "television_maps": {
+    "bezel": "assets/textures/crt_monitor_front_v2.jpg",
+    "glass": "assets/textures/crt_screen_glass.jpg",
+    "housing": "assets/textures/monitor_housing_steel.jpg"
+  },
+  "fixture_maps": {
+    "amber_glass_grime.png": {"use": "grayscale, linear emission mask; white passes light and black cuts emission"}
+  }
+}

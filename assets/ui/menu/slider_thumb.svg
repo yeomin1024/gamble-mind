@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="40" viewBox="0 0 32 40">
+  <defs>
+    <linearGradient id="thumb" x2="0" y2="100%">
+      <stop offset="0%" stop-color="#887464"/>
+      <stop offset="30%" stop-color="#59504b"/>
+      <stop offset="70%" stop-color="#2a2527"/>
+      <stop offset="100%" stop-color="#19161a"/>
+    </linearGradient>
+  </defs>
+  <path d="M5 1H27l4 4v30l-4 4H5l-4 -4v-30Z" fill="url(#thumb)" stroke="#9d8574" stroke-width="1"/>
+  <path d="M7 9v21" fill="none" stroke="#0b0b0c" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M8.2 10v20.5" fill="none" stroke="#7f6d5b" stroke-width="0.45" opacity=".45"/>
+  <path d="M11 9v21" fill="none" stroke="#0b0b0c" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M12.2 10v20.5" fill="none" stroke="#7f6d5b" stroke-width="0.45" opacity=".45"/>
+  <path d="M15 9v21" fill="none" stroke="#0b0b0c" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M16.2 10v20.5" fill="none" stroke="#7f6d5b" stroke-width="0.45" opacity=".45"/>
+  <path d="M19 9v21" fill="none" stroke="#0b0b0c" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M20.2 10v20.5" fill="none" stroke="#7f6d5b" stroke-width="0.45" opacity=".45"/>
+  <path d="M23 9v21" fill="none" stroke="#0b0b0c" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M24.2 10v20.5" fill="none" stroke="#7f6d5b" stroke-width="0.45" opacity=".45"/>
+  <path d="M16 6V34" fill="none" stroke="#cf794f" stroke-width="1.5"/>
+</svg>
