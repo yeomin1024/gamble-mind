@@ -79,7 +79,7 @@ export function buildIntro(scene, log) {
   if (!doorOk) log('BUILD', { step: 'intro', result: 'steel_door not found', next: 'the door does not swing (walk still plays)' }, 'WARNING');
 
   const look = new THREE.PerspectiveCamera(), tmp = new THREE.Vector3();   // a camera: lookAt turns its −z to the target
-  let state = 'off', t = 0, cb = {}, flick = 0, from = null, swung = false, zoomTo = null;   // v1.21.0 zoomTo: the coin close-up
+  let state = 'off', t = 0, cb = {}, flick = 0, from = null, swung = false, closingAt = null, zoomTo = null;   // v1.21.0 zoomTo: the coin close-up
   const curve = new THREE.CatmullRomCurve3(PATH.map(([x, z]) => new THREE.Vector3(x, STAND, z)), false, 'catmullrom', 0.4), walkLen = curve.getLength();
   const ease = (k) => k * k * (3 - 2 * k);
   const setCam = (cam, pos, target, roll = 0, fov = 62) => { cam.position.copy(pos); look.position.copy(pos); look.lookAt(target); cam.quaternion.copy(look.quaternion); if (roll) cam.rotateZ(roll); cam.fov = fov; };
@@ -87,7 +87,7 @@ export function buildIntro(scene, log) {
     group: g, hinge,
     get state() { return state; },
     /** begin: the camera stands in the corridor facing the closed door; cb = { onSeated(), onDone(), face } */
-    start(c) { cb = c || {}; state = 'wait'; t = 0; swung = false; g.visible = true; hinge.rotation.y = 0; log('INTRO', { step: 'start', hint: '문을 클릭하세요' }); },
+    start(c) { cb = c || {}; state = 'wait'; t = 0; swung = false; closingAt = null; g.visible = true; hinge.rotation.y = 0; log('INTRO', { step: 'start', hint: '문을 클릭하세요' }); },
     /** a click while waiting: true when it hit the door (or anywhere near it) */
     click(ray) {
       if (state !== 'wait') return false;
@@ -114,7 +114,7 @@ export function buildIntro(scene, log) {
         const hp = Math.min(1, t / 0.25) * (t < 0.55 ? 1 : Math.max(0, 1 - (t - 0.55) / 0.3));
         for (const h of handles) h.lever.rotation.z = (h.root.name.endsWith('inside') ? -1 : 1) * 0.55 * hp;
         if (t < 0.55) { setCam(cam, START.clone().add(tmp.set(0, breathe, 0)), DOOR_AT, 0, 62); return true; }
-        if (!swung) { swung = true; cb.onSwing?.(); }
+        if (!swung && doorOk) { swung = true; cb.onSwing?.(); }
         const k = Math.min(1, (t - 0.55) / 1.6); if (doorOk) hinge.rotation.y = 1.75 * (1 - Math.pow(1 - k, 2.4));
         setCam(cam, START.clone().add(tmp.set(0, breathe, -0.15 * ease(k))), DOOR_AT, 0, 62);
         if (k >= 1) { state = 'walk'; t = 0; for (const h of handles) h.lever.rotation.z = 0; log('INTRO', { step: 'walk', path_m: +walkLen.toFixed(2), speed_mps: 0.95 }); cb.onWalk?.(); }
@@ -122,12 +122,16 @@ export function buildIntro(scene, log) {
       }
       if (state === 'walk') {   // 0.95 m/s; head bob 2 steps per s; I look a little ahead along the path, then at my seat
         const d = Math.min(walkLen, t * 0.95), u = d / walkLen, p = curve.getPointAt(u), ahead = curve.getPointAt(Math.min(1, u + 0.12));
+        if (doorOk && p.z < DOOR_AT.z - 0.55 && closingAt === null) {
+          closingAt = t; cb.onClose?.();
+        }
+        if (closingAt !== null) hinge.rotation.y = 1.75 * (1 - ease(Math.min(1, (t - closingAt) / 1.2)));
         const step = t * 2 * Math.PI * 0.95, bob = Math.abs(Math.sin(step)) * 0.035 - 0.017, sway = Math.sin(step / 2) * 0.012;
         const tgt = ahead.clone().setY(STAND - 0.3).lerp(tmp.set(0, 1.2, -1.3), 0.6)   // eyes on the room (the opponent's seat), not the walls
           .lerp(tmp.set(0, 1.0, 0.6), ease(Math.max(0, (u - 0.7) / 0.3)));
         setCam(cam, p.clone().add(new THREE.Vector3(sway, bob + breathe, 0)), tgt, sway * 0.6, 62);
         if (Math.floor(step / Math.PI) !== Math.floor((step - dt * 2 * Math.PI * 0.95) / Math.PI)) cb.onStep?.();
-        if (u >= 1) { state = 'sit'; t = 0; from = p.clone(); log('INTRO', { step: 'sit', eye_from: from.toArray().map(v => +v.toFixed(2)).join(','), eye_to: `0,${SIT},1.85` }); cb.onSit?.(); }
+        if (u >= 1) { if (closingAt !== null) hinge.rotation.y = 0; state = 'sit'; t = 0; from = p.clone(); log('INTRO', { step: 'sit', eye_from: from.toArray().map(v => +v.toFixed(2)).join(','), eye_to: `0,${SIT},1.85` }); cb.onSit?.(); }
         return true;
       }
       if (state === 'sit') {   // slide into the seat and drop (a dip below SIT, then settle), turning to the opponent's seat (1.4 s)

@@ -149,6 +149,25 @@ export function buildBlockSticker(slot, dims, mats, baseY = 0.853) {
   return g;
 }
 
+export function buildOneshotDevice(slot, dims, mats, baseY) {
+  const id = `${slot.id}_case`;
+  const group = new THREE.Group();
+  group.name = id;
+  group.position.set(slot.position[0], baseY, slot.position[2]);
+  group.scale.setScalar(0.54);
+  group.rotation.y = facesOwner(slot) + 0.08;
+  const add = adder(group, id);
+  add('body', new THREE.BoxGeometry(0.073, 0.023, 0.092), mats.body, [0, 0.012, 0]);
+  add('plate', new THREE.BoxGeometry(0.063, 0.002, 0.076), mats.plate, [0, 0.024, 0]);
+  add('switch', new THREE.BoxGeometry(0.022, 0.008, 0.024), mats.body, [0, 0.028, 0.016]);
+  const glass = new THREE.MeshStandardMaterial({ color: '#582521', roughness: 0.36, metalness: 0.2 });
+  add('glass', new THREE.CylinderGeometry(0.007, 0.007, 0.004, 14), glass, [0, 0.026, -0.022]);
+  for (const x of [-0.025, 0.025]) for (const z of [-0.029, 0.029]) {
+    add('rivet', new THREE.SphereGeometry(0.0022, 8, 5), mats.plate, [x, 0.025, z]);
+  }
+  return group;
+}
+
 // 거짓말 탐지기 (hand-rest form): low steel box, hand-plate image on top (fingers away from the owner),
 // round needle gauge sitting in the plate's hole at 80 % width / 50 % height.
 export function buildHandPolygraph(slot, dims, mats, baseY = 0.853) {

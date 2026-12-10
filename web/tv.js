@@ -89,9 +89,9 @@ export function buildWallTV({ scene, renderer, imgs, makeTex, log }, cfg = TV) {
   return {
     group: g, cam,
     /** call once per frame BEFORE the main render */
-    update(t, on = true, onBurst = null) {
+    update(t, on = true) {
       // v1.21.0 static: snow every 2nd frame; a burst now and then
-      if (t > nextBurst && burstEnd < t) { const len = 0.15 + Math.random() * 0.55; burstEnd = t + len; nextBurst = t + len + 0.3 + Math.random() * 1.0;   /* v1.22.0 crackling all the time (was a gap of 1.5–5 s) */ onBurst?.(len); }
+      if (t > nextBurst && burstEnd < t) { const len = 0.15 + Math.random() * 0.55; burstEnd = t + len; nextBurst = t + len + 0.3 + Math.random() * 1.0;   /* v1.22.0 crackling all the time (was a gap of 1.5–5 s) */ }
       const heavy = t < burstEnd;
       if (++frameN % 2 === 0 || heavy) { drawSnow(t, heavy); nmat.opacity = heavy ? 0.75 + Math.random() * 0.2 : 0.34 + Math.random() * 0.14;   /* v1.22.0 steady snow 0.34–0.48 (was 0.14–0.22) */ }
       scr.position.z = cz + (heavy ? (Math.random() - 0.5) * 0.05 : 0); screenMat.color.set(heavy ? '#7d8878' : '#b8c8b0');   // the feed jumps sideways and dims

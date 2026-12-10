@@ -33,14 +33,14 @@ const otherSpot = (m, s, avoid = []) => { for (let i = 0; i < m.spots; i++) if (
 const FIRST_OPS = [
   ['block', (m) => m.act_by(Fp(m), 'block')],
   ['taser', (m) => m.act_by(Fp(m), 'bluff_limit')],
-  ['swap', (m) => m.dice ? m.swap_by(Fp(m), 'strong') : m.swap_by(Fp(m), m._avail_list(Fp(m))[0])],
+  ['swap', (m) => m.dice ? m.swap_by(Fp(m), 4) : m.swap_by(Fp(m), m._avail_list(Fp(m))[0])],
   ['magnify@pt', (m) => m.act_by(Fp(m), 'magnify', m.point[S(m)])],
   ['magnify@x', (m) => m.act_by(Fp(m), 'magnify', otherSpot(m, S(m)))],
 ];
 const SECOND_OPS = [
   ['cheat', (m) => m.act_by(S(m), 'cheat')],
-  ['arm', (m) => m.act_by(S(m), 'attention', 'arm')],
-  ['off', (m) => m.act_by(S(m), 'attention', 'off')],
+  ['alarm_bluff', m => m.alarm_by(S(m), 'bluff', otherSpot(m, S(m), m.marks))],
+  ['alarm_cheat', m => m.alarm_by(S(m), 'cheat')],
   ['oneshot', (m, c) => { const sp = otherSpot(m, S(m), [...m.marks, c.stickerAt]); c.oneshotAt = sp; return m.act_by(S(m), 'oneshot', sp); }],
   ['oneshot@sticker', (m, c) => { const sp = c.stickerAt >= 0 && c.stickerAt !== m.point[S(m)] ? c.stickerAt : otherSpot(m, S(m), m.marks); c.oneshotAt = sp; return m.act_by(S(m), 'oneshot', sp); }],
   ['bluff', (m, c) => m.act_by(S(m), 'bluff', otherSpot(m, S(m), [...m.marks, c.oneshotAt]))],
@@ -60,7 +60,7 @@ function play(mode, F, pre, firstOps, secOps, judge) {
     // ---- first player's items, then the pick
     for (const [name, fn] of firstOps) {
       const kind = name === 'taser' ? 'bluff_limit' : name.startsWith('magnify') ? 'magnify' : name;
-      const w = name === 'swap' ? m.why_not(f, 'swap', m.dice ? 'strong' : m._avail_list(f)[0]) : name.startsWith('magnify') ? m.why_not(f, 'magnify', name === 'magnify@pt' ? m.point[s] : otherSpot(m, s)) : m.why_not(f, kind);
+      const w = name === 'swap' ? m.why_not(f, 'swap', m.dice ? 4 : m._avail_list(f)[0]) : name.startsWith('magnify') ? m.why_not(f, 'magnify', name === 'magnify@pt' ? m.point[s] : otherSpot(m, s)) : m.why_not(f, kind);
       const r = fn(m, ctx); ck(!!r.ok === (w === ''), 'act ok ⇔ why_not empty (first)', combo, `${name} w=${w}`);
       if (pre.taser[f] >= 2 && name !== 'magnify@x' && name !== 'magnify@pt') ck(!r.ok, 'taser: a 3rd action of the first player is refused', combo, name);
     }
@@ -68,62 +68,51 @@ function play(mode, F, pre, firstOps, secOps, judge) {
     ck(m.pick_by(f, fc).ok, 'first pick allowed after any item', combo);
     ck(m.phase === Phase.SECOND_PICK, 'second pick phase after the first pick', combo);
     // ---- second player's moves
-    const blocked = m.blocked, foundAtStart = m.point_found[s];
+    const blocked = m.blocked;
     for (const [name, fn] of secOps) {
-      const before = { marks: m.marks.length, cheated: m.cheated, used: taserS(), alarm: !!m.alarm, magSaw: m.magnify?.saw ?? null };
+      const before = { marks: m.marks.length, used: taserS(), alarmUses: m.left.attention[s] };
+      const alarm = name.startsWith('alarm_');
       const r = fn(m, ctx);
       ck(m.marks.length <= RULES.MAX_MARKS, 'at most 3 「!」 marks', combo);
       if (m.bluff_limit[s]) ck(m.bluff_limit[s].used <= RULES.BLUFF_LIMIT_ALLOWED, 'taser: at most 2 actions', combo, name);
-      if (r.ok && (name === 'cheat' || name === 'arm' || name.startsWith('oneshot'))) ck(!blocked, '전파차단기 stops 속임수 / 경보 / 1회용', combo, name);
-      if (r.ok && (name === 'cheat' || name === 'arm')) ck(!m.point_found[s], 'a found point cannot be used (속임수 / 경보)', combo, name);
-      if (r.ok && name === 'reset') ck(!(m.magnify && m.magnify.by !== s), '리모컨 refused while the opponent magnifier watches', combo);
-      if (r.ok && name === 'cheat' && before.alarm) ck(m.marks.length === before.marks, 'a cheat under the alarm leaves no 「!」', combo);
-      if (r.ok && name === 'cheat' && !before.alarm) ck(m.marks.includes(m.point[s]), 'a plain cheat marks the point', combo);
-      if (r.ok && name !== 'off' && name !== 'reset' && name !== 'sticker@pt' && name !== 'sticker@x' && m.bluff_limit[s]) ck(taserS() === before.used + 1, 'taser counts the move once', combo, name);
-      if (r.ok && name === 'off') ck(!m.alarm && taserS() === before.used, '경보 off is free and ends the alarm', combo);
-      if (!r.ok && m.bluff_limit[s] && before.used >= 2 && name !== 'off') ck(r.why === 'taser_limited' || r.why !== '', 'refusal has a reason', combo, name);
+      if (r.ok && (name === 'cheat' || name === 'alarm_cheat' || name.startsWith('oneshot'))) ck(!blocked, '전파차단기 stops 속임수 / 경보 / 1회용', combo, name);
+      if (r.ok && (name === 'cheat' || name === 'alarm_cheat')) ck(!m.point_found[s], 'a found point cannot be used (속임수 / 경보)', combo, name);
+      if (r.ok && name === 'reset') ck(m.events.filter(e => e.type === 'reset').at(-1).chosen.every(spot => !m.resetIssue(s, spot)), 'remote only resets eligible objects', combo);
+      if (r.ok && alarm) ck(m.marks.length === before.marks && !m.alarm && m.left.attention[s] === before.alarmUses - 1, 'alarm conceals exactly one action and ends', combo);
+      if (r.ok && name === 'cheat') ck(m.marks.includes(m.point[s]), 'a plain cheat marks the point', combo);
+      if (r.ok && m.bluff_limit[s]) ck(taserS() === before.used + (alarm ? 2 : 1), 'taser counts the item and the action', combo, name);
     }
     // 돋보기: a mark on the watched place tells real vs 딴짓 (the second's marks only)
     if (m.magnify) { const sp = m.magnify.spot, by = m.mark_by[sp];
       ck(!!m.magnify.saw === (m.marks.includes(sp) && by === s), '돋보기 sees a mark on its place', combo, `saw=${m.magnify.saw} marked=${m.marks.includes(sp)}`); }
-    const cheatedAtPoint = m.cheated && (m.cheat_way === 'cheat' || m.cheat_way === 'attention');
-    const sc = m.dice ? 'roll' : m._avail_list(s)[0];
+    const sc = m.dice ? (m.cheated ? 4 : 'roll') : m._avail_list(s)[0];
     ck(m.pick_by(s, sc).ok, 'second pick allowed after any move', combo);
-    ck(!m.alarm, 'the alarm ends with the pick', combo);
+    ck(!m.alarm, 'alarm never carries into the pick', combo);
+    ck(m.bluff_limit[s] === null, 'taser expires when the target picks', combo);
     ck(m.phase === Phase.REVEALED, 'revealed after both picks', combo);
     if (!m.dice && m.swap_to >= 0) ck(m.picked[f] === m.swap_to && m.shown !== m.swap_to, '합선기: the real card is shown at the result', combo);
-    const forFirst = f === 0 ? m.result : -m.result;
-    ck(m.ask === (forFirst < 0), 'judge asked only when the first player lost', combo);
-    const hp0 = m.hp.slice(), hands0 = m.hands.map(h => h.slice()), ri = m.round_index;
-    if (m.ask) {
-      // the judge choices must never be refused by a running taser (rule v1.13.0 — judging is not cheating)
-      ck(m.why_not(f, 'judge', 'detector') !== 'taser_limited' && m.why_not(f, 'judge', 'spot:' + m.point[s]) !== 'taser_limited', 'judge not blocked by a taser', combo);
-      let sp = -1, choice = judge;
-      if (judge === 'spot:pt') sp = m.point[s]; else if (judge === 'spot:oneshot') sp = ctx.oneshotAt; else if (judge === 'spot:sticker') sp = ctx.stickerAt; else if (judge === 'spot:x') sp = otherSpot(m, s, [ctx.oneshotAt, ctx.stickerAt]);
-      if (judge.startsWith('spot:')) { if (sp < 0) choice = 'pass'; else choice = 'spot:' + sp; }
-      if (choice === 'detector') { const r = m.judge_by(f, 'detector'); ck(r.ok && m.detector_said === m.cheated, '거짓말탐지기 tells whether a cheat happened', combo); ck(m.ask, 'the judge goes on after the polygraph', combo); choice = 'pass'; }
-      const w = m.why_not(f, 'judge', choice);
-      if (w === 'already_found') { ck(foundAtStart || m.point_found[s], 'already_found only for a found point', combo); choice = 'pass'; }
-      const r = m.judge_by(f, choice);
-      ck(r.ok, 'judge accepted', combo, `${choice} w=${w}`);
-      if (choice.startsWith('spot:')) {
-        const n = Number(choice.slice(5)), stuck = !!(m.sticker && m.sticker.spot === n);
-        const temp = !stuck && n === m.oneshot_spot, atPt = !stuck && n === m.point[s];
-        ck(!stuck || !r.hit, '스티커 place reads nothing', combo);
-        ck(r.hit === (temp || atPt), '탐지기 finds the point / the 1회용 place', combo, `hit=${r.hit} temp=${temp} atPt=${atPt}`);
-        const voided = m.void_next;
-        ck(voided === (temp || (atPt && cheatedAtPoint)), 'round void only when the found place was used for a cheat this round', combo, `void=${voided} temp=${temp} atPt=${atPt} cheatedAtPoint=${cheatedAtPoint}`);
-        if (atPt) ck(m.point_found[s], 'a found point is remembered', combo);
-        if (voided) ck(m.hp.join() === hp0.join() && JSON.stringify(m.hands) === JSON.stringify(hands0), 'a void round costs nothing', combo);
-      }
+    ck(!m.judgeOpen[f] && m.judgeOpen[s], 'only the second player may review every result', combo);
+    ck(m.why_not(f, 'judge', 'detector') === 'judge_second_only', 'first player cannot use the polygraph', combo);
+    ck(m.why_not(f, 'judge', 'spot:' + m.point[s]) === 'judge_second_only', 'first player cannot scan a spot', combo);
+    const ri = m.round_index;
+    if (judge === 'detector') {
+      const r = m.judge_by(s, 'detector');
+      ck(r.ok && r.cheated === m.swapped, 'polygraph detects the first player’s swap', combo);
+    } else if (judge.startsWith('spot:')) {
+      const spot = judge === 'spot:pt' ? m.point[f] : otherSpot(m, f);
+      const r = m.judge_by(s, 'spot:' + spot);
+      ck(r.ok && r.hit === (spot === m.point[f]) && !r.void, 'scan checks the first player’s object without voiding', combo);
+      ck(m.why_not(s, 'judge', 'spot:' + ((spot + 1) % m.spots)) === 'used_this_turn', 'one scan per turn', combo);
     }
-    ck(!m.ask, 'the judge ends', combo);
-    if (m.is_over()) return;
+    if (m.judgeOpen[s]) m.judge_by(s, 'pass');
+    ck(!m.ask && !m.void_next, 'the judge ends and the result stands', combo);
+    if (m.is_over()) { ck(!m.alarm, 'the match end stops the alarm', combo); return; }
     const v = m.void_next, r = m.next();
     ck(r.ok, 'next round starts', combo);
     ck(m.phase === Phase.FIRST_PICK, 'next round at the first pick', combo);
     ck(m.round_index === (v ? ri : ri + 1), 'a void round replays the same round', combo);
-    ck(!m.magnify && !m.sticker && !m.blocked && m.swap_to === -1 && m.marks.length === 0 && !m.alarm, 'round effects cleared', combo);
+    ck(!m.magnify && !m.sticker && !m.blocked && m.swap_to === -1 && m.marks.length === 0, 'round effects cleared', combo);
+    ck(!m.alarm, 'alarm never carries over to the next round', combo);
     for (const t of [0, 1]) if (m.bluff_limit[t]) ck(m.bluff_limit[t].turns <= RULES.BLUFF_LIMIT_TURNS, 'taser lasts at most 2 turns', combo);
   } catch (e) { bad('exception: ' + e.message, combo); }
 }

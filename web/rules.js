@@ -74,31 +74,31 @@ export const RPS = {
 // 블라인드 다이스 (web game core.js v0.26.1 BlindDice)
 export const MODE_NAMES = { rps: '가위바위보', dice: '블라인드 다이스' };
 export const DICE = {
-  FAKE: { weak: [1, 2], strong: [6, 6] },
-  FAKE_NAMES: { weak: '약하게 (1·2)', strong: '강하게 (6·6)' },
-  make(d, fake = false) { return { dice: d.slice(), sum: d[0] + d[1], fake }; },
-  label(v) { return v && v.dice ? `${v.dice.join('·')} (합 ${v.sum})` : '-'; },
+  make(eye, fake = false) { return { dice: [eye], fake }; },
+  isEye(eye) { return Number.isInteger(eye) && eye >= 1 && eye <= 6; },
+  label(v) { return v?.dice ? String(v.dice[0]) : '-'; },
+  winningChoice(v) { return Math.min(6, v.dice[0] + 1); },
 };
 
 export const RULES = {
   CONFIG: { per_type: 3, hp: 5, ai_level: 'mid', mode: 'rps' },   // v1.6.0 3 of each card (user "각각 3개씩"; was 6)
-  // v1.8.0 (user 2026-12-06 "탐지기는 계속 사용할 수 있으니까 없어지면 안돼 그리고 모든 물건 다 검사할 수 있도록 해"): 밝혀내기 has no use
-  //   limit (as in the web game) and may target ANY place of the second player's board, marked or not
-  UNLIMITED: ['expose'],
-  MAX_MARKS: 4, MAX_BLUFFS: 3, DIAL_COOLDOWN: 3, BLUFF_LIMIT_TURNS: 2,   // v1.22.0 ⚠ 딴짓 3 per turn (+ the cheat mark = 4 marks) · dial again 3 turns after a use
+  // Detection is limited per match. The bluff count resets each round.
+  MAX_EXPOSE: 3,
+  MAX_MARKS: 4, MAX_BLUFFS: 3, DIAL_COOLDOWN: 2, BLUFF_LIMIT_TURNS: 1,   // v1.22.0 ⚠ 딴짓 3 per turn (+ the cheat mark = 4 marks) · dial again 3 turns after a use
   BLUFF_LIMIT_ALLOWED: 2,
-  MAGNIFY_NO_BLUFF_TURNS: 2, RESET_MAX: 3,   // v1.21.0 ⚠ 돋보기 = the watched seat cannot 딴짓 for 2 of its turns · 리모컨 = the new point among ≤3 chosen objects
+  MAGNIFY_NO_BLUFF_TURNS: 1, RESET_MAX: 2,
+  ITEM_USES: { expose: 3, magnify: 1, bluff_limit: 2, attention: 2 },
     // v1.11.0 taser: 2 turns, 2 actions in total (was 3 turns, 2 딴짓)
   // v1.11.0 actions the taser limit counts (속임수 · 딴짓 · item uses); 'dial', 'pick', judge 'pass' and turning the alarm off are free
   TASER_COUNTS: ['cheat', 'attention', 'oneshot', 'bluff', 'block', 'bluff_limit', 'swap', 'magnify', 'reset', 'sticker'], DIAL: [1, 2], CAP: 80,   // v1.13.0 judge (detector / expose) not counted
   LEVELS: { low: '하', mid: '중', high: '상' },
-  // once-per-match skills: side = first (defence, before my pick) · second (attack, before my pick) · judge (after a lost round as first)
+  // Item timing: first or second before picking, or second after the result.
   ONCE: { attention: 'second', oneshot: 'second', reset: 'second', sticker: 'second', block: 'first', bluff_limit: 'first', swap: 'first', magnify: 'first', detector: 'judge', expose: 'judge' },
-  NAMES: { cheat: '속임수', bluff: '딴짓', attention: '시선 끌기', oneshot: '1회용 속임수', block: '속임수 사용금지', bluff_limit: '행동 제한 (테이저건)', swap: '바꿔치기',
+  NAMES: { cheat: '속임수', bluff: '의심 행동', attention: '시선 끌기', oneshot: '1회용 속임수', block: '속임수 사용금지', bluff_limit: '행동 제한 (테이저건)', swap: '바꿔치기',
     expose: '밝혀내기', detector: '거짓말탐지기', dial: '전기충격 다이얼', reset: '포인트 위치 리셋', sticker: '1곳 탐지 금지', magnify: '돋보기' },
   // table item (data/table_arrangement.json prop) → skill
   ITEM_SKILL: { device_detector: 'expose', magnifier: 'magnify', polygraph: 'detector', short_circuiter: 'swap', signal_blocker: 'block',
-    taser: 'bluff_limit', alarm_switch: 'attention', block_sticker: 'sticker', remote: 'reset' },
+    taser: 'bluff_limit', alarm_switch: 'attention', block_sticker: 'sticker', remote: 'reset', oneshot_device: 'oneshot' },
 };
 
 export function makeRng(seed) {   // mulberry32 — same seed, same match
@@ -112,44 +112,90 @@ const pick = (rng, arr) => arr[Math.min(arr.length - 1, Math.floor(rng.randf() *
 
 // ───────── AI (web game LEVEL_AI / AiBrain; dial added; oneshot back in v0.10.0) ─────────
 export const LEVEL_AI = {
-  low: { cheat: 0.25, bluff: 0.15, attention: 0.2, swap: 0.25, expose: 0.35, detector: 0.15, smart: 0.0, memory: false, tools: 0.15, dial: 0.15 },
-  mid: { cheat: 0.45, bluff: 0.45, attention: 0.5, swap: 0.55, expose: 0.6, detector: 0.4, smart: 0.5, memory: false, tools: 0.35, dial: 0.45 },
-  high: { cheat: 0.6, bluff: 0.75, attention: 0.9, swap: 0.85, expose: 0.85, detector: 0.65, smart: 0.9, memory: true, tools: 0.6, dial: 0.7 },
+  low:  { cheat: 0.25, bluff: 0.79, attention: 0.20, expose: 0.78, detector: 0.58, smart: 0.0, tools: 0.15, dial: 0.15, strategy: false },
+  mid:  { cheat: 0.45, bluff: 0.88, attention: 0.35, expose: 0.87, detector: 0.66, smart: 0.5, tools: 0.35, dial: 0.45, strategy: false },
+  high: { cheat: 0.64, bluff: 0.92, attention: 0.88, expose: 0.84, detector: 0.76, smart: 0.9, tools: 0.6, dial: 0.7, strategy: true },
 };
+
 export class AiBrain {
-  constructor(level = 'mid') { this.allow = {}; this.configure(level); }
-  configure(level) { this.level = LEVEL_AI[level] ? level : 'mid'; Object.assign(this, LEVEL_AI[this.level]); this.display_name = 'AI-' + RULES.LEVELS[this.level]; this.hits = {}; }
+  constructor(level = 'mid') {
+    this.allow = {};
+    this.configure(level);
+  }
+  configure(level) {
+    this.level = Object.hasOwn(LEVEL_AI, level) ? level : 'mid';
+    Object.assign(this, LEVEL_AI[this.level]);
+    this.display_name = 'AI-' + RULES.LEVELS[this.level];
+    this.activity = new Map();
+  }
   allowed(key) { return this.allow[key] !== false; }
-  choose(rng, avail, known, opp) {   // always two random draws (determinism)
+  observeMark(spot) {
+    if (this.strategy) this.activity.set(spot, (this.activity.get(spot) ?? 0) + 1);
+  }
+  rankTarget(rng, candidates) {
+    if (candidates.length === 0) return undefined;
+    let best = candidates[0], bestScore = -Infinity;
+    for (const spot of candidates) {
+      const score = rng.randf() + 0.35 * Math.min(4, this.activity.get(spot) ?? 0);
+      if (score > bestScore) { best = spot; bestScore = score; }
+    }
+    return best;
+  }
+  // The stock display exposes RPS card counts. A known card comes from a successful peek.
+  choose(rng, avail, known, publicStock) {
     const r1 = rng.randf(), r2 = rng.randf();
-    if (known !== undefined && known >= 0) { const w = RPS.beats(known); if (avail.includes(w)) return w; if (avail.includes(known)) return known; }
-    if (r1 < this.smart && opp && Math.max(...opp) - Math.min(...opp) >= 2) { let most = 0; for (const c of RPS.CARDS) if (opp[c] > opp[most]) most = c; const w = RPS.beats(most); if (avail.includes(w)) return w; }
+    if (known !== undefined && known >= 0) {
+      const win = RPS.beats(known);
+      if (avail.includes(win)) return win;
+      if (avail.includes(known)) return known;
+    }
+    if (r1 < this.smart && publicStock && Math.max(...publicStock) - Math.min(...publicStock) >= 2) {
+      const win = RPS.beats(publicStock.indexOf(Math.max(...publicStock)));
+      if (avail.includes(win)) return win;
+    }
     return avail[Math.min(avail.length - 1, Math.floor(r2 * avail.length))];
   }
-  tool(rng, key, w = 1) { const r = rng.randf(); return this.allowed(key) && r < this.tools * w; }
+  tool(rng, key, weight = 1) { return this.allowed(key) && rng.randf() < this.tools * weight; }
   second_plan(rng, ctx) {
-    const r1 = rng.randf(), r2 = rng.randf(), r3 = rng.randf(), r4 = rng.randf(), r5 = rng.randf();
-    const plan = { cheat: '', bluffs: [] };
-    if (ctx.can_attention && this.allowed('attention') && ctx.important && r3 < this.attention) plan.cheat = 'attention';
-    else if (ctx.can_cheat && this.allowed('cheat') && r1 < this.cheat) plan.cheat = 'cheat';
-    else if (ctx.can_oneshot && this.allowed('oneshot') && ctx.important && r3 < this.tools) plan.cheat = 'oneshot';   // web ai v0.26.1
-    const room = Math.min(ctx.bluffs_allowed, RULES.MAX_MARKS - (plan.cheat === 'cheat' || plan.cheat === 'oneshot' ? 1 : 0));
-    if (ctx.can_bluff && this.allowed('bluff') && r2 < this.bluff && room > 0) {
-      const free = ctx.free_spots.slice(), n = 1 + (r5 < this.bluff * 0.5 ? 1 : 0);   // 1–2 딴짓
-      for (let i = 0; i < Math.min(n, room) && free.length; i++) plan.bluffs.push(free.splice(Math.min(free.length - 1, Math.floor(((r4 + i * 0.37) % 1) * free.length)), 1)[0]);
+    const plan = { cheat: '', oneShotSpot: undefined, bluffs: [], alarm: false, sticker: false };
+    const canUsePoint = ctx.can_cheat && (!this.strategy || !ctx.pointWatched || ctx.can_attention);
+    if (canUsePoint && this.allowed('cheat') && rng.randf() < this.cheat) plan.cheat = 'cheat';
+    else if (ctx.oneShotTargets.length && this.allowed('oneshot') && (ctx.important || this.strategy) && rng.randf() < this.tools) {
+      plan.cheat = 'oneshot';
+      const unwatched = ctx.oneShotTargets.filter(spot => spot !== ctx.watchedSpot);
+      plan.oneShotSpot = pick(rng, this.strategy && unwatched.length ? unwatched : ctx.oneShotTargets);
     }
+    const room = Math.max(0, ctx.bluffs_allowed - Number(!!plan.cheat));
+    if (this.allowed('bluff') && rng.randf() < this.bluff && room > 0) {
+      const free = ctx.free_spots.filter(spot => spot !== plan.oneShotSpot);
+      const quantity = this.strategy && plan.cheat ? room : 1 + Number(rng.randf() < this.bluff * 0.5);
+      while (plan.bluffs.length < Math.min(room, quantity) && free.length) {
+        plan.bluffs.push(free.splice(Math.floor(rng.randf() * free.length), 1)[0]);
+      }
+    }
+    const watchedCheat = this.strategy && (plan.cheat === 'cheat' ? ctx.pointWatched : plan.oneShotSpot === ctx.watchedSpot);
+    plan.alarm = !!plan.cheat && ctx.can_attention && this.allowed('attention') && (watchedCheat || rng.randf() < this.attention);
+    plan.sticker = !!plan.cheat && !plan.alarm && ctx.can_sticker
+      && this.tool(rng, 'sticker', this.strategy ? 1.65 : 0.55);
     return plan;
   }
   decide_judge(rng, ctx) {
-    const r1 = rng.randf(), r2 = rng.randf(), r3 = rng.randf();
-    if (ctx.known === false || ctx.marks.length === 0 && !ctx.can_detector) return 'pass';
     const lost = ctx.result_for_me < 0;
-    if (ctx.known === undefined && ctx.can_detector && this.allowed('detector') && r1 < this.detector * (lost ? 1 : 0.4)) return 'detector';
-    if (!ctx.marks.length || !ctx.can_expose || !this.allowed('expose')) return 'pass';
-    if (!lost && ctx.known !== true) return 'pass';
-    if (ctx.known !== true && r2 >= this.expose) return 'pass';
-    if (this.memory) { const hit = ctx.marks.find((sp) => this.hits[sp]); if (hit !== undefined) return 'spot:' + hit; }
-    return 'spot:' + ctx.marks[Math.min(ctx.marks.length - 1, Math.floor(r3 * ctx.marks.length))];
+    const canScan = this.allowed('expose') && ctx.can_expose && ctx.candidates.length > 0;
+    const canPolygraph = ctx.known === undefined && ctx.can_detector && this.allowed('detector');
+    // Magnifier evidence comes from a covered object visibly being used.
+    if (this.strategy && canScan && ctx.confirmed !== undefined) return 'spot:' + ctx.confirmed;
+    if (canPolygraph) {
+      const ambiguous = ctx.marks.length !== 1;
+      const weight = this.strategy && canScan && ambiguous ? 1.3 : lost ? 1 : 0.65;
+      if (rng.randf() < this.detector * weight) return 'detector';
+    }
+    if (!canScan || (this.strategy && ctx.known === false)) return 'pass';
+    const chance = ctx.known === true ? 1 : this.expose * (ctx.marks.length ? 1 : this.strategy ? 0.32 : 0.65);
+    if (rng.randf() >= chance) return 'pass';
+    const candidates = ctx.marks.length ? ctx.marks : ctx.candidates;
+    const target = this.strategy ? this.rankTarget(rng, candidates) : pick(rng, candidates);
+    return 'spot:' + target;
   }
 }
 
@@ -158,27 +204,34 @@ export const Phase = { IDLE: 0, FIRST_PICK: 1, SECOND_PICK: 2, REVEALED: 4, MATC
 const L = (stage, kv, level) => log(stage, kv, level);
 
 export class GambleMatch {
-  constructor() {
+  constructor(onEvent) {
+    this.onEvent = onEvent;
     this.rng = makeRng(0); this.brains = [null, null]; this.cfg = { ...RULES.CONFIG };
     this.hands = [[0, 0, 0], [0, 0, 0]]; this.point = [0, 0]; this.spot_names = []; this.hp = [0, 0];
     this.round_index = -1; this.round_count = 0; this.first = 0; this.second = 1; this.start_first = 0;
     this.phase = Phase.IDLE; this.winner = -1; this.end_reason = ''; this.t = 0;
-    this.left = {}; for (const k of Object.keys(RULES.ONCE)) this.left[k] = RULES.UNLIMITED.includes(k) ? [Infinity, Infinity] : [1, 1];
-    this.point_found = [false, false]; this.bluff_limit = [null, null]; this.no_bluff = [null, null];   // v1.21.0 magnifier
+    this.left = {}; for (const k of Object.keys(RULES.ONCE)) this.left[k] = Array(2).fill(RULES.ITEM_USES[k] ?? 1);
+    this.point_found = [false, false]; this.revealed_spots = [new Set(), new Set()]; this.bluff_limit = [null, null]; this.no_bluff = [null, null];   // v1.21.0 magnifier
     this.plan = [{}, {}]; this.events = []; this._cursor = 0; this.dial = 1; this.dial_next = [0, 0];   // v1.22.0 ⚠ usable again DIAL_COOLDOWN rounds after a use (was once per match)
+    this.alarm = null;
     this._reset_round();
   }
   _reset_round() {
     this.picked = [-1, -1]; this.swapped = false; this.swap_to = -1; this.shown = -1;
-    this.marks = []; this.mark_by = {}; this.cheated = false; this.cheat_way = ''; this.info = -1;
+    this.marks = []; this.mark_by = {}; this.ownPeek = [undefined, undefined]; this.cheated = false; this.cheat_way = ''; this.info = -1;
     this.blocked = false; this.sticker = null; this.magnify = null; this.oneshot_spot = -1;
-    this.ask = false; this.detector_said = null; this.void_next = false; this.result = 0;
-    this.dial = 1; this.dial_floor = 1; this.dial_by = -1; this.bluffs_done = 0; this.alarm = null;
+    this.no_bluff = [null, null];
+    this.judgeOpen = [false, false]; this.detector_said = [null, null];
+    this.used_items = [new Set(), new Set()];
+    this.void_next = false; this.voidedInspection = null; this.result = 0;
+    this.dial = 1; this.dial_floor = 1; this.dial_by = -1; this.bluffs_done = 0; this.bluffed_spots = new Set();
   }
   // cfg: { per_type, hp, ai_level, spot_names[] }
   setup(seed, brain0, brain1, cfg) {
     if (!brain1) throw new Error('seat 1 must be an AI');
     this.rng = makeRng(seed); this.seed_value = seed; this.brains = [brain0, brain1];
+    // Keep choices independent from the random stream that rolls dice and sets hidden objects.
+    this.aiRng = [makeRng(seed ^ 0xa53c19d7), makeRng(seed ^ 0x7e42c86b)];
     this.cfg = { ...RULES.CONFIG, ...(cfg || {}) };
     this.mode = this.cfg.mode === 'dice' ? 'dice' : 'rps';
     this.spot_names = this.cfg.spot_names.slice();
@@ -194,12 +247,17 @@ export class GambleMatch {
   is_over() { return this.phase === Phase.MATCH_OVER; }
   pop_events() { const out = this.events.slice(this._cursor); this._cursor = this.events.length; return out; }
   get dice() { return this.mode === 'dice'; }
+  get ask() { return this.judgeOpen.some(Boolean); }
   label(v) { return this.dice ? DICE.label(v) : v >= 0 ? CARD_NAMES[v] : '-'; }
   cards_left(s) { return this.hands[s][0] + this.hands[s][1] + this.hands[s][2]; }
   actor() { return this.phase === Phase.FIRST_PICK ? this.first : this.phase === Phase.SECOND_PICK ? this.second : -1; }
-  bluffs_allowed(s) { if (this.no_bluff[s]) return 0; const b = this.bluff_limit[s]; return b ? Math.max(0, RULES.BLUFF_LIMIT_ALLOWED - b.used) : RULES.MAX_BLUFFS; }   // v1.21.0 magnified: none
+  bluffs_allowed(s) {
+    const remaining = RULES.MAX_BLUFFS - this.bluffs_done;
+    const taser = this.bluff_limit[s];
+    return taser ? Math.min(remaining, Math.max(0, RULES.BLUFF_LIMIT_ALLOWED - taser.used)) : remaining;
+  }
   // 딴짓 still possible this turn (limit, taser and total marks)
-  bluffs_room(s) { return Math.max(0, Math.min(this.bluffs_allowed(s) - (this.bluff_limit[s] ? 0 : this.bluffs_done), RULES.MAX_MARKS - this.marks.length)); }
+  bluffs_room(s) { return Math.max(0, Math.min(this.bluffs_allowed(s), RULES.MAX_MARKS - this.marks.length)); }
 
   tick(dt) {
     if (this.phase !== Phase.FIRST_PICK && this.phase !== Phase.SECOND_PICK) return;
@@ -211,33 +269,45 @@ export class GambleMatch {
   // the one rule gate: '' = allowed, else a reason code (screen buttons/items use only this)
   why_not(seat, action, arg) {
     const w = this._why_not(seat, action, arg);
-    if (w || !this.bluff_limit[seat]) return w;
+    if (w) return w;
+    if (this.used_items[seat]?.has(action)) return 'used_this_turn';
+    if (!this.bluff_limit[seat]) return '';
     const k = this._taser_kind(action, arg);   // v1.11.0 taser: 2 actions in total while it lasts
     if (k && this.bluff_limit[seat].used >= RULES.BLUFF_LIMIT_ALLOWED) return 'taser_limited';
     return '';
   }
+  judgeItemIssue(seat, skill) {
+    if (seat !== this.second) return 'judge_second_only';
+    if (this.phase !== Phase.REVEALED || !this.judgeOpen[seat]) return 'after_result';
+    if (!this.left[skill][seat]) return 'no_uses';
+    return this.used_items[seat].has(skill) ? 'used_this_turn' : '';
+  }
   _taser_kind(action, arg) {
     if (action === 'judge') return '';   // v1.13.0 judging (탐지기 · 거짓말탐지기) is never limited by the taser
-    if (action === 'attention' && arg === 'off') return '';
     return RULES.TASER_COUNTS.includes(action) ? action : '';
   }
   _taser_use(seat, action, arg) {
     const b = this.bluff_limit[seat], k = b ? this._taser_kind(action, arg) : '';
     if (!k) return; b.used += 1;
     L('TOOL', { item: 'taser', event: 'counted', seat, action: k, used: b.used, allowed: RULES.BLUFF_LIMIT_ALLOWED, turn: b.turns });
+    this.onEvent?.({ type: 'taser_count', round: this.round_index, seat, action: k, used: b.used, underAlarm: this.alarm?.seat === seat });
   }
   _why_not(seat, action, arg) {
     const myPick = seat === this.actor() && (this.phase === Phase.FIRST_PICK || this.phase === Phase.SECOND_PICK) && this.picked[seat] === -1;
     switch (action) {
       case 'pick':
         if (!myPick) return 'not_your_turn';
-        if (this.dice) return arg === 'roll' ? '' : 'bad_arg';
+        if (this.dice) {
+          const chooses = seat === this.second && this.cheated;
+          if (chooses) return DICE.isEye(arg) ? '' : 'choose_die';
+          return arg === 'roll' ? '' : 'bad_arg';
+        }
         if (!(this.hands[seat][arg] > 0)) return 'empty';
         if (seat === this.first && arg === this.swap_to) return 'same_as_swap';
         return '';
       case 'dial':
         if (!myPick) return 'my_pick_only';
-        if (this.round_index < this.dial_next[seat]) return 'dial_cool';   // v1.22.0 3 turns after a use
+        if (this.round_index < this.dial_next[seat]) return 'dial_cool';
         if (!(Number.isInteger(arg) && arg >= RULES.DIAL[0] && arg <= RULES.DIAL[1])) return 'bad_value';
         if (arg <= Math.max(this.dial_floor, this.dial)) return 'dial_floor';   // v1.20.0 up only (was: down to the turn's floor)
         return '';
@@ -247,31 +317,32 @@ export class GambleMatch {
         if (action === 'block' && this.blocked) return 'done';
         return '';
       case 'cheat': case 'attention': case 'oneshot': case 'bluff':
-        if (action === 'attention' && arg === 'off') return this.alarm && this.alarm.seat === seat ? '' : 'no_alarm';   // v1.11.0
+        if (action === 'attention' && arg !== undefined) return 'choose_alarm_action';
         if (seat !== this.second) return 'not_second';
         if (this.phase !== Phase.SECOND_PICK || this.picked[seat] !== -1) return 'second_pick_only';
-        if (action !== 'bluff' && this.cheated) return 'done';
-        if (action !== 'bluff' && this.blocked) return 'blocked';   // web v0.22: 1회용도 막기에 걸림
-        if (this.point_found[seat] && (action === 'cheat' || action === 'attention')) return 'point_found';   // oneshot: not
+        if (action !== 'bluff' && action !== 'attention' && this.cheated) return 'done';
+        if (action !== 'bluff' && action !== 'attention' && this.blocked) return 'blocked';   // web v0.22: 1회용도 막기에 걸림
+        if (this.point_found[seat] && action === 'cheat') return 'point_found';   // oneshot: not
         if ((action === 'attention' || action === 'oneshot') && this.left[action][seat] <= 0) return 'no_uses';
-        if (action === 'attention' && this.alarm) return 'done';   // v1.11.0 the alarm is already ringing
+        if (action === 'attention' && this.alarm) return 'done';
+        if (action !== 'attention' && this.bluffs_done >= RULES.MAX_BLUFFS) return 'bluff_limited';
         if (action === 'oneshot') {
           if (this.marks.length >= Math.min(RULES.MAX_MARKS, this.spots)) return 'marks_full';
-          if (arg !== undefined) {
-            if (!(Number.isInteger(arg) && arg >= 0 && arg < this.spots)) return 'bad_spot';
-            if (arg === this.point[seat]) return 'point_here';
-            if (this.marks.includes(arg)) return 'done';
-          }
+          if (arg === undefined) return this._oneshot_targets(seat).length ? '' : 'bad_spot';
+          if (!(Number.isInteger(arg) && arg >= 0 && arg < this.spots)) return 'bad_spot';
+          if (arg === this.point[seat]) return 'point_here';
+          if (this.revealed_spots[seat].has(arg)) return 'bad_spot';
+          if (this.marks.includes(arg) || this.bluffed_spots.has(arg)) return 'done';
           return '';
         }
         if (action === 'cheat' && this.marks.length >= RULES.MAX_MARKS && !this.marks.includes(this.point[seat])) return 'marks_full';
         if (action === 'bluff') {
-          if (this.no_bluff[seat]) return 'magnified_no_bluff';   // v1.21.0 ⚠ the opponent's magnifier: no 딴짓 for 2 turns
-          if (!this.bluff_limit[seat] && this.bluffs_done >= RULES.MAX_BLUFFS) return 'bluff_limited';   // v1.11.0 the taser limit is checked in why_not
+          if (arg !== undefined && this.no_bluff[seat]?.spot === arg) return 'magnified_no_bluff';
           if (arg === undefined) return this.marks.length >= RULES.MAX_MARKS ? 'marks_full' : '';
-          if (!(arg >= 0 && arg < this.spots)) return 'bad_spot';
+          if (!(Number.isInteger(arg) && arg >= 0 && arg < this.spots)) return 'bad_spot';
           if (arg === this.point[seat]) return 'point_here';
-          if (this.marks.includes(arg)) return 'done';
+          if (this.revealed_spots[seat].has(arg)) return 'bad_spot';
+          if (this.marks.includes(arg) || this.bluffed_spots.has(arg)) return 'done';
           if (this.marks.length >= RULES.MAX_MARKS) return 'marks_full';
         }
         return '';
@@ -280,15 +351,16 @@ export class GambleMatch {
         if (this.phase !== Phase.SECOND_PICK || this.picked[seat] !== -1) return 'second_pick_only';
         if (this.left[action][seat] <= 0) return 'no_uses';
         if (action === 'reset' && this.cheated) return 'after_cheat';
-        // v1.15.0 ⚠ (user "리모컨은 속임수나 딴짓을 하지 않았을 경우에만 하도록 해"): no reset after a 딴짓 this turn either
-        if (action === 'reset' && this.bluffs_done > 0) return 'after_bluff';
-        // v1.8.0 (user "리모컨은 상대가 돋보기를 쓰면 사용못하도록 해"): no point reset while the opponent's magnifier watches my board
-        if (action === 'reset' && this.magnify && this.magnify.by !== seat) return 'magnified';
-        // v1.21.0 ⚠ (user "리모컨은 물건 3개까지만 적용되도록 해"): arg = the chosen objects (1 … RESET_MAX, distinct, not the point now) —
-        //   the new point is drawn among them only. No arg = the AI (it picks RESET_MAX at random itself)
-        if (action === 'reset' && arg !== undefined) {
-          if (!Array.isArray(arg) || arg.length < 1 || arg.length > RULES.RESET_MAX || new Set(arg).size !== arg.length) return 'reset_count';
-          for (const sp of arg) { if (!(Number.isInteger(sp) && sp >= 0 && sp < this.spots)) return 'bad_spot'; }   // v1.22.0 the object with the cheat may be chosen too
+        if (action === 'reset') {
+          const eligible = Array.from({ length: this.spots }, (_, spot) => spot).filter(spot => !this.resetIssue(seat, spot));
+          if (eligible.length < RULES.RESET_MAX) return 'reset_count';
+          if (arg !== undefined) {
+            if (!Array.isArray(arg) || arg.length !== RULES.RESET_MAX || new Set(arg).size !== arg.length) return 'reset_count';
+            for (const spot of arg) {
+              const refusal = this.resetIssue(seat, spot);
+              if (refusal) return refusal;
+            }
+          }
         }
         if (action === 'sticker') { if (this.sticker) return 'done'; if (arg !== undefined && !(Number.isInteger(arg) && arg >= 0 && arg < this.spots)) return 'bad_spot'; }
         return '';
@@ -302,21 +374,22 @@ export class GambleMatch {
         if (seat !== this.first || this.phase !== Phase.FIRST_PICK || this.picked[seat] !== -1) return 'first_pick_only';
         if (this.left.swap[seat] <= 0) return 'no_uses';
         if (this.swap_to !== -1) return 'done';
-        if (this.dice) return arg === undefined || arg in DICE.FAKE ? '' : 'bad_arg';
+        if (this.dice) return arg === undefined || DICE.isEye(arg) ? '' : 'bad_arg';
         if (arg === undefined) return this._avail_list(seat).length >= 2 ? '' : 'one_type';
         if (!(arg >= 0 && arg < 3) || !(this.hands[seat][arg] > 0)) return 'empty';
         if (this._avail_list(seat).length < 2) return 'one_type';
         return '';
       case 'judge':
-        if (seat !== this.first || !this.ask) return 'after_result';
-        if (arg === 'pass') return '';
-        if (arg === 'detector') return this.left.detector[seat] > 0 && this.detector_said === null ? '' : 'no_uses';
+        if (seat !== this.second) return 'judge_second_only';
+        if (arg === 'pass') return this.phase === Phase.REVEALED && this.judgeOpen[seat] ? '' : 'after_result';
+        if (arg === 'detector') return this.judgeItemIssue(seat, 'detector');
         if (typeof arg === 'string' && arg.startsWith('spot:')) {
+          const issue = this.judgeItemIssue(seat, 'expose');
+          if (issue) return issue;
           const sp = Number(arg.slice(5));
-          if (this.left.expose[seat] <= 0) return 'no_uses';
           if (!(Number.isInteger(sp) && sp >= 0 && sp < this.spots)) return 'bad_spot';
           // v1.8.0 any place may be checked (was: only a marked one); a point already found and removed cannot be 'found' again
-          if (this.point_found[this.second] && sp === this.point[this.second] && sp !== this.oneshot_spot) return 'already_found';
+          if (this.revealed_spots[1 - seat].has(sp) || (this.point_found[1 - seat] && sp === this.point[1 - seat])) return 'already_found';
           // v1.8.0 (user "어디에 붙였는지 티내지 않도록"): the sticker place is NOT refused here (a refusal would show where it is) —
           //   the check runs and reads nothing there (judge_by: blocked → miss)
           return '';
@@ -326,67 +399,109 @@ export class GambleMatch {
     }
   }
 
+  _oneshot_targets(seat) {
+    return Array.from({ length: this.spots }, (_, spot) => spot).filter(spot => spot !== this.point[seat]
+      && !this.marks.includes(spot) && !this.bluffed_spots.has(spot) && !this.revealed_spots[seat].has(spot));
+  }
+
+  resetIssue(seat, spot) {
+    if (!Number.isInteger(spot) || spot < 0 || spot >= this.spots) return 'bad_spot';
+    if (this.revealed_spots[seat].has(spot) || (this.point_found[seat] && this.point[seat] === spot)) return 'removed_object';
+    if (this.bluffed_spots.has(spot)) return 'reset_bluff';
+    return this.no_bluff[seat]?.spot === spot ? 'magnified' : '';
+  }
+
+  _finish_pick(seat) {
+    if (this.bluff_limit[seat]) {
+      this.bluff_limit[seat] = null;
+      this._emit({ type: 'bluff_limit_end', seat });
+    }
+    if (this.phase === Phase.FIRST_PICK) this._start_phase(Phase.SECOND_PICK);
+    else this._reveal();
+  }
+
   pick_by(seat, card) {
     const w = this.why_not(seat, 'pick', card);
     if (w) return this._refuse('pick', seat, w);
-    if (this.alarm && this.alarm.seat === seat) this._alarm_off('pick');   // v1.11.0 moving on (my pick) ends the alarm before the reveal
     return this._pick(seat, card);
   }
   _pick(seat, card) {
-    if (this.dice) return this._roll(seat);
+    if (this.dice) return this._roll(seat, card);
     this.picked[seat] = card;
     L('PICK', { seat, role: seat === this.first ? 'first' : 'second', card: CARD_NAMES[card], cheated: this.cheated, marks: this.marks.map((m) => this.spot_names[m]).join('/') || '-', dial: this.dial, blocked: this.blocked, swap_to: this.swap_to >= 0 ? CARD_NAMES[this.swap_to] : '-' });
     this._emit({ type: 'pick', seat, card });
-    if (this.phase === Phase.FIRST_PICK) this._start_phase(Phase.SECOND_PICK); else this._reveal();
+    this._finish_pick(seat);
     return { ok: true };
   }
-  // 블라인드 다이스: 2 dice under the cup; `shown` = what is under the cup until the result (the fake when 합선기 is set)
-  _roll(seat) {
-    const d = [0, 0].map(() => 1 + Math.floor(this.rng.randf() * 6));
-    this.picked[seat] = DICE.make(d);
-    const shown = seat === this.first && this.swap_to !== -1 ? DICE.make(DICE.FAKE[this.swap_to], true) : this.picked[seat];
+  // A successful cheat lets the second seat choose their single covered die.
+  _roll(seat, choice) {
+    const eye = choice === 'roll' ? 1 + Math.floor(this.rng.randf() * 6) : choice;
+    this.picked[seat] = DICE.make(eye);
+    const shown = seat === this.first && this.swap_to !== -1 ? DICE.make(this.swap_to, true) : this.picked[seat];
     L('PICK', { seat, role: seat === this.first ? 'first' : 'second', roll: 'hidden', cheated: this.cheated, marks: this.marks.map((m) => this.spot_names[m]).join('/') || '-', dial: this.dial, blocked: this.blocked, swap_to: this.swap_to !== -1 ? this.swap_to : '-' });
-    L('PICK', { seat, dice: d.join('·'), sum: d[0] + d[1], under_cup: DICE.label(shown) }, 'DEBUG');
-    this._emit({ type: 'pick', seat, card: 'roll', dice: d.slice(), shown: shown.dice.slice() });
-    if (this.phase === Phase.FIRST_PICK) this._start_phase(Phase.SECOND_PICK); else this._reveal();
+    L('PICK', { seat, dice: eye, under_cup: DICE.label(shown) }, 'DEBUG');
+    this._emit({ type: 'pick', seat, card: 'roll', dice: [eye], shown: shown.dice.slice() });
+    this._finish_pick(seat);
     return { ok: true };
   }
+  alarmIssue(seat, action, spot) {
+    const useIssue = this.why_not(seat, 'attention');
+    if (useIssue) return useIssue;
+    if (!['cheat', 'bluff', 'oneshot'].includes(action)) return 'choose_alarm_action';
+    const limit = this.bluff_limit[seat];
+    if (limit && limit.used + 2 > RULES.BLUFF_LIMIT_ALLOWED) return 'taser_limited';
+    return this.why_not(seat, action, spot);
+  }
+
+  alarm_by(seat, action, spot) {
+    const issue = this.alarmIssue(seat, action, spot) || (action === 'bluff' && spot === undefined ? 'bad_spot' : '');
+    if (issue) return this._refuse('attention', seat, issue);
+    this.used_items[seat].add('attention');
+    this._taser_use(seat, 'attention');
+    this.alarm = { seat };
+    this._emit({ type: 'alarm', seat, on: true });
+    return this.act_by(seat, action, spot);
+  }
+
   act_by(seat, kind, arg) {
+    if (kind === 'attention') return this._refuse(kind, seat, 'choose_alarm_action');
     const w = this.why_not(seat, kind, arg);
     if (w) return this._refuse(kind, seat, w);
+    if (Object.hasOwn(RULES.ONCE, kind) || kind === 'dial') this.used_items[seat].add(kind);
     this._taser_use(seat, kind, arg);
-    if (kind === 'attention' && (arg === 'arm' || arg === 'off')) {   // v1.11.0 two-step alarm (human)
-      if (arg === 'arm') { this.left.attention[seat] -= 1; this.alarm = { seat }; L('TOOL', { seat, kind, item: 'alarm_switch', alarm: 'on', note: 'opponent looks away until the next move' }); this._emit({ type: 'alarm', seat, on: true }); }
-      else this._alarm_off('off');
-      return { ok: true };
-    }
-    // v1.15.0 ⚠ (user "경보기 발동 중에는 속임수, 딴짓해도 느낌표 안뜨도록 해"): 속임수 · 딴짓 · 1회용 no longer end the alarm — the
-    //   opponent keeps looking away, so several can be done unseen; picking, turning it off or an item use still end it
-    const ends = !!this.alarm && this.alarm.seat === seat && !['dial', 'cheat', 'bluff', 'oneshot'].includes(kind);
-    const r = this._act(seat, kind, arg);
-    if (ends) this._alarm_off(kind);
-    return r;
+    return this._act(seat, kind, arg);
   }
   _act(seat, kind, arg) {
     switch (kind) {
       case 'dial': {
         const before = this.dial; this.dial = arg; this.dial_by = seat; this.dial_next[seat] = this.round_index + RULES.DIAL_COOLDOWN;
-        L('TOOL', { seat, kind, before, after: arg, floor: this.dial_floor, round: this.round_index + 1, next_round: this.dial_next[seat] + 1, rule: 'max 2, again 3 turns after a use (v1.22)' });
+        L('TOOL', { seat, kind, before, after: arg, floor: this.dial_floor, round: this.round_index + 1, next_round: this.dial_next[seat] + 1, rule: 'max 2, two-turn cooldown' });
         this._emit({ type: 'dial', seat, value: arg, before }); return { ok: true };
       }
       case 'block': this.left.block[seat] -= 1; this.blocked = true; L('TOOL', { seat, kind, item: 'signal_blocker' }); this._emit({ type: 'block', seat }); return { ok: true };
       case 'bluff_limit': this.left.bluff_limit[seat] -= 1; this.bluff_limit[1 - seat] = { turns: 1, used: 0 };   // v1.11.0 turn 1 = this round
         L('TOOL', { seat, kind, item: 'taser', target: 1 - seat, turns: RULES.BLUFF_LIMIT_TURNS, allowed: RULES.BLUFF_LIMIT_ALLOWED }); this._emit({ type: 'bluff_limit', seat }); return { ok: true };
       case 'reset': {
-        const old = this.point[seat], free = []; for (let i = 0; i < this.spots; i++) free.push(i);   // v1.22.0 the old point may stay
-        // v1.21.0 ⚠ the new point is one of ≤3 chosen objects (player: arg · AI: RESET_MAX of the free ones at random)
-        const pool = Array.isArray(arg) ? arg.slice() : [];
-        if (!pool.length) { const f = free.slice(); while (pool.length < RULES.RESET_MAX && f.length) pool.push(f.splice(Math.floor(this.rng.randf() * f.length), 1)[0]); }
-        this.point[seat] = pick(this.rng, pool); this.left.reset[seat] -= 1;
-        L('TOOL', { seat, kind, item: 'remote', chosen: pool.length, chosen_by: Array.isArray(arg) ? 'player' : 'random (AI)', max: RULES.RESET_MAX, rule: 'new point among the chosen (v1.21)' });
-        const was_found = this.point_found[seat]; if (was_found && this.point[seat] !== old) this.point_found[seat] = false;   /* v1.22.0 ⚠ the red X on the found object stays (play.js); the cheat is blocked again only when the new point is that same object */
-        L('TOOL', { seat, kind, item: 'remote', was_found });
-        L('TOOL', { seat, kind, from: this.spot_names[old], to: this.spot_names[this.point[seat]] }, 'DEBUG');
+        const eligible = Array.from({ length: this.spots }, (_, spot) => spot).filter(spot => !this.resetIssue(seat, spot));
+        const pool = arg?.slice() ?? [];
+        if (!arg) {
+          const current = eligible.indexOf(this.point[seat]);
+          if (current >= 0) pool.push(...eligible.splice(current, 1));
+          while (pool.length < RULES.RESET_MAX) {
+            const index = Math.floor(this.rng.randf() * eligible.length);
+            pool.push(...eligible.splice(index, 1));
+          }
+        }
+        const was_found = this.point_found[seat];
+        if (pool.includes(this.point[seat])) {
+          this.point[seat] = pick(this.rng, pool);
+          this.point_found[seat] = false;
+        }
+        for (const spot of pool) {
+          this.revealed_spots[seat].delete(spot);
+        }
+        this.left.reset[seat] -= 1;
+        L('TOOL', { seat, kind, item: 'remote', chosen: pool.length, was_found });
         this._emit({ type: 'reset', seat, was_found, chosen: pool }); return { ok: true };
       }
       case 'sticker': {
@@ -398,82 +513,117 @@ export class GambleMatch {
       case 'magnify': {
         const sp = arg === undefined ? Math.floor(this.rng.randf() * this.spots) : arg;
         this.left.magnify[seat] -= 1; this.magnify = { spot: sp, by: seat, saw: null };
-        // v1.21.0 ⚠ (user "돋보기가 적용되면 2턴 동안 딴짓을 하지 못하도록 해"): the watched seat may not 딴짓 for its next 2 turns in
-        //   which 딴짓 is possible (its 'second' turns: this round = 1, its next 'second' round = 2 — a 'first' turn cannot 딴짓 anyway)
-        this.no_bluff[1 - seat] = { turns: 1, by: seat };
+        // Only the watched object is off limits during the target's upcoming turn.
+        this.no_bluff[1 - seat] = { turns: 1, spot: sp };
         L('TOOL', { seat, kind, item: 'magnifier', spot: this.spot_names[sp], no_bluff_seat: 1 - seat, no_bluff_turns: RULES.MAGNIFY_NO_BLUFF_TURNS, turn: 1 }); this._emit({ type: 'magnify', seat, spot: sp }); return { ok: true, spot: sp };
       }
-      case 'bluff': this._mark(seat, arg, 'bluff'); this.bluffs_done += 1; return { ok: true, spot: arg };
+      case 'bluff': this.bluffed_spots.add(arg); this.bluffs_done += 1; this._mark(seat, arg, 'bluff'); return { ok: true, spot: arg };
     }
-    const quiet = kind === 'cheat' && !!this.alarm && this.alarm.seat === seat;   // v1.11.0 a cheat while the alarm rings: unseen (no mark)
-    this.cheated = true; this.cheat_way = quiet ? 'attention' : kind;
-    this.info = this.dice && this.swap_to !== -1 ? DICE.make(DICE.FAKE[this.swap_to], true) : this.picked[this.first];
-    if (kind === 'attention') this.left.attention[seat] -= 1;
-    else if (kind === 'oneshot') {   // this turn only: the chosen (AI: a random free) object is a temporary point + a mark
+    const underAlarm = this.alarm?.seat === seat;
+    this.bluffs_done += 1;
+    this.cheated = true; this.cheat_way = kind;
+    this.info = this.dice && this.swap_to !== -1 ? DICE.make(this.swap_to, true) : this.picked[this.first];
+    this.ownPeek[seat] = this.info;
+    if (kind === 'oneshot') {   // this turn only: the chosen (AI: a random free) object is a temporary point + a mark
       this.left.oneshot[seat] -= 1;
-      const free = []; for (let i = 0; i < this.spots; i++) if (i !== this.point[seat] && !this.marks.includes(i)) free.push(i);
-      this.oneshot_spot = arg !== undefined ? arg : free.length ? pick(this.rng, free) : this.point[seat];
+      this.oneshot_spot = arg ?? pick(this.rng, this._oneshot_targets(seat));
       L('ONESHOT', { seat, spot: this.spot_names[this.oneshot_spot], chosen_by: arg !== undefined ? 'player' : 'random' });
+      this._emit({ type: 'oneshot_use', seat, underAlarm: this.alarm?.seat === seat });
       this._mark(seat, this.oneshot_spot, 'oneshot');
     }
-    else if (!quiet) this._mark(seat, this.point[seat], 'cheat');
-    L('CHEAT', { seat, way: quiet ? 'alarm (unseen)' : kind, saw: this.label(this.info), marks: this.marks.map((m) => this.spot_names[m]).join('/') || '-' });
-    this._emit({ type: 'cheat', seat, way: kind, quiet, card: this.info });
+    else this._mark(seat, this.point[seat], 'cheat');
+    L('CHEAT', { seat, way: kind, saw: this.label(this.info), marks: this.marks.map((m) => this.spot_names[m]).join('/') || '-' });
+    this._emit({ type: 'cheat', seat, way: kind, card: this.info, underAlarm });
     return { ok: true, card: this.info };
   }
-  _alarm_off(why) { const a = this.alarm; if (!a) return; this.alarm = null; L('TOOL', { seat: a.seat, kind: 'attention', item: 'alarm_switch', alarm: 'off', why }); this._emit({ type: 'alarm', seat: a.seat, on: false, why }); }
+  _alarm_off(why) {
+    const alarm = this.alarm;
+    if (!alarm) return;
+    this.alarm = null;
+    this.left.attention[alarm.seat] -= 1;
+    L('TOOL', { seat: alarm.seat, item: 'alarm_switch', alarm: 'off', why });
+    this._emit({ type: 'alarm', seat: alarm.seat, on: false, why });
+  }
   _mark(seat, spot, why) {
-    // v1.15.0 ⚠ while this seat's alarm rings the opponent looks away: no 「!」 for 속임수 · 딴짓 · 1회용 (the magnifier sees no mark either)
-    if (this.alarm && this.alarm.seat === seat) { L('MARK', { seat, spot: this.spot_names[spot], why, shown: false, reason: 'alarm ringing (opponent looks away)' }); this._emit({ type: 'mark_unseen', seat, spot, why }); return; }
+    const alarm = this.alarm?.seat === seat;
+    if (alarm) {
+      this._emit({ type: 'mark_unseen', seat, spot, why, underAlarm: true });
+      this._alarm_off('action');
+      return;
+    }
     if (!this.marks.includes(spot)) this.marks.push(spot);
     this.mark_by[spot] = seat;
+    this.brains[1 - seat]?.observeMark(spot);
     L('MARK', { seat, spot: this.spot_names[spot], marks: this.marks.length });
-    this._emit({ type: 'mark', seat, spot });
+    this._emit({ type: 'mark', seat, spot, why });
     const mg = this.magnify;   // 돋보기: a mark on the watched place tells real cheat vs 딴짓 at once
     if (mg && mg.by !== seat && mg.spot === spot && !mg.saw) {
       mg.saw = why;
       L('MAGNIFY', { by: mg.by, spot: this.spot_names[spot], real: why !== 'bluff' });
-      this._emit({ type: 'magnify_hit', by: mg.by, spot, real: why !== 'bluff' });
+      this._emit({ type: 'magnify_hit', by: mg.by, spot, real: why !== 'bluff', temp: why === 'oneshot' });
     }
   }
   // 바꿔치기: decide the card that will be checked (real) → the next pick is the shown card (must be another type)
   swap_by(seat, card) {
+    if (this.dice && !DICE.isEye(card)) return this._refuse('swap', seat, 'bad_arg');
     const w = this.why_not(seat, 'swap', card);
     if (w) return this._refuse('swap', seat, w);
+    this.used_items[seat].add('swap');
     this._taser_use(seat, 'swap', card);
-    if (this.dice && card === undefined) card = 'weak';
     this.swap_to = card; this.left.swap[seat] -= 1;
     L('SWAP', { seat, event: 'set', item: 'short_circuiter' });
-    L('SWAP', { seat, [this.dice ? 'fake' : 'real']: this.dice ? DICE.label(DICE.make(DICE.FAKE[card])) : CARD_NAMES[card] }, 'DEBUG');
+    L('SWAP', { seat, [this.dice ? 'fake' : 'real']: this.dice ? card : CARD_NAMES[card] }, 'DEBUG');
     this._emit({ type: 'swap_set', seat, to: card });
     return { ok: true };
   }
   judge_by(seat, choice, how) {
     const w = this.why_not(seat, 'judge', choice);
     if (w) return this._refuse('judge', seat, w);
-    this._taser_use(seat, 'judge', choice);
-    const s = this.second;
+    const target = 1 - seat;
+    const cheated = target === this.second && this.cheated;
     if (choice === 'detector') {
-      this.left.detector[seat] -= 1; this.detector_said = this.cheated;
-      L('DETECTOR', { by: seat, how, item: 'polygraph', cheated: this.cheated });
-      this._emit({ type: 'detector', by: seat, cheated: this.cheated });
-      if (this.brains[seat]) this._ai_judge(seat);
-      return { ok: true, cheated: this.cheated };
+      const usedCheat = cheated || (target === this.first && this.swapped);
+      this.used_items[seat].add('detector');
+      this.left.detector[seat] -= 1;
+      this.detector_said[seat] = usedCheat;
+      this._emit({ type: 'detector', by: seat, cheated: usedCheat });
+      if (this.judgeItemIssue(seat, 'expose')) this._closeJudge(seat);
+      return { ok: true, cheated: usedCheat };
     }
-    this.ask = false;
-    if (choice === 'pass') { this._emit({ type: 'judge_pass', by: seat }); this._settle('pass'); return { ok: true }; }
-    const sp = Number(choice.slice(5)), stuck = !!(this.sticker && this.sticker.spot === sp);
-    const temp = !stuck && sp === this.oneshot_spot, hit = !stuck && (temp || sp === this.point[s]);   // 1회용 임시 포인트도 적중 · v1.8.0 스티커 자리 = 아무것도 안 읽힘
-    // v1.13.0 the round is void only when the found place was used this round (1회용 place, or the point by 속임수 / 경보)
-    const used = temp || (hit && this.cheated && (this.cheat_way === 'cheat' || this.cheat_way === 'attention'));
+    if (choice === 'pass') {
+      this._emit({ type: 'judge_pass', by: seat });
+      this._closeJudge(seat);
+      return { ok: true };
+    }
+
+    const spot = Number(choice.slice(5));
+    const stuck = this.sticker?.seat === target && this.sticker.spot === spot;
+    const temp = !stuck && target === this.second && spot === this.oneshot_spot;
+    const hit = !stuck && (temp || spot === this.point[target]);
+    const used = temp || (hit && cheated && this.cheat_way === 'cheat');
+    const voidRound = used && this.result === (seat === 0 ? -1 : 1);
+    this.used_items[seat].add('expose');
     this.left.expose[seat] -= 1;
-    if (this.brains[seat] && hit && !temp) this.brains[seat].hits[sp] = true;
-    L('EXPOSE', { by: seat, how, item: 'device_detector', spot: this.spot_names[sp], hit, temp, void: used, cheated: this.cheated, cheat_way: this.cheat_way || '-', marked: this.marks.includes(sp), sticker_blocked: stuck });
-    this._emit({ type: 'expose', by: seat, spot: sp, hit, temp, void: used, stuck });   // v1.22.0 stuck → the sticker shows itself after the result
-    if (hit && !temp) this.point_found[s] = true;
-    if (used) { this.void_next = true; this._emit({ type: 'round_void', spot: sp, temp }); }
-    else this._settle(hit ? 'point_found_clean' : 'miss');
-    return { ok: true, hit, void: used };
+    if (hit && !temp) {
+      this.point_found[target] = true;
+      this.revealed_spots[target].add(spot);
+    }
+    this._emit({ type: 'expose', by: seat, spot, hit, temp, void: voidRound, stuck });
+    if (voidRound) this.voidedInspection = { spot, temp };
+    if (voidRound || this.judgeItemIssue(seat, 'detector')) this._closeJudge(seat);
+    return { ok: true, hit, void: voidRound };
+  }
+
+  _closeJudge(seat) {
+    this.judgeOpen[seat] = false;
+    this.onEvent?.({ type: 'judge_close', round: this.round_index, seat });
+    if (this.ask) return;
+    if (this.voidedInspection) {
+      this.void_next = true;
+      this._emit({ type: 'round_void', ...this.voidedInspection });
+    } else {
+      this._settle('judging_complete');
+    }
   }
 
   _begin_round(replay = false) {
@@ -482,11 +632,7 @@ export class GambleMatch {
     if (!replay) this.round_index += 1;
     this.first = (this.round_index + this.start_first) % 2; this.second = 1 - this.first;
     this._reset_round();
-    for (const s of [0, 1]) { const bl = this.bluff_limit[s];   // v1.11.0 taser: every round is a turn of the target (was: only its 'second' turns)
-      if (bl) { bl.turns += 1; if (bl.turns > RULES.BLUFF_LIMIT_TURNS) { this.bluff_limit[s] = null; L('TOOL', { event: 'bluff_limit_end', seat: s, used: bl.used }); this._emit({ type: 'bluff_limit_end', seat: s }); } } }
-    { const s = this.second, nb = this.no_bluff[s];   // v1.21.0 magnifier: a new 'second' turn of the watched seat
-      if (nb) { nb.turns += 1; if (nb.turns > RULES.MAGNIFY_NO_BLUFF_TURNS) { this.no_bluff[s] = null; L('TOOL', { event: 'no_bluff_end', seat: s, item: 'magnifier' }); this._emit({ type: 'no_bluff_end', seat: s }); }
-        else L('TOOL', { event: 'no_bluff_turn', seat: s, item: 'magnifier', turn: nb.turns, of: RULES.MAGNIFY_NO_BLUFF_TURNS }); } }
+    this.bluff_limit = [null, null];
     L('ROUND', { event: 'start', mode: this.mode, round: this.round_index + 1, first: this.first, replay, hp: this.hp.join('/'), hands: this._hand_str() });
     this._emit({ type: 'round_start', first: this.first, replay });
     this._start_phase(Phase.FIRST_PICK);
@@ -502,56 +648,92 @@ export class GambleMatch {
     const a = this.actor();
     this.plan[a] = this.brains[a] ? this._make_plan(a, ph) : {};
   }
-  _avail_list(s) { return RPS.CARDS.filter((c) => this.hands[s][c] > 0); }
-  _make_plan(s, ph) {
-    const b = this.brains[s], low = this.hp[0] <= 2 || this.hp[1] <= 2;
-    if (ph === Phase.FIRST_PICK) {
-      return { at: this.rng.randf_range(1.5, 3.5),
-        block: this.left.block[s] > 0 && b.tool(this.rng, 'block', low ? 1.5 : 0.4), bluff_limit: this.left.bluff_limit[s] > 0 && b.tool(this.rng, 'bluff_limit', 0.5),
-        swap: this.left.swap[s] > 0 && b.tool(this.rng, 'swap', low ? 1.5 : 0.4), magnify: this.left.magnify[s] > 0 && b.tool(this.rng, 'magnify', low ? 1.5 : 0.5),
-        dial: this.rng.randf() < b.dial * (low ? 0.5 : 0.15) ? 2 : 0, dial_r: this.rng.randf() };
-    }
-    const free = []; for (let i = 0; i < this.spots; i++) if (i !== this.point[s]) free.push(i);
-    const will_reset = this.why_not(s, 'reset') === '' && b.tool(this.rng, 'reset', this.point_found[s] ? 2.5 : 0.1);
-    const wc = this.why_not(s, 'cheat');
-    const p = b.second_plan(this.rng, { can_cheat: wc === '' || (will_reset && wc === 'point_found'), can_attention: this.why_not(s, 'attention') === '', can_oneshot: this.why_not(s, 'oneshot') === '',
-      can_bluff: this.bluffs_room(s) > 0, bluffs_allowed: this.bluffs_room(s), important: low, free_spots: free });
-    const steps = [];
-    if (will_reset) steps.push(['reset']);
-    if (p.cheat) steps.push([p.cheat]); for (const sp of p.bluffs) steps.push(['bluff', sp]);
-    if (p.cheat === 'cheat' && this.left.sticker[s] > 0 && b.tool(this.rng, 'sticker', low ? 2 : 0.6)) steps.push(['sticker', this.point[s]]);
-    if (p.cheat) steps.push(['dial_known']);   // after peeking: raise the dial when the win is certain
-    const at = this.rng.randf_range(2.5, 4.5);
-    return { at, steps: steps.map((st, i) => ({ st, time: 0.5 + (at - 0.9) * (i + 1) / (steps.length + 1) })), i: 0, dial_r: this.rng.randf() };
+  _avail_list(s) { return RPS.CARDS.filter(c => this.hands[s][c] > 0); }
+
+  // An observer can only exclude objects that were publicly detected and removed.
+  _visibleObjects(owner) {
+    return Array.from({ length: this.spots }, (_, spot) => spot)
+      .filter(spot => !this.revealed_spots[owner].has(spot));
   }
-  _ai_tick(s) {
-    const p = this.plan[s], b = this.brains[s];
+
+  _make_plan(seat, phase) {
+    const brain = this.brains[seat], rng = this.aiRng[seat];
+    const important = this.hp.some(hp => hp <= 2);
+    if (phase === Phase.FIRST_PICK) {
+      const canUse = item => this.left[item][seat] > 0;
+      const watch = canUse('magnify') && brain.tool(rng, 'magnify', brain.strategy ? 1.65 : important ? 1.5 : 0.5);
+      return {
+        at: rng.randf_range(1.5, 3.5),
+        block: canUse('block') && brain.tool(rng, 'block', important ? 1.5 : 0.4),
+        bluff_limit: canUse('bluff_limit') && brain.tool(rng, 'bluff_limit', brain.strategy && watch ? 1 : 0.5),
+        swap: canUse('swap') && brain.tool(rng, 'swap', important ? 1.5 : 0.4),
+        magnify: watch ? brain.rankTarget(rng, this._visibleObjects(1 - seat)) : undefined,
+        dial: rng.randf() < brain.dial * (important ? 0.5 : 0.15),
+      };
+    }
+    const watchedSpot = this.no_bluff[seat]?.spot;
+    const limited = this.bluff_limit[seat];
+    const plan = brain.second_plan(rng, {
+      can_cheat: this.why_not(seat, 'cheat') === '',
+      can_attention: !this.why_not(seat, 'attention') && (!limited || limited.used + 2 <= RULES.BLUFF_LIMIT_ALLOWED),
+      watchedSpot,
+      pointWatched: watchedSpot === this.point[seat],
+      can_sticker: this.why_not(seat, 'sticker') === '',
+      oneShotTargets: this.why_not(seat, 'oneshot') ? [] : this._oneshot_targets(seat),
+      bluffs_allowed: this.bluffs_room(seat),
+      important,
+      free_spots: this._visibleObjects(seat).filter(spot => this.why_not(seat, 'bluff', spot) === ''),
+    });
+    const actions = [];
+    const tryReset = this.why_not(seat, 'reset') === '' && brain.tool(rng, 'reset', 0.16);
+    // A relocation changes which objects are safe decoys, so keep it separate from a planned ruse.
+    if (tryReset && !plan.cheat && !plan.bluffs.length) actions.push(['reset']);
+    if (plan.cheat) actions.push([plan.cheat, plan.oneShotSpot, plan.alarm]);
+    for (const spot of plan.bluffs) actions.push(['bluff', spot]);
+    if (plan.sticker) actions.push(['protect_cheat']);
+    if (plan.cheat) actions.push(['dial_known']);
+    const at = rng.randf_range(2.5, 4.5);
+    const steps = actions.map((st, i) => ({ st, time: 0.5 + (at - 0.9) * (i + 1) / (actions.length + 1) }));
+    return { at, steps, i: 0 };
+  }
+
+  _ai_tick(seat) {
+    const plan = this.plan[seat], brain = this.brains[seat], rng = this.aiRng[seat];
+    const opponentStock = this.dice ? undefined : this.hands[1 - seat].slice();
+    const available = this.dice ? [] : this._avail_list(seat);
     if (this.phase === Phase.FIRST_PICK) {
-      if (this.t >= p.at) {
-        for (const k of ['block', 'bluff_limit', 'magnify']) if (p[k] && this.why_not(s, k) === '') this.act_by(s, k);
-        if (p.dial && this.why_not(s, 'dial', p.dial) === '') this.act_by(s, 'dial', p.dial);
-        if (this.dice) {   // web game ai_swap_arg: weak or strong at random
-          if (p.swap && this.why_not(s, 'swap') === '') this.swap_by(s, p.dial_r < 0.5 ? 'weak' : 'strong');
-          this.pick_by(s, 'roll'); return;
-        }
-        const av = this._avail_list(s);
-        if (p.swap && this.why_not(s, 'swap') === '') { const real = b.choose(this.rng, av, undefined, this.hands[1 - s]); this.swap_by(s, real); this.pick_by(s, pick(this.rng, av.filter((c) => c !== real))); }
-        else this.pick_by(s, b.choose(this.rng, av, undefined, this.hands[1 - s]));
+      if (this.t < plan.at) return;
+      for (const kind of ['block', 'bluff_limit']) {
+        if (plan[kind] && !this.why_not(seat, kind)) this.act_by(seat, kind);
       }
+      if (plan.magnify !== undefined && !this.why_not(seat, 'magnify', plan.magnify)) this.act_by(seat, 'magnify', plan.magnify);
+      if (plan.dial && !this.why_not(seat, 'dial', 2)) this.act_by(seat, 'dial', 2);
+      if (this.dice) {
+        if (plan.swap && !this.why_not(seat, 'swap')) this.swap_by(seat, 1 + Math.floor(rng.randf() * 6));
+        this.pick_by(seat, 'roll');
+      } else if (plan.swap && !this.why_not(seat, 'swap')) {
+        const real = brain.choose(rng, available, undefined, opponentStock);
+        this.swap_by(seat, real);
+        this.pick_by(seat, pick(rng, available.filter(card => card !== real)));
+      } else this.pick_by(seat, brain.choose(rng, available, undefined, opponentStock));
       return;
     }
-    while (p.steps && p.i < p.steps.length && this.t >= p.steps[p.i].time) {
-      const [k, arg] = p.steps[p.i++].st;
-      if (k === 'dial_known') {   // knows the first card: a sure win → turn the dial up (level decides how far)
-        // dice: the second's own roll is luck → only a weak first result (sum ≤ 6, web game ai_play) makes it worth raising
-        const sure = this.dice ? this.info && this.info.sum <= 6 && p.dial_r < b.smart + 0.2 : p.dial_r < b.dial;
-        if (this.cheated && sure) { const v = Math.min(RULES.DIAL[1], Math.max(this.dial, 2 + Math.floor(p.dial_r * 4 * b.dial))); if (this.why_not(s, 'dial', v) === '') this.act_by(s, 'dial', v); }
-        continue;
-      }
-      if (this.why_not(s, k, arg) === '') this.act_by(s, k, arg);
+    while (plan.i < plan.steps.length && this.t >= plan.steps[plan.i].time) {
+      const [kind, spot, alarm] = plan.steps[plan.i++].st;
+      const peek = this.ownPeek[seat];
+      if (kind === 'dial_known') {
+        const beatsPeek = peek !== undefined && (this.dice ? peek.dice[0] < 6 : available.includes(RPS.beats(peek)));
+        if (beatsPeek && rng.randf() < brain.dial && !this.why_not(seat, 'dial', 2)) this.act_by(seat, 'dial', 2);
+      } else if (kind === 'protect_cheat') {
+        const target = this.oneshot_spot >= 0 ? this.oneshot_spot : this.point[seat];
+        if (peek !== undefined && !this.why_not(seat, 'sticker', target)) this.act_by(seat, 'sticker', target);
+      } else if (alarm && !this.alarmIssue(seat, kind, spot)) this.alarm_by(seat, kind, spot);
+      else if (!this.why_not(seat, kind, spot)) this.act_by(seat, kind, spot);
     }
-    if (this.t >= p.at && this.dice) { this.pick_by(s, 'roll'); return; }
-    if (this.t >= p.at) this.pick_by(s, b.choose(this.rng, this._avail_list(s), this.cheated ? this.info : undefined, this.hands[1 - s]));
+    if (this.t < plan.at) return;
+    const peek = this.ownPeek[seat];
+    if (this.dice) this.pick_by(seat, peek === undefined ? 'roll' : DICE.winningChoice(peek));
+    else this.pick_by(seat, brain.choose(rng, available, peek, opponentStock));
   }
   _reveal() {
     if (this.dice) return this._reveal_dice();
@@ -564,35 +746,45 @@ export class GambleMatch {
     this.phase = Phase.REVEALED; this.result = res;
     L('REVEAL', { round: this.round_index + 1, card0: CARD_NAMES[this.picked[0]], card1: CARD_NAMES[this.picked[1]], result: res, cheated: this.cheated, swapped: this.swapped, dial: this.dial });
     this._emit({ type: 'reveal', cards: this.picked.slice(), result: res, swapped: this.swapped, shown: this.shown });
-    this._after_reveal(res);
+    this._after_reveal();
   }
-  _after_reveal(res) {
-    const forFirst = this.first === 0 ? res : -res;
-    if (forFirst >= 0) { L('JUDGE', { event: 'skip', first: this.first, result_for_first: forFirst }); this._settle(forFirst > 0 ? 'first_won' : 'draw'); return; }
-    this.ask = true;
-    this._emit({ type: 'judge_ask', first: this.first });
-    if (this.brains[this.first]) this._ai_judge(this.first);
+  _after_reveal() {
+    this.judgeOpen = [0, 1].map(seat => seat === this.second && (this.left.detector[seat] > 0 || this.left.expose[seat] > 0));
+    if (!this.ask) { this._settle('no_detectors'); return; }
+    for (const seat of [0, 1]) {
+      if (!this.judgeOpen[seat]) continue;
+      this._emit({ type: 'judge_ask', seat });
+      if (this.brains[seat]) this._ai_judge(seat);
+    }
   }
   _reveal_dice() {
     if (this.swap_to !== -1) {   // the fake under the first player's cup → the real dice, in the dark
-      const f = this.first; this.shown = DICE.make(DICE.FAKE[this.swap_to], true); this.swapped = true;
+      const f = this.first; this.shown = DICE.make(this.swap_to, true); this.swapped = true;
       L('SWAP', { seat: f, event: 'reveal', shown: DICE.label(this.shown), real: DICE.label(this.picked[f]), opp_saw: this.info && this.info.dice ? DICE.label(this.info) : '-' });
       this._emit({ type: 'swap', seat: f, from: this.shown.dice.slice(), to: this.picked[f].dice.slice() });
     }
-    const a = this.picked[0].sum, b = this.picked[1].sum, res = a === b ? 0 : a > b ? 1 : -1;
+    const a = this.picked[0].dice[0], b = this.picked[1].dice[0], res = a === b ? 0 : a > b ? 1 : -1;
     this.phase = Phase.REVEALED; this.result = res;
     L('REVEAL', { round: this.round_index + 1, mode: 'dice', dice0: DICE.label(this.picked[0]), dice1: DICE.label(this.picked[1]), result: res, cheated: this.cheated, swapped: this.swapped, dial: this.dial });
-    this._emit({ type: 'reveal', dice: [this.picked[0].dice.slice(), this.picked[1].dice.slice()], sums: [a, b], result: res, swapped: this.swapped });
-    this._after_reveal(res);
+    this._emit({ type: 'reveal', dice: [this.picked[0].dice.slice(), this.picked[1].dice.slice()], result: res, swapped: this.swapped });
+    this._after_reveal();
   }
-  _ai_judge(f) {
-    const mg = this.magnify;
-    if (mg && mg.by === f && mg.saw && mg.saw !== 'bluff' && this.brains[f].allowed('expose') && this.why_not(f, 'judge', 'spot:' + mg.spot) === '') { this.judge_by(f, 'spot:' + mg.spot, 'ai_magnify'); return; }
-    for (let g = 0; g < 3 && this.ask; g++) {
-      const c = this.brains[f].decide_judge(this.rng, { marks: this.marks.filter((sp) => !(mg && mg.by === f && mg.saw === 'bluff' && mg.spot === sp) && this.why_not(f, 'judge', 'spot:' + sp) === ''),   // v1.8.0 the AI does not know where a sticker is
-        can_detector: this.left.detector[f] > 0 && this.detector_said === null, can_expose: this.left.expose[f] > 0,
-        known: this.detector_said === null ? undefined : this.detector_said, result_for_me: f === 0 ? this.result : -this.result });
-      this.judge_by(f, this.why_not(f, 'judge', c) === '' ? c : 'pass', 'ai');
+  _ai_judge(seat) {
+    const brain = this.brains[seat];
+    const watched = this.magnify?.by === seat ? this.magnify : null;
+    // Project only publicly visible objects and this seat's own tool observations.
+    const candidates = this._visibleObjects(1 - seat).filter(spot => !(watched?.saw === 'bluff' && watched.spot === spot));
+    const marks = seat === this.first ? this.marks.filter(spot => candidates.includes(spot)) : [];
+    const confirmed = watched?.saw && watched.saw !== 'bluff' && candidates.includes(watched.spot) ? watched.spot : undefined;
+    while (this.judgeOpen[seat]) {
+      const choice = brain.decide_judge(this.aiRng[seat], {
+        candidates, marks, confirmed,
+        can_detector: !this.judgeItemIssue(seat, 'detector'),
+        can_expose: !this.judgeItemIssue(seat, 'expose'),
+        known: this.detector_said[seat] ?? undefined,
+        result_for_me: seat === 0 ? this.result : -this.result,
+      });
+      this.judge_by(seat, this.why_not(seat, 'judge', choice) ? 'pass' : choice, 'ai');
     }
   }
   // settle: loser −dial lives · a decided round spends both cards · a draw spends only for a player who has an empty type ·
@@ -609,26 +801,55 @@ export class GambleMatch {
   }
   _finish_by_hp() { const w = this.hp[0] > this.hp[1] ? 0 : this.hp[1] > this.hp[0] ? 1 : 2; this._end_match(w, 'CAP'); }
   _end_match(w, reason) {
+    this._alarm_off('match_end');
     this.winner = w; this.end_reason = reason; this.phase = Phase.MATCH_OVER;
     L('MATCH', { event: 'end', winner: w, reason, hp: this.hp.join('/'), rounds: this.round_index + 1 });
     this._emit({ type: 'match_end', winner: w, reason, hp: this.hp.slice() });
   }
   run_auto() { this.start(); let g = 0; while (this.phase !== Phase.MATCH_OVER && g++ < 500000) { if (this.phase === Phase.REVEALED) this.next(); else this.tick(0.05); } }
   _hand_str() { if (this.dice) return 'dice'; return this.hands.map((h) => RPS.CARDS.map((c) => CARD_NAMES[c] + h[c]).join(' ')).join(' | '); }
-  _emit(ev) { ev.round = this.round_index; this.events.push(ev); }
-  _refuse(action, seat, why) { L('REFUSE', { action, seat, why }, 'WARNING'); return { ok: false, why }; }
+  _emit(ev) { ev.round = this.round_index; this.events.push(ev); this.onEvent?.(ev); }
+  _refuse(action, seat, why) {
+    if (this.onEvent) this.onEvent({ type: 'refuse', round: this.round_index, action, seat, why });
+    else L('REFUSE', { action, seat, why }, 'WARNING');
+    return { ok: false, why };
+  }
   _name(seat) { return this.brains[seat] ? this.brains[seat].display_name : 'human'; }
 }
 
 // player-facing reason text for why_not codes (tooltips + notices)
 export const WHY_TEXT = {
-  not_your_turn: '내 차례가 아닙니다', empty: '그 카드가 없습니다', same_as_swap: '바꿔치기로 정한 카드와 다른 종류를 내야 합니다',
-  my_pick_only: '내가 카드를 고르는(주사위를 굴리는) 차례에만', bad_value: '1~2 사이', dial_floor: '이미 2로 올라가 있습니다 (2까지만)', dial_cool: '전기충격 다이얼은 쓰고 3턴 뒤에 다시 쓸 수 있습니다', dial_once: '전기충격 다이얼은 경기당 한 번만 올릴 수 있습니다',
-  first_pick_only: '내가 먼저 내는 차례, 카드 고르기(주사위 굴리기) 전에만', no_uses: '이미 썼습니다', done: '이번 판에 이미 했습니다',
-  not_second: '내가 나중에 내는 차례에만', second_pick_only: '내가 나중에 내는 차례, 카드 고르기(주사위 굴리기) 전에만', blocked: '상대가 전파차단기로 속임수를 막았습니다',
-  point_found: '속임수 포인트가 들켜서 속임수를 쓸 수 없습니다 (리모컨으로 다른 물건에 포인트가 가면 다시 가능 — 빨간 X 는 남음)', marks_full: '이번 차례 표시가 다 찼습니다 (최대 3곳)',
-  bluff_limited: '딴짓 횟수를 다 썼습니다', taser_limited: '테이저건 — 2턴 동안 속임수·딴짓·아이템 합쳐 2번을 다 썼습니다 (탐지기·거짓말탐지기는 제외)', no_alarm: '경보가 울리고 있지 않습니다', point_here: '내 속임수 포인트입니다', bad_spot: '그곳은 고를 수 없습니다', after_cheat: '속임수를 쓰기 전에만',
-  after_cheat: '이번 차례에 속임수를 써서 리모컨을 쓸 수 없습니다', after_bluff: '이번 차례에 딴짓을 해서 리모컨을 쓸 수 없습니다',
-  bad_arg: '그렇게는 할 수 없습니다', oneshot_spot: '1회용 속임수는 속임수 포인트가 아닌 물건에만',
-  after_result: '내가 먼저 내고 진 판의 결과 뒤에만', not_marked: '표시(!)가 뜬 곳만 밝혀낼 수 있습니다', sticker: '탐지 차단 스티커가 붙은 곳입니다', magnified: '상대 돋보기가 내 나무판을 지켜보는 중입니다', magnified_no_bluff: '상대 돋보기 — 2턴 동안 딴짓을 할 수 없습니다', reset_count: '리모컨은 물건 1~3개를 골라야 합니다', already_found: '이미 밝혀낸 포인트입니다', one_type: '손에 두 종류 이상 있어야 합니다',
+  choose_die: '전광판 아래에서 주사위 눈을 고르세요',
+  not_your_turn: '내 차례에만 사용 가능',
+  empty: '선택한 카드 없음',
+  same_as_swap: '바꿔치기용 카드와 다른 종류를 고르세요',
+  my_pick_only: '카드를 내거나 주사위를 굴리기 전에만 사용 가능',
+  bad_value: '조절 범위 1~2',
+  dial_floor: '이미 최대 강도',
+  dial_cool: '전기충격 다이얼은 2턴마다 사용 가능',
+  first_pick_only: '선공의 선택 전 사용 가능',
+  no_uses: '남은 사용 횟수 없음',
+  done: '이번 판에 이미 사용',
+  not_second: '후공일 때 사용 가능',
+  second_pick_only: '후공의 선택 전 사용 가능',
+  blocked: '상대 전파차단기로 속임수 사용 불가',
+  point_found: '속임수 위치 노출. 리모컨으로 위치를 옮기세요',
+  marks_full: '이번 턴에 남길 수 있는 흔적 한도 도달',
+  bluff_limited: '의심 행동 한도 도달',
+  taser_limited: '테이저건의 의심 행동·아이템 사용 한도 소진',
+  choose_alarm_action: '경보로 가릴 행동을 고르세요',
+  removed_object: '적발되어 사라진 물건',
+  point_here: '내 속임수 위치',
+  bad_spot: '선택할 수 없는 대상',
+  after_cheat: '속임수 사용 전 리모컨 사용 가능',
+  bad_arg: '선택할 수 없는 값',
+  after_result: '결과 공개 후 사용 가능',
+  judge_second_only: '후공만 사용 가능',
+  used_this_turn: '이번 턴에 이미 사용함',
+  magnified: '돋보기 감시 대상',
+  magnified_no_bluff: '돋보기 감시로 이 물건의 의심 행동 불가',
+  reset_bluff: '이번 턴에 의심 행동을 한 물건',
+  reset_count: '리모컨에 사용할 물건을 2개 고르세요',
+  already_found: '이미 드러난 속임수 위치',
+  one_type: '종류가 다른 카드 2장 필요',
 };

@@ -60,6 +60,15 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
       const s = byId[`${owner}_${legacyKey(key)}`];
       slots.push({ ...s, id: `${owner}_${key}`, position: P(s.position), prop, base_y: top, legacy_id: s.id, legacy_position: s.position });
     }
+    const sticker = slots.find(slot => slot.id === `${owner}_right_r1c3`);
+    if (sticker?.prop === 'block_sticker') {
+      const [x, y, z] = sticker.position;
+      const row = slots.filter(slot => slot.owner === owner && slot.id.startsWith(`${owner}_right_r1c`));
+      const start = row[0].position[0], spacing = (x + 0.16 - start) / row.length;
+      row.forEach((slot, i) => { slot.position[0] = start + i * spacing; });
+      slots.push({ id: `${owner}_oneshot_device`, owner, prop: 'oneshot_device',
+        position: [start + row.length * spacing - 0.065, y, z], base_y: top, size: [0.068, 0.002, 0.06] });
+    }
     // board cells: x of the replaced slots, two rows around the replaced row's centre
     const rep = board.replaces.map(k => byId[`${owner}_${legacyKey(k)}`]);
     const cz = zmap(rep[0].position[2]), cx = rep.reduce((a, s) => a + xmap(s.position[0]), 0) / rep.length;
@@ -106,7 +115,17 @@ export function applyArrangement({ table, layout, arr, mats, log }) {
       dx = s.position[0] - (bb.min.x + bb.max.x) / 2; dz = s.position[2] - (bb.min.z + bb.max.z) / 2;
     }
     const dy = s.base_y - top;
-    for (const m of list) { m.position.x += dx; m.position.y += dy; m.position.z += dz; m.name = s.id + m.name.slice(src.id.length); }
+    const turn = !s.cell && s.owner === 'opponent';
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const m of list) {
+      if (turn) {
+        m.position.x = 2 * src.position[0] - m.position.x;
+        m.position.z = 2 * src.position[2] - m.position.z;
+        m.rotateOnWorldAxis(up, Math.PI);
+      }
+      m.position.x += dx; m.position.y += dy; m.position.z += dz;
+      m.name = s.id + m.name.slice(src.id.length);
+    }
     moved.push(`${s.prop}:${src.id.replace(/^(opponent|player)_/, '')}→${s.id.replace(/^(opponent|player)_/, '')}`);
   }
   log('ARRANGE', { version: arr.version, slots: slots.length, item_slots: slots.filter(s => s.prop).length, empty: slots.filter(s => !s.prop).map(s => s.id).join(','),

@@ -45,7 +45,7 @@
 // Game (v0.8.0): click cards / items / board objects (play.js); the shock dial = lives the loser loses (1–5).
 // Research/educational build — no money, no cash-out.
 import * as THREE from 'three';
-import { log, timed, onLog, lines } from './log.js';
+import { log, timed } from './log.js';
 import { loadImages, buildLibrary, triplanar, makeTex } from './materials.js';
 import { makeDiceKit } from './dice.js';
 import { OPPONENT, poseOpponent, makeOppActor } from './opponent.js';
@@ -57,13 +57,15 @@ import { makeHelmet } from './helmet.js';
 import { buildWallTV, TV } from './tv.js';
 import { buildAlarmBells } from './alarm.js';
 import { loadGLB, dressWorld } from './scene.js';
-import { makeHorrorFilter } from './post.js';
+import { makeOutlinePass } from './post.js';
 import { auditSurfaces } from './audit.js';
 import { makeScreens, makeStatic, makeStakeDisplay } from './screens.js';
 import { makeGame } from './play.js';
+import { makeMatchLog } from './match-log.js';
 import { buildIntro } from './intro.js';
 import { makeSfx } from './sfx.js';
-import { makeCoin } from './coin.js';
+import { COIN_FACES, makeCoin } from './coin.js';
+import { ITEM_INFO } from './item-text.js';
 import { CARD_KEYS } from './rules.js';
 
 export const VERSION = 'v1.22.0';
@@ -365,9 +367,17 @@ async function main() {
   const hud = makeHud(icons);
   // game mode (v1.0.0): 블라인드 다이스 (default — user 2026-12-06 "블라인드 다이스 게임 규칙도 적용해줘") or 가위바위보; remembered
   let gameMode = (() => { try { return localStorage.getItem('gm_mode') === 'rps' ? 'rps' : 'dice'; } catch (_) { return 'dice'; } })();
+  const aiSelect = $('ai-level');
+  try {
+    const saved = localStorage.getItem('gm_ai_level');
+    if (['low', 'mid', 'high'].includes(saved)) aiSelect.value = saved;
+  } catch (_) { /* storage is optional */ }
+
   let hlFn = () => {}, olFn = () => {};   // set once the post pass exists (v1.3.0 blue hover glow · v1.11.0 outlines blue/yellow/red)
-  const sfx = makeSfx(log);   // v1.15.0 sound effects (WebAudio, made in code)
-  const game = makeGame({ sfx, W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, lineKit, mode: gameMode, setDark: (k) => { dark = k; }, highlight: (l) => hlFn(l), outline: (g) => olFn(g),
+  const sfx = makeSfx(log);
+  const historyPanel = $('room-log');
+  const history = makeMatchLog(historyPanel);
+  const game = makeGame({ sfx, history, onDiceView: () => tableView(true), cardIcons: icons, W, layout, arrangement, screens, stake, canvas, cam, hud, diceKit, lineKit, mode: gameMode, aiLevel: aiSelect.value, setDark: (k) => { dark = k; }, highlight: (l) => hlFn(l), outline: (g) => olFn(g),
     actors: { hands: handsActor, opp: oppActor, scene, helmets, alarms, say: (lines, who) => new Promise(r => sayLines(lines, r, { who })),   /* v1.21.0 the win ending's lines */ face: oppFace?.ok ? oppFace : null, seatEye: SEAT.eye.slice(), seatTarget: SEAT.target.slice() },
     onMode: (md) => { gameMode = md; try { localStorage.setItem('gm_mode', gameMode); } catch (_) {} showMode(); } });   // v1.13.0 a 연출 보기 scene may switch the game
   const showSound = () => { $('b-sound').textContent = '소리: ' + (sfx.on ? '켬' : '끔'); $('b-sound').setAttribute('aria-pressed', sfx.on); };
@@ -397,6 +407,7 @@ async function main() {
     log('CAMERA', { step: 'flow_view_applied', view: v === 'opp' ? 'opponent half' : v === 'table' ? 'whole table' : v === 'result' ? 'result zoom' : 'seat' });
   };
   const autoView = (dt) => {
+    if (game.holdAlarmView) return;
     if (flowCam) { flowView(); return; }   // v1.15.0
     const c = game.choosing;
     if (c === choosing) { chooseT = 0; return; }
@@ -414,6 +425,44 @@ async function main() {
     log('INPUT', { action: 'game_mode', mode: gameMode }); showMode(); game.setMode(gameMode); game.newMatch();
   };
   $('b-new').onclick = () => { log('INPUT', { action: 'new_match' }); game.newMatch(); };
+  aiSelect.onchange = () => {
+    game.setAiLevel(aiSelect.value);
+    try { localStorage.setItem('gm_ai_level', aiSelect.value); } catch (_) { /* storage is optional */ }
+    log('진행', { 상태: '다음 경기 AI 난이도 변경', 난이도: aiSelect.selectedOptions[0].textContent });
+  };
+  const panelButtons = ['b-settings', 'b-guide', 'b-log'].map($);
+  for (const button of panelButtons) {
+    button.addEventListener('click', () => {
+      const open = button.getAttribute('aria-expanded') !== 'true';
+      for (const control of panelButtons) {
+        const active = control === button && open;
+        control.setAttribute('aria-expanded', String(active));
+        $(control.getAttribute('aria-controls')).hidden = !active;
+      }
+      if (open && button.id === 'b-log') history.render();
+      if (!$('room-settings').hidden) return;
+      $('demo').hidden = true;
+      $('b-demo').setAttribute('aria-pressed', 'false');
+    });
+  }
+  function closeHistory() {
+    historyPanel.hidden = true;
+    $('b-log').setAttribute('aria-expanded', 'false');
+    $('b-log').focus();
+  }
+  $('history-close').onclick = closeHistory;
+  historyPanel.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    closeHistory();
+  });
+  for (const [key, [name, description]] of Object.entries(ITEM_INFO)) {
+    const term = document.createElement('dt'), detail = document.createElement('dd');
+    term.textContent = key === 'short_circuiter' ? '합선기 · 카드' : key === 'short_circuiter_dice' ? '합선기 · 주사위' : name;
+    detail.textContent = description;
+    $('guide-items').append(term, detail);
+  }
+
   // v1.13.0 연출 보기 (user 2026-12-07 "아래 내용 버튼으로 쉽게 확인할 수 있도록 해봐"): one button per scene, grouped; all are
   //   disabled while one plays
   {
@@ -434,8 +483,6 @@ async function main() {
   $('b-again').onclick = () => { log('INPUT', { action: 'new_match', via: 'result' }); game.newMatch(); };
   $('b-pass').onclick = () => { log('INPUT', { action: 'judge_pass' }); game.pass(); };
   $('b-cancel').onclick = () => game.cancel();
-  $('b-fake-weak').onclick = () => game.chooseFake('weak');
-  $('b-fake-strong').onclick = () => game.chooseFake('strong');
   // test/screenshot hook only: shows a number on the dial without touching the rules
   const setStake = (v, via) => { const after = stake.set(v); W.setDial(after); log('INPUT', { action: 'stake_display', via, after }); };
   const pts = new Map();
@@ -503,7 +550,8 @@ async function main() {
   $('b-flicker').setAttribute('aria-pressed', flicker);
   const keys = new Set();
   addEventListener('keydown', e => {
-    if (e.target.closest?.('button, details, input')) return;
+    if (e.key === 'Escape' && !historyPanel.hidden) { closeHistory(); return; }
+    if (e.target.closest?.('button, details, input, #room-log')) return;
     if (introOn) return;   // v1.15.0 no game keys during the opening
     const k = e.key.toLowerCase();
     if (k === 'escape') game.cancel();
@@ -512,20 +560,16 @@ async function main() {
     else if (k === 't') tableView();
     else if (k === 'l') setWork(!work);
     else if (k === 'f') setFlicker(!flicker);
-    else if (k === 'h') setFilter(!filter.on);
     else if (k === '[') setLight(lightLevel - 0.1, 'key');
     else if (k === ']') setLight(lightLevel + 0.1, 'key');
     else if (k.startsWith('arrow')) { keys.add(k); e.preventDefault(); }
   });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 
-  // horror filter (post.js) + brightness option
-  const filter = makeHorrorFilter(renderer, { samples: lowQ ? 0 : 4, log });
-  hlFn = (l) => filter.highlight(l); olFn = (g) => filter.outline(g);
-  const setFilter = (on) => { filter.set(on); $('b-filter').setAttribute('aria-pressed', on); try { localStorage.setItem('gm_filter', on ? '1' : '0'); } catch (_) { /* ignore */ } };
-  try { if (localStorage.getItem('gm_filter') === '0') filter.set(false); } catch (_) { /* ignore */ }
-  $('b-filter').setAttribute('aria-pressed', filter.on);
-  $('b-filter').onclick = () => setFilter(!filter.on);
+  // Keep the selection outlines and the room lighting controls.
+  const outlinePass = makeOutlinePass(renderer, { samples: lowQ ? 0 : 4, log });
+  hlFn = (l) => outlinePass.highlight(l); olFn = (g) => outlinePass.outline(g);
+
   const setLight = (v, src) => {
     lightLevel = THREE.MathUtils.clamp(+v, 0.5, 1.8);
     renderer.toneMappingExposure = EXPOSURE * lightLevel * dark;
@@ -538,7 +582,7 @@ async function main() {
   setLight(lightLevel, null);
   // v1.13.0 outline brightness (user "까박이는건 너무 밝게하지마(밝기 조정도 넣어봐)"): 100% = gain 0.6 (dimmer than v1.12), 0–200%
   const setOl = (pct, src) => {
-    const p = THREE.MathUtils.clamp(Math.round(+pct / 10) * 10, 0, 200); filter.outlineGain(0.6 * p / 100);
+    const p = THREE.MathUtils.clamp(Math.round(+pct / 10) * 10, 0, 200); outlinePass.outlineGain(0.6 * p / 100);
     $('r-ol').value = p; $('r-ol-val').textContent = p + '%';
     try { localStorage.setItem('gm_outline', String(p)); } catch (_) { /* ignore */ }
     if (src) log('INPUT', { action: 'outline_brightness', percent: p, gain: +(0.6 * p / 100).toFixed(2), source: src });
@@ -546,12 +590,12 @@ async function main() {
   $('r-ol').oninput = e => setOl(e.target.value, null);
   $('r-ol').onchange = e => setOl(e.target.value, 'slider');
   setOl((() => { try { const v = localStorage.getItem('gm_outline'); return v === null ? 100 : +v; } catch (_) { return 100; } })(), null);
-  log('LIGHT', { action: 'brightness_init', level: lightLevel, exposure: +renderer.toneMappingExposure.toFixed(3), filter: filter.on });
+  log('LIGHT', { action: 'brightness_init', level: lightLevel, exposure: +renderer.toneMappingExposure.toFixed(3) });
 
   const resize = () => {
     const w = innerWidth, h = innerHeight;
     renderer.setSize(w, h, false);
-    filter.resize();
+    outlinePass.resize();
     cam.aspect = w / h;
     const n = THREE.MathUtils.clamp((1.3 - cam.aspect) / (1.3 - 0.6), 0, 1);
     overEye.lerpVectors(new THREE.Vector3(...OVER.eye), new THREE.Vector3(...OVER.eyeNarrow), n);
@@ -595,7 +639,9 @@ async function main() {
       if (focusK > 0 && focusLast) { const k = smooth(focusK); fcam.position.set(...focusLast.pos); fcam.lookAt(new THREE.Vector3(...focusLast.target));
         cam.position.lerp(fcam.position, k); cam.quaternion.slerp(fcam.quaternion, k); cam.fov = THREE.MathUtils.lerp(cam.fov, focusLast.fov || 45, k);
         if (focusLast.roll) cam.rotateZ(focusLast.roll * k);   // v1.15.0 a tipped view (my collapse)
-        if ((focusK === 1) !== focusFull) { focusFull = focusK === 1; log('CAMERA', { step: 'game_focus', on: focusFull, why: focusLast.why || '-', eye: focusLast.pos.map(v => +v.toFixed(2)).join(',') }); } } }
+        if ((focusK === 1) !== focusFull) { focusFull = focusK === 1; log('CAMERA', { step: 'game_focus', on: focusFull, why: focusLast.why || '-', eye: focusLast.pos.map(v => +v.toFixed(2)).join(',') }); } }
+      game.setFocusSettled(fc === game.focus && focusK === 1);
+    }
     if (introOn) { intro.update(dt * (window.__gm?.introSpeed || 1), cam); coin.update(dt * (window.__gm?.introSpeed || 1)); }   // v1.15.0 the opening owns the camera (__gm.introSpeed: test hook) · v1.16.0 coin
     else if (handoff) { handoff.k = Math.max(0, handoff.k - dt / 1.4); const e = handoff.k * handoff.k * (3 - 2 * handoff.k);
       cam.position.lerp(handoff.pos, e); cam.quaternion.slerp(handoff.quat, e); cam.fov = THREE.MathUtils.lerp(cam.fov, handoff.fov, e); if (!handoff.k) handoff = null; }
@@ -635,8 +681,8 @@ async function main() {
     for (const f of W.anim) f(t, dt);
     screens.update(t, glow);
     stat.update(t);
-    tv?.update(t, true, (len) => sfx.play('tv_static', { dur: +len.toFixed(2) })); alarms?.update(t);   // v1.21.0 TV static bursts crackle
-    filter.render(scene, cam, t);
+    tv?.update(t); alarms?.update(t);
+    outlinePass.render(scene, cam, t);
     frames++; fpsT += dt;
     if (fpsT >= 10) { log('RENDER', { fps: frames / fpsT, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, view_blend: look.blend, fov: cam.fov }); frames = 0; fpsT = 0; }
     requestAnimationFrame(frame);
@@ -644,7 +690,7 @@ async function main() {
   status('완료', 1);
   log('LOAD', { stage: 'ready', total_ms: performance.now() - t0 });
   $('loader').classList.add('done');
-  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setFilter, setLight, filter, game, ready: true, audit, hands: handsActor, opp: oppActor, helmets, alarms, face: oppFace, intro, sfx, coin };
+  window.__gm = { scene, cam, look, W, renderer, L, setWork, setStake, tableView, setLight, outlines: outlinePass, game, ready: true, audit, hands: handsActor, opp: oppActor, helmets, alarms, face: oppFace, intro, sfx, coin };
   // v1.15.0 the opening (web/intro.js): on unless gm_intro = '0'; an automated browser (navigator.webdriver — the tests) skips it
   //   unless gm_intro = '1'.
   // v1.16.0 (user "문에 문고리 추가하고 건너뛰기는 없애고 … 상대 얼굴 보이면 상대 대사 2~3개 정도 넘기면서 표시해보자 / 그 후 동전
@@ -656,17 +702,19 @@ async function main() {
   const introWanted = introPref === '1' || (introPref !== '0' && !navigator.webdriver);
   log('INTRO', { step: 'decide', play: introWanted, pref: introPref ?? '-', automated: !!navigator.webdriver });
   const OPP_LINES = ['…왔군. 앉아.', '규칙은 간단해. 속이든 말든 — 들키지만 않으면 돼.', '순서는 동전으로 정하지. 앞면, 뒷면 — 골라.'];
-  const KO = { heads: '앞면', tails: '뒷면' };
+  const KO = { heads: '인물 문양', tails: '월계관 문양' };
   let matchOpts;   // { first, coin } once the toss is done
   function sayLines(lines, done, { auto = true, who = '상대' } = {}) {   // the opponent's subtitle box: typed out at 22 chars/s, click = complete / next
-    const box = $('intro-talk'), tx = box.querySelector('p'), foot = box.querySelector('small'); box.querySelector('em').textContent = who;   // v1.21.0 speaker (상대 / TV)
+    const box = $('intro-talk'), tx = box.querySelector('p');
+    box.dataset.speaker = who;
+    box.querySelector('em').textContent = who;
     let i = -1, typed = 0, timer = 0, typing = 0;
     const show = () => { tx.textContent = lines[i].slice(0, typed); };
     const next = (how) => {
       clearTimeout(timer); clearInterval(typing);
       if (i >= 0 && typed < lines[i].length) { typed = lines[i].length; show(); log('INTRO', { step: 'line_complete', n: i + 1, by: how }); arm(); return; }
       i++; if (i >= lines.length) { box.hidden = true; box.onclick = null; log('INTRO', { step: 'lines_done', count: lines.length }); done?.(); return; }
-      typed = 0; show(); foot.textContent = lines.length > 1 ? `${i + 1} / ${lines.length} · 클릭하면 넘어갑니다` : '';
+      typed = 0; show();
       log('INTRO', { step: 'line', n: i + 1, of: lines.length, by: how, text: lines[i] });
       typing = setInterval(() => { typed++; show(); if (typed >= lines[i].length) { clearInterval(typing); arm(); } }, 45);
     };
@@ -676,7 +724,16 @@ async function main() {
   function choice(title, opts, pick) {   // the coin box: a title and buttons (none = a status line)
     const box = $('intro-coin'); box.hidden = false; box.querySelector('b').textContent = title;
     const row = box.querySelector('div'); row.textContent = '';
-    for (const [label, v] of opts) { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = label;
+    for (const [label, v] of opts) { const bt = document.createElement('button'); bt.type = 'button';
+      if (COIN_FACES[v]) {
+        bt.className = 'coin-side';
+        bt.setAttribute('aria-label', label);
+        bt.title = label;
+        const image = document.createElement('img');
+        image.src = COIN_FACES[v];
+        image.alt = '';
+        bt.appendChild(image);
+      } else bt.textContent = label;
       bt.onclick = () => { log('INPUT', { action: 'intro_choice', title, choice: label }); row.textContent = ''; pick(v); }; row.appendChild(bt); }
   }
   function startWith(first, chooser, guess, face) {
@@ -685,8 +742,8 @@ async function main() {
     setTimeout(() => { $('intro-coin').hidden = true; coin.remove(); intro.finish(); }, 1400);
   }
   function coinToss() {
-    intro.coinView(); log('INTRO', { step: 'coin_call', options: '앞면/뒷면' });
-    choice('동전 — 앞면, 뒷면 중 하나를 고르세요', [['앞면', 'heads'], ['뒷면', 'tails']], async (guess) => {
+    intro.coinView(); log('INTRO', { step: 'coin_call', options: '인물 문양/월계관 문양' });
+    choice('동전의 문양을 고르세요', [[KO.heads, 'heads'], [KO.tails, 'tails']], async (guess) => {
       const face = Math.random() < 0.5 ? 'heads' : 'tails', right = guess === face;
       log('COIN', { step: 'toss_result', guess, face, right, rng: 'Math.random (decided before the flight)' });
       choice(`${KO[guess]}을 골랐습니다 …`, [], null);
@@ -708,8 +765,9 @@ async function main() {
   if (introWanted) {
     introOn = true; document.body.classList.add('intro'); if (oppFace?.ok) oppFace.hide();
     intro.start({ face: oppFace?.ok ? oppFace : null,
-      onDoor: () => { $('intro-hint').hidden = true; sfx.play('handle'); }, onSwing: () => sfx.play('door'),
-      onStep: () => sfx.play('step'), onSit: () => sfx.play('sit'),
+      onDoor: () => { $('intro-hint').hidden = true; },
+      onSwing: () => sfx.play('door_open'), onClose: () => sfx.play('door_close'),
+      onStep: () => sfx.play('step'),
       onSeated: (skipped) => { if (skipped && oppFace?.ok) oppFace.appear(0.6); },
       onTalk: () => sayLines(OPP_LINES, coinToss),
       onDone: (skipped) => { introOn = false; document.body.classList.remove('intro'); $('intro-hint').hidden = true;
@@ -744,10 +802,10 @@ function makeHud(icons) {
       if (card === null || card === undefined || card === -1) { peekEl.hidden = true; return; }
       peekEl.hidden = false; const img = peekEl.querySelector('img');
       if (typeof card === 'object') {
-        peekEl.querySelector('em').textContent = '엿본 상대 주사위'; img.hidden = true;
-        peekEl.querySelector('span').textContent = `${card.dice.join(' · ')}  (합 ${card.sum})`; return;
+        peekEl.querySelector('em').textContent = '상대 주사위:'; img.hidden = true;
+        peekEl.querySelector('span').textContent = String(card.dice[0]); return;
       }
-      peekEl.querySelector('em').textContent = '엿본 상대 카드'; img.hidden = false; const ic = icons[CARD_KEYS[card]];
+      peekEl.querySelector('em').textContent = '상대 카드:'; img.hidden = false; const ic = icons[CARD_KEYS[card]];
       img.src = ic ? ic.src : ''; peekEl.querySelector('span').textContent = ['바위', '보', '가위'][card];
     },
     flash(v) { flashEl.style.opacity = v.toFixed(3); },
@@ -761,7 +819,6 @@ function makeHud(icons) {
       const key = JSON.stringify(st); if (key === lastStatus) return; lastStatus = key;
       $('game-banner').textContent = st.banner || ''; $('game-prompt').textContent = st.prompt || '';
       $('b-pass').hidden = !st.judge; $('b-cancel').hidden = !st.cancel;
-      $('b-fake-weak').hidden = $('b-fake-strong').hidden = !st.fake;
     },
     over(title, sub) {
       const el = $('match-over'); if (!title) { el.hidden = true; return; }
@@ -770,17 +827,8 @@ function makeHud(icons) {
   };
 }
 
-// diagnostics panel mirrors the structured log
-const addLine = (level, line) => {
-  const el = $('log-lines'); if (!el) return;
-  const d = document.createElement('div'); d.className = 'lv-' + level; d.textContent = line; el.appendChild(d);
-  while (el.childNodes.length > 200) el.firstChild.remove();
-};
-onLog(addLine);
-for (const { level, line } of lines) addLine(level, line);
-
 main().catch(e => {
-  log('LOAD', { stage: 'fatal', error: e.message || String(e), next: 'open 진단 for the failing file' }, 'ERROR');
+  log('LOAD', { stage: 'fatal', error: e.message || String(e), next: 'see the browser console for the failing file' }, 'ERROR');
   status('불러오기 실패: ' + (e.message || e), null);
   $('loader').classList.add('error');
 });

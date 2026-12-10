@@ -77,16 +77,16 @@ export function makeScreens(icons, contract) {
     x.beginPath(); x.roundRect(cx - h, cy - h, sz, sz, 14); x.stroke();
     x.fillStyle = col; for (const [px, py] of PIPS[n] || []) { x.beginPath(); x.arc(cx + px * sz * 0.27, cy + py * sz * 0.27, n === 1 ? sz * 0.13 : sz * 0.09, 0, Math.PI * 2); x.fill(); }
   }
-  // tall screen (256 × 1334): per half = two dice side by side, the sum under them, whose dice under that
+  // Each half shows one die, its value, and whose result it is.
   function drawDice(x, glow) {
     if (!diceV) return;   // blank between results
     const half = H / 2;
     [[RED, 0], [GREEN, half]].forEach(([col, y0], who) => {
-      const [a, b] = diceV[who];
+      const [eye] = diceV[who];
       x.shadowColor = col; x.shadowBlur = 14 * glow;
-      dieFace(x, 70, y0 + half * 0.27, a, col, 96); dieFace(x, 186, y0 + half * 0.27, b, col, 96);
+      dieFace(x, W / 2, y0 + half * 0.27, eye, col, 116);
       x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.font = 'italic 900 150px "Arial Black", Impact, sans-serif'; x.fillText(String(a + b), W / 2, y0 + half * 0.58);
+      x.font = 'italic 900 150px "Arial Black", Impact, sans-serif'; x.fillText(String(eye), W / 2, y0 + half * 0.58);
       x.font = '700 40px sans-serif'; x.fillText(who === 0 ? '상대' : '나', W / 2, y0 + half * 0.84);
     });
     x.shadowBlur = 0;

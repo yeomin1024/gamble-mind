@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { buildDecor } from './decor.js';
-import { buildShortCircuiter, buildTaser, buildRemote, buildBlockSticker, buildHandPolygraph, buildClock } from './items.js';
+import { buildShortCircuiter, buildTaser, buildRemote, buildBlockSticker, buildOneshotDevice, buildHandPolygraph, buildClock } from './items.js';
 import { applyArrangement, ARR_SLOT_RE } from './arrange.js';
 import { buildCCTV } from './cctv.js';
 import { log } from './log.js';
@@ -273,6 +273,7 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
     remote: [buildRemote, () => ({
       body: bake, dark: bake,
       face: L.remoteFace || standIn(triFromEmbedded(glbMat.prop_molded_polymer, tiny, 0.6, 0, '#58544f'), 'prop_remote_face') }), ['remoteFace']],
+    oneshot_device: [buildOneshotDevice, () => ({ body: bake, plate: steel }), []],
     block_sticker: [buildBlockSticker, () => ({
       backing: triFromEmbedded(glbMat.paper, [0.1, 0.1, 0.1], 0.9, 0),
       sticker: L.blockSticker || standIn(triFromEmbedded(glbMat.iron, tiny, 0.4, 0.6, '#c8c8c4'), 'prop_block_sticker') }), ['blockSticker']],

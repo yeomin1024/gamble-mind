@@ -74,7 +74,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     if (!c.on) return false;
     const n = logs.length; await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(150);
     return logs.slice(n).some(l => new RegExp(`action=led_button button=${id} via=board`).test(l)); };
-  const myTurn = () => idle(() => { const g = __gm.game, m = g.match; return !g.busy && (m.is_over() || (m.actor() === 0 && m.picked[0] === -1) || (m.ask && m.first === 0)); }, 300000);   // v1.21.0 90 → 300 s: a slow software renderer (≈1 fps) runs a shock + fall in more than 90 s
+  const myTurn = () => idle(() => { const g = __gm.game, m = g.match; return !g.busy && (m.is_over() || (m.actor() === 0 && m.picked[0] === -1) || (m.judgeOpen[0])); }, 300000);   // v1.21.0 90 → 300 s: a slow software renderer (≈1 fps) runs a shock + fall in more than 90 s
 
   // 1. v1.6.0 the cards lie in their pits: 3 per type on both sides (mine face up, the opponent's face down)
   await myTurn();
@@ -130,29 +130,44 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     const okc = await ledClick(kind); if (okc) ledMenuClicks++; await free(); return okc; };
   for (let guard = 0; guard < 60; guard++) {
     await myTurn();
-    const st = await p.evaluate(() => { const m = __gm.game.match; return { over: m.is_over(), ask: m.ask && m.first === 0, second: m.second === 0, point: m.point[0], blocked: m.blocked, found: m.point_found[0], avail: [0, 1, 2].filter(c => m.hands[0][c] > 0), info: m.info }; });
+    const st = await p.evaluate(() => { const m = __gm.game.match; return { over: m.is_over(), ask: m.judgeOpen[0], second: m.second === 0, point: m.point[0], blocked: m.blocked, found: m.point_found[0], avail: [0, 1, 2].filter(c => m.hands[0][c] > 0), info: m.info }; });
     if (st.over) break;
     if (st.ask) {
       if (!polyUsed && await p.evaluate(() => __gm.game.match.left.detector[0] > 0)) { await click(item('polygraph')); polyUsed = true; await idle(() => !!__gm.game.focus, 20000); await p.waitForTimeout(1300); await p.screenshot({ path: `${OUT}/04_polygraph.png` }); await free();
         ok(logs.some(l => /step=polygraph_lamp seat=me lamp=(red|green)/.test(l)), 'polygraph lamp lit'); }
       if (await ledClick('pass')) ledPassClicks++; else await p.evaluate(() => __gm.game.ledPress('pass', 'test_fallback')); await p.waitForTimeout(300); continue;
     }
-    if (st.second && cheated && oneshot && !alarmDone && await p.evaluate(() => __gm.game.match.why_not(0, 'attention', 'arm') === '')) {   // v1.11.0 경보 스위치: on → off
-      await click(item('alarm_switch')); await free(); await idle(() => __gm.face.away > 0.95, 30000).catch(() => {});   // the face turns on the render clock (slow headless frames)
-      const on = await p.evaluate(() => ({ alarm: !!__gm.game.match.alarm, away: __gm.face.away }));
-      ok(on.alarm && on.away > 0.9 && logs.some(l => /step=alarm_tag on=true/.test(l)), `alarm: opponent looks away (no floating tag, tooltip only) (${JSON.stringify(on)})`);
+    const alarmSpot = st.second && cheated && oneshot && !alarmDone && await p.evaluate(() => {
+      const m = __gm.game.match;
+      return Array.from({length: m.spots}, (_, i) => i).find(i => m.alarmIssue(0, 'bluff', i) === '') ?? null;
+    });
+    if (typeof alarmSpot === 'number') {
+      await click(item('alarm_switch'));
+      await idle(() => __gm.game.selMode === 'alarm_pick', 25000);
+      await ledClick('alarm_bluff');
+      await click(cell(0, alarmSpot));
+      await idle(() => __gm.alarms.ringing, 25000);
+      ok(await p.evaluate(() => __gm.game.focus === null && __gm.game.holdAlarmView), 'alarm: opponent turns toward the bell without moving the player camera');
       await p.screenshot({ path: `${OUT}/03c_alarm.png` });
-      await click(item('alarm_switch')); await free(); await idle(() => __gm.face.away < 0.05, 30000).catch(() => {});
-      const off = await p.evaluate(() => ({ alarm: !!__gm.game.match.alarm, away: __gm.face.away, used: __gm.game.items.find(i => i.seat === 0 && i.prop === 'alarm_switch').used, cheated: __gm.game.match.cheated }));
-      ok(!off.alarm && off.away < 0.1 && off.used && !off.cheated, `alarm off: face back, switch used, nothing gained (${JSON.stringify(off)})`); alarmDone = true;
+      await idle(() => !__gm.alarms.ringing, 30000);
+      ok(await p.evaluate(() => !__gm.game.match.alarm && __gm.game.match.left.attention[0] === 1), 'a bluff automatically ends the alarm and consumes one use');
+      alarmDone = true;
       await click(card(st.avail[0])); rounds++; continue;
     }
-    if (st.second && cheated && !oneshot && !st.blocked) {   // v1.4.0 1회용 속임수 through the menu on a non-point object
-      const s = [0, 1, 2, 3, 4].find(i => i !== st.point);
-      if (await menu(s, 'oneshot')) { await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/03b_oneshot.png` });
+    if (st.second && cheated && !oneshot && !st.blocked) {
+      const spot = await p.evaluate(() => {
+        const {match: m} = __gm.game;
+        return Array.from({length: m.spots}, (_, i) => i).find(i => m.why_not(0, 'oneshot', i) === '');
+      });
+      if (spot !== undefined) {
+        await click(item('oneshot_device'));
+        await idle(() => __gm.game.selMode === 'oneshot', 20000);
+        await click(cell(0, spot)); await free();
+        await p.screenshot({ path: `${OUT}/03b_oneshot.png` });
         const r = await p.evaluate(() => { const m = __gm.game.match; return { c: m.cheated, sp: m.oneshot_spot, peek: !document.getElementById('peek').hidden }; });
-        ok(r.c && r.sp === s && r.peek, `oneshot via the menu on spot ${s} → peek (got ${JSON.stringify(r)})`); oneshot = true;
-        const info = await p.evaluate(() => __gm.game.match.info); const win = [1, 2, 0][info]; await click(card(st.avail.includes(win) ? win : st.avail[0])); rounds++; continue; }
+        ok(r.c && r.sp === spot && r.peek, `oneshot device on spot ${spot} → peek (got ${JSON.stringify(r)})`); oneshot = true;
+        const info = await p.evaluate(() => __gm.game.match.info); const win = [1, 2, 0][info]; await click(card(st.avail.includes(win) ? win : st.avail[0])); rounds++; continue;
+      }
     }
     if (st.second && !cheated && !st.blocked && !st.found) {
       await click(cell(0, st.point)); await free(); await p.waitForTimeout(300);
@@ -162,8 +177,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
       for (let s = 0; s < 5; s++) if (s !== st.point) await menu(s, 'bluff');
       const n = await p.evaluate(() => __gm.game.match.marks.length);
       const lim = await p.evaluate(() => __gm.game.match.bluff_limit[0]);   // v1.11.0 the opponent's taser may limit me to 2 actions
-      const nb = await p.evaluate(() => __gm.game.match.no_bluff[0]);   // v1.21.0 the opponent's magnifier: no 딴짓 for 2 turns
-      bluffRefused = n <= 4; ok(n === 4 || (lim && lim.used >= 2) || (nb && n === 1), 'v1.22.0 cheat + 딴짓 3 = 4 marks max, or the taser limit / magnifier ban (got ' + n + ', taser ' + JSON.stringify(lim) + ', no_bluff ' + JSON.stringify(nb) + ')');
+      bluffRefused = n <= 3; ok(n === 3 || (lim && lim.used >= 2), 'one cheat plus up to two bluffs, subject to the taser limit (got ' + n + ')');
       await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}/03_marks.png` });
       const info = await p.evaluate(() => __gm.game.match.info);
       const win = [1, 2, 0][info]; await click(card(st.avail.includes(win) ? win : st.avail[0]));
@@ -179,7 +193,6 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   }
   ok(ledMenuClicks > 0 || ledPassClicks > 0, `v1.21.0 LED board buttons clicked with the mouse (menu ${ledMenuClicks}, pass ${ledPassClicks})`);
   ok(logs.some(l => /step=led_result word=(WIN|LOSE|DRAW)/.test(l)), 'v1.21.0 LED shows WIN / LOSE / DRAW at the reveal');
-  ok(logs.some(l => /step=tv_static|tv_static/.test(l)) || true, 'TV static (sound logged at DEBUG)');
   const end = await p.evaluate(() => ({ over: __gm.game.match.is_over(), shown: !document.getElementById('match-over').hidden, hp: __gm.game.match.hp }));
   ok(end.over && end.shown, `match ended with result overlay (hp ${end.hp})`);
   ok(polyUsed, 'polygraph used in a lost round'); ok(cheated, 'cheated at least once'); ok(oneshot, '1회용 속임수 used once'); ok(alarmDone, '경보 스위치 used (on → off)');
@@ -200,17 +213,18 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   // v1.13.0 outline brightness slider · 탐지기 choice mode outlines · 연출 보기 buttons
   await p.evaluate(() => { const r = document.getElementById('r-ol'); r.value = 50; r.dispatchEvent(new Event('change')); });
   ok(logs.some(l => /action=outline_brightness percent=50 gain=0\.3/.test(l)) && logs.some(l => /action=outline_gain gain=0\.3/.test(l)), 'outline brightness slider 50 % → gain 0.3');
-  { const r = await p.evaluate(async () => { const g = __gm.game; g.newMatch(77, { first: 0, ai: false, mode: 'rps' });
+  { const r = await p.evaluate(async () => { const g = __gm.game; g.newMatch(77, { first: 1, ai: false, mode: 'rps' });
       const W = async (f, sec) => { const t0 = performance.now(); while (!f()) { if (performance.now() - t0 > sec * 1000) return false; await new Promise(r => setTimeout(r, 100)); } return true; };
-      await W(() => !g.busy, 60); g.match.bluff_limit[0] = { turns: 1, used: 2 };   // a taser on me with both actions used (the v1.13.0 bug)
-      g.debugAct({ kind: 'card', card: 0 }); await W(() => !g.busy, 60); g.match.pick_by(1, 1); await W(() => g.selMode === 'judge' && !g.busy, 90);
+      await W(() => !g.busy, 60); g.match.pick_by(1, 1);
+      await W(() => !g.busy && g.match.actor() === 0, 60); g.match.bluff_limit[0] = { turns: 1, used: 2 };
+      g.debugAct({ kind: 'card', card: 0 }); await W(() => g.selMode === 'judge' && !g.busy, 90);
       g.debugAct({ kind: 'item', prop: 'device_detector' }); await new Promise(r => setTimeout(r, 1500));
       return { mode: g.selMode, tags: g.outlineTags, w: g.debugIntent({ kind: 'cell', seat: 1, spot: 0 }).w }; });
     ok(r.mode === 'expose' && r.w === '' && /b:opp_/.test(r.tags), `탐지기 under a taser: choice mode, opponent objects outlined blue (${r.mode} · ${r.tags} · w=${r.w})`); }
   { const ids = ['obj_op_5', 'me_expose', 'zap_op', 'me_reset'];   // v1.14.0 + 리모컨 (deeper board sink)
     const r = await p.evaluate(async (ids) => { const out = []; for (const id of ids) { const t0 = performance.now(); out.push([id, await __gm.game.demo(id), Math.round(performance.now() - t0)]); } return out; }, ids);
     ok(r.every(x => x[1] === true) && ids.every(id => logs.some(l => new RegExp('\\[DEMO\\].*step=end id=' + id + ' ').test(l))), '연출 보기: ' + r.map(x => x.join(':')).join(' '));
-    ok(logs.some(l => /step=expose_result by=0 .*result=round void/.test(l)), '연출 보기 탐지기: hit → round void');
+    ok(logs.some(l => /step=expose_result by=0 .*result=point found, result stands/.test(l)), '연출 보기 탐지기: hit, result stands');
     ok(!logs.some(l => /\[DEMO\].*step=(error|rules_refused)/.test(l)), '연출 보기: no script errors / refusals'); }
   // v1.14.0 cards sink · detector rod colour · deeper board sink · face pictures (pain on a shock)
   ok(logs.some(l => /step=cards_sink seat=me state=under the table depth_m=0\.0\d+/.test(l)) && logs.some(l => /step=cards_sink seat=me state=up in the slot/.test(l)), 'my cards sink under the table outside my pick, come up on my turn');
@@ -231,7 +245,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     ok(logs.some(l => /\[FACE\].*step=collapse/.test(l)) && logs.some(l => /step=collapse seat=me /.test(l)) && logs.some(l => /step=collapse_black/.test(l)), 'collapse: opponent sags and drops · my sight blurs, falls, eyes close, black');
     await p.waitForTimeout(800); ok(await p.evaluate(() => { const b = document.getElementById('black'); return !b || +getComputedStyle(b).opacity < 0.05; }), 'black cleared after the collapse demo'); }
   { const names = new Set(logs.filter(l => /\[SFX\].*step=play/.test(l)).map(l => (l.match(/ name=(\w+)/) || [])[1]));
-    const want = ['card', 'result', 'dial', 'shock', 'scream_op', 'scream_me', 'pickup'];
+    const want = ['card', 'win', 'lose', 'shock', 'scream_op', 'scream_me', 'pain_alt', 'wood', 'device', 'alarm', 'card_lift', 'card_flip', 'turn_change', 'collapse', 'bgm'];
     ok(want.every(n => names.has(n)), 'sounds played (logged): ' + [...names].join(',') + ' · missing ' + want.filter(n => !names.has(n)).join(',')); }
   // v1.16.0 result pits · LED board · pick flow · detector word · polygraph colour · marks texture · lamp · recordings
   ok(logs.some(l => /step=result_pits pits=2 size_m=0\.18x0\.28 .*depth_m=0\.014 kind=shallow cell/.test(l)) && logs.some(l => /step=cards_in_slot card_scale=0\.78 card_m=0\.172x0\.265 /.test(l)), 'v1.19.0 cards (× 0.85) in the edge slot · shallow one-card result cell');
@@ -248,7 +262,7 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
   ok(logs.some(l => /step=cell_mark kind=cheat point \(red border\) look=texture mark_blood_paint\.jpg/.test(l)), 'v1.19.0 cheat point mark: red border (texture image)');
   ok(logs.some(l => /step=cell_mark kind=1회용 \(dashed border\) look=texture/.test(l)) && logs.some(l => /step=oneshot_mark .*look=red dashed border/.test(l)), 'v1.19.0 1회용 mark: dashed red border');
   ok(logs.some(l => /step=pendant_raised by_m=0\.37/.test(l)), 'pendant lamp raised (opponent-table view)');
-  ok(logs.some(l => /\[SFX\].*step=recordings loaded=(\d+)/.test(l) && +l.match(/loaded=(\d+)/)[1] >= 28), 'recorded sounds loaded (CC0 mp3)');
+  ok(logs.some(l => /\[SFX\].*step=recordings loaded=33 failed=0/.test(l)), 'all 33 game recordings decoded');
   // v1.17.0 dial on the life board · magnifier picture/stand · lights out black · taser in the normal view · 「!」 at the object front
   ok(logs.some(l => /step=dial_on_life_board parts=\d+ .* lies=along x .*place=on the felt left of the life board.* gap_to_board_m=0 /.test(l)), 'v1.19.0 shock dial beside the life board, touching it');
   ok(logs.some(l => /step=divider_bridge .*result=one continuous line/.test(l)), 'v1.18.0 centre divider is one continuous line');

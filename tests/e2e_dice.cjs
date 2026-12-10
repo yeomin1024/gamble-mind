@@ -49,39 +49,54 @@ let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(
     if (!c.on) return false;
     const n = logs.length; await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(150);
     return logs.slice(n).some(l => new RegExp(`action=led_button button=${id} via=board`).test(l)); };
-  const myTurn = () => idle(() => { const g = __gm.game, m = g.match; return !g.busy && (m.is_over() || (m.actor() === 0 && m.picked[0] === -1) || (m.ask && m.first === 0)); }, 150000);   // v1.5.0 the opponent picks things up by hand now (≈3 s each at 60 fps, far longer headless)
+  const myTurn = () => idle(() => { const g = __gm.game, m = g.match; return !g.busy && (m.is_over() || (m.actor() === 0 && m.picked[0] === -1) || (m.judgeOpen[0])); }, 150000);   // v1.5.0 the opponent picks things up by hand now (≈3 s each at 60 fps, far longer headless)
   await myTurn();
   ok(await p.evaluate(() => __gm.game.racks.every(r => !r.g.visible) && __gm.game.cups.every(c => c.holder.visible)), 'cards stay down, cups on the result spots');
   ok(await p.evaluate(() => __gm.game.racks.every(r => !r.pit || (r.pit.lid && r.pit.lid.visible))), 'v1.16.0 dice: the carved result pits are closed by their felt lids (cups stand on them)');
   // tooltip on my cup
   await p.waitForTimeout(2500); let c0 = await at(myCup); for (let i = 0; i < 4; i++) { await p.mouse.move(c0.x, c0.y); await p.waitForTimeout(300); const c1 = await at(myCup); if (Math.hypot(c1.x - c0.x, c1.y - c0.y) < 3) break; c0 = c1; } await p.waitForTimeout(400);
   ok((await p.textContent('#tip b')) === '내 주사위 통', 'tooltip on my cup');
-  // 합선기: fake strong, then roll
-  await click(item('short_circuiter')); await p.waitForTimeout(200);
-  ok(await p.evaluate(() => JSON.stringify(__gm.game.ledUi || {}).includes('강하게 6·6')), 'v1.21.0 fake choice buttons on the LED board'); ok(await ledClick('fake_strong'), 'v1.21.0 LED board click: 강하게 6·6');
-  ok(await p.evaluate(() => __gm.game.match.swap_to === 'strong'), 'fake = 6·6 set');
+  // Select any eye in the table picker before rolling.
+  const choicesVisible = () => __gm.scene.getObjectByName('player_dice_choices')?.visible;
+  const die = eye => `__gm.scene.getObjectByName('choice_die_${eye}')`;
+  await click(item('short_circuiter'));
+  await idle(choicesVisible);
+  ok(await p.evaluate(() => __gm.scene.getObjectByName('player_dice_choices').children.length === 6), 'six dice in the card slot');
+  await click(die(4));
+  ok(await p.evaluate(() => __gm.game.match.swap_to === 4), 'the chosen eye 4 is set');
   await idle(() => !__gm.game.busy, 30000);
   await click(myCup);
   ok(await p.evaluate(() => __gm.game.match.picked[0] && __gm.game.match.picked[0].dice), 'my cup click rolled');
   ok(await p.evaluate(() => __gm.game.debug.disp === 'blank'), 'left display blank before the result');
-  await idle(() => { const g = __gm.game; return !g.busy && (g.match.round_index >= 1 || g.match.is_over() || (g.match.ask && g.match.first === 0)); });
+  await idle(() => { const g = __gm.game; return !g.busy && (g.match.round_index >= 1 || g.match.is_over() || (g.match.judgeOpen[0])); });
   ok(logs.some(l => /step=swap_staging mode=dice/.test(l)), 'swap staged (lights out, real dice back)');
   ok(logs.some(l => /step=dice_reveal .*display=on/.test(l)), 'left display showed the dice at the result');
   await p.screenshot({ path: `${OUT}/01_reveal.png` });
-  // play on: as second → cheat (peek dice) ; as first lost → pass
+  // play on: as second → cheat (peek dice) ; after losing → pass
   let cheated = false, rounds = 0;
   for (let guard = 0; guard < 60; guard++) {
     await myTurn();
-    const st = await p.evaluate(() => { const m = __gm.game.match; return { over: m.is_over(), ask: m.ask && m.first === 0, second: m.second === 0, point: m.point[0], blocked: m.blocked, found: m.point_found[0] }; });
+    const st = await p.evaluate(() => { const m = __gm.game.match; return { over: m.is_over(), ask: m.judgeOpen[0], second: m.second === 0, point: m.point[0], blocked: m.blocked, found: m.point_found[0] }; });
     if (process.env.E2E_DEBUG) console.log('LOOP', guard, JSON.stringify(st), '|', logs.filter(l => /\[GAME\]|led_button/.test(l)).slice(-3).map(l => l.slice(26, 150)).join(' || '));   // v1.21.0 debug: where a stuck loop sits
     if (st.over) break;
     if (st.ask) { if (!(await ledClick('pass'))) await p.evaluate(() => __gm.game.ledPress('pass', 'test_fallback')); await p.waitForTimeout(300); continue; }
     if (st.second && !cheated && !st.blocked && !st.found) {
       await click(cell(0, st.point)); await idle(() => !__gm.game.busy, 45000);   // v1.5.0 the hand picks the object up and puts it back first (slow headless frames)
-      ok(await p.evaluate(() => __gm.game.match.cheated && !document.getElementById('peek').hidden && /주사위/.test(document.getElementById('peek').textContent)), 'cheat → peek shows the opponent dice');
+      await idle(choicesVisible);
+      ok(await p.evaluate(() => {
+        const g = __gm.game;
+        return g.match.cheated && g.ledUi.peekEye === g.match.picked[1]?.dice[0];
+      }), 'cheat shows the opponent die face on the main board');
       await p.screenshot({ path: `${OUT}/02_peek.png` }); cheated = true;
     }
-    await click(myCup); rounds++;
+    if (await p.evaluate(choicesVisible)) {
+      await click(die(5));
+      ok(await p.evaluate(() => __gm.game.match.picked[0] === -1), 'selecting an eye leaves the cup unrolled');
+      await click(myCup);
+      ok(await p.evaluate(() => __gm.game.match.picked[0]?.dice[0] === 5), 'rolling the cup uses the selected eye');
+    }
+    else await click(myCup);
+    rounds++;
     if (rounds === 2) { await idle(() => { const g = __gm.game; return g.debug.disp === 'dice'; }, 60000).catch(() => {}); await p.screenshot({ path: `${OUT}/03_result.png` }); }
   }
   await idle(() => __gm.game.match.is_over() && !__gm.game.busy, 120000);
