@@ -21,7 +21,7 @@
 | 게시 방법 | `publish_files` 패치 모드 — **바뀐 파일만** `as` = 저장소 경로 그대로(`web/play.js`, `data/table_arrangement.json` …), `base_version` = 지금 라이브 버전(먼저 `get_artifact`/`list_files`) |
 | 실행 | 저장소 맨 위에서 `python3 -m http.server` → `index.html` (Three.js r170 동봉, 빌드 없음) |
 | 게임 | 블라인드 다이스(처음) · 가위바위보 속임수(바 [게임: …]) — 규칙 `web/rules.js` |
-| 시험 | `node tests/rules.test.mjs` (규칙 119개, 몇 초) · `node tests/overlap.test.mjs` (아이템 겹침, 약 7초) · `node tests/e2e_play.cjs <출력폴더>` (브라우저로 끝까지, **15분 넘게** — 백그라운드로) · `node tests/e2e_dice.cjs <출력폴더>` (약 5분) |
+| 시험 | `node tests/rules.test.mjs` (규칙 119개, 몇 초) · `node tests/overlap.test.mjs` (아이템 겹침, 약 7초) · `node tests/e2e_play.cjs <출력폴더>` (브라우저로 끝까지, **15분 넘게** — 백그라운드로) · `node tests/e2e_dice.cjs <출력폴더>` (약 5분) · AI 실력 `node tools/ai-bench.mjs [--n 2000] [--compare tools/ai-bench.baseline.json]` (약 10초) · AI 공정성 `node tests/ai-fairness.test.mjs` (1초 미만) |
 | v1.24.0 결과 | rules 122/0 (e2e 안 돌림) — `judgeItemIssue` 선공만, 후공 = `judge_first_only` |
 | v1.23.0 결과 | 아티팩트 1796973906-6eff · rules 123/0 (e2e 안 돌림) — 후공이 그 턴에 속임수·1회용을 쓰면 `judgeItemIssue` = `cheated_this_turn`, 판정 단계 안 열림 |
 | v1.22.0 결과 | **실행 검증 안 함**(사용자 "검증은 하지말고 빠르게") — 문법 검사만. 다음 세션은 rules/e2e 부터 돌려 볼 것 |
