@@ -1,4 +1,5 @@
-// VERSION: v1.24.0 — 2026-12-11 — ⚠ 탐지기 · 거짓말탐지기 = the 선공 only (after the result, against the 후공); in my 후공 turn (속임수 possible) refused — replaces the v1.23.0 rule
+// VERSION: v1.26.0 — 2026-12-11 — 중·상 AI decision layer (LEVEL_AI.v2): card by expected value + opponent habit, safe dial, 합선기 trap/defence, 탐지기 memory/belief (상), 리모컨 when my point is exposed (상); brains see only publicView(ev). 하 unchanged.
+// v1.24.0 — 2026-12-11 — ⚠ 탐지기 · 거짓말탐지기 = the 선공 only (after the result, against the 후공); in my 후공 turn (속임수 possible) refused — replaces the v1.23.0 rule
 // v1.23.0 — 2026-12-11 — ⚠ 탐지기 · 거짓말탐지기 refused (and the judge step skipped) in a turn where the judging seat used a 속임수 (cheat / 1회용); otherwise usable as before
 // v1.22.0 — 2026-12-08 — ⚠ remote: the cheat object may be chosen, a found cheat stays found · ⚠ dial again 3 turns after a use · ⚠ 딴짓 3 per turn
 // v1.21.0 — 2026-12-08 — ⚠ two rule changes (user 2026-12-08): (1) 돋보기 — the watched seat cannot 딴짓 for 2 of its
@@ -113,11 +114,46 @@ export function makeRng(seed) {   // mulberry32 — same seed, same match
 const pick = (rng, arr) => arr[Math.min(arr.length - 1, Math.floor(rng.randf() * arr.length))];
 
 // ───────── AI (web game LEVEL_AI / AiBrain; dial added; oneshot back in v0.10.0) ─────────
+// v1.26.0 `v2` = the decision layer added for 중·상 (plan steps 2–4 in one version) (하 has none and plays exactly as before — same random draws).
+//   ev        card by expected result against the opponent's public stock (softmax `temp`; 0 = always the best)
+//   safeDial  as 선공 the dial goes up only when the opponent cannot peek this round
+//   smartSwap 합선기 only when the opponent can peek; never together with the 전파차단기; shown card = the one whose answer
+//             the real card beats (rps) · a weak fake (dice)
+//   distrust  chance to suspect a peeked card while the opponent's 합선기 is unused (number = fixed, 'model' = 상 estimate)
+//   memory    a place my 탐지기 missed is not checked again (until the opponent's 리모컨 moves it)
+//   belief    (상) weight per opponent place from every public clue → the 탐지기 target and when to spend it
+//   model     (중·상) the opponent's habit after a win / loss / draw (stay, up, down) mixed into the card estimate
+//   smartReset(상) 리모컨 when my point is found or has drawn 2+ visible 「!」
+// Every v2 input is public: GambleMatch passes the brain only publicView(ev) of each event (see below), the hands, lives,
+// items that leave the table, and its own seat's facts. tests/ai-fairness.test.mjs checks this.
 export const LEVEL_AI = {
   low:  { cheat: 0.25, bluff: 0.79, attention: 0.20, expose: 0.78, detector: 0.58, smart: 0.0, tools: 0.15, dial: 0.15, strategy: false },
-  mid:  { cheat: 0.45, bluff: 0.88, attention: 0.35, expose: 0.87, detector: 0.66, smart: 0.5, tools: 0.35, dial: 0.45, strategy: false },
-  high: { cheat: 0.64, bluff: 0.92, attention: 0.88, expose: 0.84, detector: 0.76, smart: 0.9, tools: 0.6, dial: 0.7, strategy: true },
+  mid:  { cheat: 0.45, bluff: 0.88, attention: 0.35, expose: 0.87, detector: 0.66, smart: 0.5, tools: 0.35, dial: 0.45, strategy: false,
+    v2: { ev: true, temp: 0.6, safeDial: true, smartSwap: true, distrust: 0.1, memory: true, model: true } },
+  high: { cheat: 0.64, bluff: 0.92, attention: 0.88, expose: 0.84, detector: 0.76, smart: 0.9, tools: 0.6, dial: 0.7, strategy: true,
+    v2: { ev: true, temp: 0.25, safeDial: true, smartSwap: true, distrust: 'model', memory: true, belief: true, model: true, smartReset: true } },
 };
+
+// v1.26.0 what a seat may learn from an event (everything else in the event is hidden from it); null = nothing
+const loserOf = c => (c + 2) % 3;   // the card that c beats (RPS.beats(loserOf(c)) === c)
+export function publicView(ev, seat) {
+  switch (ev.type) {
+    case 'round_start': return { type: ev.type, first: ev.first, replay: ev.replay };
+    case 'reveal': return { type: ev.type, cards: ev.cards?.slice(), dice: ev.dice, result: ev.result, swapped: ev.swapped };
+    case 'swap': return { type: ev.type, seat: ev.seat };                        // staged at the reveal, seen by both
+    case 'mark': return { type: ev.type, seat: ev.seat, spot: ev.spot };         // a 「!」 — not why it was made
+    case 'alarm': return { type: ev.type, seat: ev.seat, on: ev.on };
+    case 'expose': return { type: ev.type, by: ev.by, spot: ev.spot, hit: ev.hit, void: ev.void };   // not `stuck`
+    case 'reset': return { type: ev.type, seat: ev.seat, chosen: ev.chosen?.slice() };
+    case 'sticker': return { type: ev.type, seat: ev.seat };                     // used — not where
+    case 'dial': return { type: ev.type, seat: ev.seat, value: ev.value };
+    case 'oneshot_use': case 'block': case 'bluff_limit': return { type: ev.type, seat: ev.seat };
+    case 'magnify': return { type: ev.type, seat: ev.seat, spot: ev.spot };
+    case 'round_end': return { type: ev.type, result: ev.result, loser: ev.loser, hp: ev.hp?.slice() };
+    case 'detector': return ev.by === seat ? { type: ev.type, by: ev.by, cheated: ev.cheated } : null;   // the judge's own reading
+    default: return null;   // pick, cheat, swap_set, mark_unseen, magnify_hit, phase, … carry hidden facts or nothing new
+  }
+}
 
 export class AiBrain {
   constructor(level = 'mid') {
@@ -127,12 +163,69 @@ export class AiBrain {
   configure(level) {
     this.level = Object.hasOwn(LEVEL_AI, level) ? level : 'mid';
     Object.assign(this, LEVEL_AI[this.level]);
+    this.v2 = LEVEL_AI[this.level].v2 ?? null;
     this.display_name = 'AI-' + RULES.LEVELS[this.level];
     this.activity = new Map();
+    this.newMatch(1, 6);
+  }
+  // v1.26.0 per-match memory (public facts only)
+  newMatch(seat, spots) {
+    this.seat = seat; this.spots = spots;
+    this.w = Array(spots).fill(1);            // belief: weight that each opponent place is its point
+    this.missed = new Set();                  // memory: places my 탐지기 checked and found nothing
+    this.oppSwapUsed = false;                 // the opponent's 합선기 was seen working (it is used once per match)
+    this.myPointMarks = 0;                    // visible 「!」 on my own point (I know where it is)
+    this.oppLast = null; this.shift = [[1, 1, 1], [1, 1, 1], [1, 1, 1]]; this.shiftN = 0;   // model: [their result +1][stay/up/down]
+    this.round = { marks: [], alarm: false, oppDial: false, oppSticker: false, known: undefined };
   }
   allowed(key) { return this.allow[key] !== false; }
   observeMark(spot) {
     if (this.strategy) this.activity.set(spot, (this.activity.get(spot) ?? 0) + 1);
+  }
+  // v1.26.0 public events (already filtered by publicView) — legacy 하 never reads these
+  observe(pv, myPoint) {
+    if (!this.v2 || !pv) return;
+    const me = this.seat, opp = 1 - me, r = this.round;
+    switch (pv.type) {
+      case 'round_start': this.round = { marks: [], alarm: false, oppDial: false, oppSticker: false, known: undefined, first: pv.first }; break;
+      case 'mark':
+        if (pv.seat === opp) r.marks.push(pv.spot);
+        else if (pv.spot === myPoint) this.myPointMarks += 1;
+        break;
+      case 'alarm': if (pv.seat === opp && pv.on) r.alarm = true; break;
+      case 'dial': if (pv.seat === opp && r.first === opp) r.oppDial = true; break;
+      case 'sticker': if (pv.seat === opp) r.oppSticker = true; break;
+      case 'detector': r.known = pv.cheated; break;
+      case 'swap': if (pv.seat === opp) this.oppSwapUsed = true; break;
+      case 'expose':
+        if (pv.by === me) {
+          if (pv.hit) { this.w = this.w.map((_, s) => (s === pv.spot ? 1 : 0)); }
+          else { this.missed.add(pv.spot); this.w[pv.spot] *= r.oppSticker ? 0.3 : 0; }
+        } else if (pv.by === opp && pv.hit) this.myPointMarks = 0;
+        break;
+      case 'reset':
+        if (pv.seat === opp && pv.chosen?.length) {   // the point, if it was among the chosen, is redrawn among them
+          const pool = pv.chosen, mass = pool.reduce((s, x) => s + this.w[x], 0) / pool.length;
+          for (const s of pool) { this.w[s] = Math.max(mass, 0.05); this.missed.delete(s); }
+        } else if (pv.seat === me) this.myPointMarks = 0;
+        break;
+      case 'reveal':
+        if (pv.cards && this.v2.model) {
+          const card = pv.cards[opp], res = opp === 0 ? pv.result : -pv.result;
+          if (this.oppLast) {
+            const d = card === this.oppLast.card ? 0 : card === RPS.beats(this.oppLast.card) ? 1 : 2;
+            this.shift[this.oppLast.res + 1][d] += 1; this.shiftN += 1;
+          }
+          this.oppLast = { card, res };
+        }
+        break;
+      case 'round_end':
+        if (this.v2.belief && r.first === me && r.marks.length) {   // the opponent was 후공: fold this round's 「!」 into the belief
+          const f = r.known === false ? 0 : r.alarm ? 0.3 : 1.5;
+          for (const s of new Set(r.marks)) this.w[s] *= f;
+        }
+        break;
+    }
   }
   rankTarget(rng, candidates) {
     if (candidates.length === 0) return undefined;
@@ -157,7 +250,88 @@ export class AiBrain {
     }
     return avail[Math.min(avail.length - 1, Math.floor(r2 * avail.length))];
   }
+  // v1.26.0 the opponent's next card, from public facts: stock share (× habit for 상)
+  predict(stock) {
+    const total = stock[0] + stock[1] + stock[2];
+    let p = stock.map(n => (total ? n / total : 1 / 3));
+    if (this.v2?.model && this.oppLast && this.shiftN >= 3) {
+      const row = this.shift[this.oppLast.res + 1], sum = row[0] + row[1] + row[2], k = Math.min(1, this.shiftN / 8);
+      const last = this.oppLast.card, habit = [0, 0, 0];
+      habit[last] = row[0] / sum; habit[RPS.beats(last)] = row[1] / sum; habit[loserOf(last)] = row[2] / sum;
+      p = p.map((x, c) => x * Math.pow(3 * habit[c], k));
+      const z = p.reduce((a, b) => a + b, 0) || 1; p = p.map(x => x / z);
+    }
+    return p;
+  }
+  // v1.26.0 expected result of each card → softmax(temp); a sure win is always taken
+  chooseEV(rng, avail, stock) {
+    const p = this.predict(stock);
+    const v = avail.map(c => p.reduce((s, q, o) => s + q * RPS.resolve(c, o), 0));
+    const best = Math.max(...v);
+    const temp = this.v2.temp;
+    const u = rng.randf();
+    if (best >= 0.999 || temp <= 0) return avail[v.indexOf(best)];
+    const wts = v.map(x => Math.exp((x - best) / temp)), z = wts.reduce((a, b) => a + b, 0);
+    let acc = 0;
+    for (let i = 0; i < avail.length; i++) { acc += wts[i] / z; if (u < acc) return avail[i]; }
+    return avail[avail.length - 1];
+  }
+  // v1.26.0 chance that a peeked card is a 합선기 fake (0 once the opponent's 합선기 has been seen working)
+  trapChance(important) {
+    if (!this.v2 || this.oppSwapUsed) return 0;
+    if (typeof this.v2.distrust === 'number') return this.v2.distrust;
+    if (this.v2.distrust !== 'model') return 0;
+    // 상: a 선공 who raises the dial before I peek is the clearest tell of a 합선기 trap; otherwise only a small mix, so a
+    // trap is never safe to set but an honest card is still answered (bench: base 0.15 kept ~72% vs the old 상, see CHANGELOG)
+    return this.round.oppDial ? 0.75 : important ? 0.25 : 0.15;
+  }
+  // v1.26.0 answer to a peeked card: beats(peek), or — when the fake is suspected — the peek itself (it beats the card a
+  // well-chosen fake hides, and only draws against an honest card)
+  answerPeek(rng, avail, known, distrust) {
+    const order = distrust ? [known, RPS.beats(known)] : [RPS.beats(known), known];
+    for (const c of order) if (avail.includes(c)) return c;
+    return undefined;
+  }
   tool(rng, key, weight = 1) { return this.allowed(key) && rng.randf() < this.tools * weight; }
+  // v1.26.0 (중: memory · 상: belief) — same items and timing as decide_judge, better targets and spending
+  decide_judge_v2(rng, ctx) {
+    const lost = ctx.result_for_me < 0;
+    const fresh = ctx.candidates.filter(s => !this.missed.has(s));
+    const candidates = fresh.length ? fresh : ctx.candidates;
+    const marks = ctx.marks.filter(s => candidates.includes(s));
+    const canScan = this.allowed('expose') && ctx.can_expose && candidates.length > 0;
+    const canPolygraph = ctx.known === undefined && ctx.can_detector && this.allowed('detector');
+    if (canScan && ctx.confirmed !== undefined && candidates.includes(ctx.confirmed)) return 'spot:' + ctx.confirmed;
+    if (!this.v2.belief) {   // 중: the legacy rule on the remembered candidates
+      if (canPolygraph) {
+        const weight = lost ? 1 : 0.65;
+        if (rng.randf() < this.detector * weight) return 'detector';
+      }
+      if (!canScan) return 'pass';
+      const chance = ctx.known === true ? 1 : ctx.known === false ? 0 : this.expose * (marks.length ? 1 : 0.65);
+      if (rng.randf() >= chance) return 'pass';
+      return 'spot:' + pick(rng, marks.length ? marks : candidates);
+    }
+    // 상: this round's clues on top of the running belief
+    const r = this.round, w = candidates.map(s => {
+      let x = this.w[s];
+      const marked = marks.includes(s);
+      if (ctx.known === false) x *= marked ? 0 : 1;
+      else if (ctx.known === true && marks.length && !r.alarm) x *= marked ? 3 : 0.3;
+      else if (marked) x *= r.alarm ? 0.3 : 1.5;
+      return x;
+    });
+    const z = w.reduce((a, b) => a + b, 0);
+    let top = -1, pTop = 0;
+    if (z > 0) w.forEach((x, i) => { if (x / z > pTop) { pTop = x / z; top = candidates[i]; } });
+    if (canPolygraph && (lost || marks.length) && ctx.known === undefined) {
+      if (rng.randf() < this.detector * (lost ? 1.2 : 0.6)) return 'detector';
+    }
+    if (!canScan || top < 0) return 'pass';
+    // a hit on a cheat round voids my loss; any hit takes the point away from the opponent until a 리모컨
+    const want = lost ? (ctx.known === true || pTop >= 0.2) : pTop >= (ctx.exposeLeft >= 2 ? 0.45 : 0.6);
+    return want ? 'spot:' + top : 'pass';
+  }
   second_plan(rng, ctx) {
     const plan = { cheat: '', oneShotSpot: undefined, bluffs: [], alarm: false, sticker: false };
     const canUsePoint = ctx.can_cheat && (!this.strategy || !ctx.pointWatched || ctx.can_attention);
@@ -240,6 +414,7 @@ export class GambleMatch {
     this.hands = [0, 1].map(() => [this.cfg.per_type, this.cfg.per_type, this.cfg.per_type]);
     for (let s = 0; s < 2; s++) this.point[s] = Math.floor(this.rng.randf() * this.spot_names.length);
     this.hp = [this.cfg.hp, this.cfg.hp];
+    for (let s = 0; s < 2; s++) this.brains[s]?.newMatch?.(s, this.spot_names.length);   // v1.26.0 per-match public memory
     this.start_first = this.rng.randf() < 0.5 ? 0 : 1;
     L('MATCH', { event: 'setup', mode: this.mode, seed, seat0: this._name(0), seat1: this._name(1), per_type: this.cfg.per_type, hp: this.cfg.hp, spots: this.spot_names.join('/'), start_first: this.start_first, max_marks: RULES.MAX_MARKS });
     L('MATCH', { event: 'points', seat0: this.spot_names[this.point[0]], seat1: this.spot_names[this.point[1]] }, 'DEBUG');
@@ -661,6 +836,7 @@ export class GambleMatch {
   _make_plan(seat, phase) {
     const brain = this.brains[seat], rng = this.aiRng[seat];
     const important = this.hp.some(hp => hp <= 2);
+    if (brain.v2) return this._make_plan_v2(seat, phase, brain, rng, important);
     if (phase === Phase.FIRST_PICK) {
       const canUse = item => this.left[item][seat] > 0;
       const watch = canUse('magnify') && brain.tool(rng, 'magnify', brain.strategy ? 1.65 : important ? 1.5 : 0.5);
@@ -673,6 +849,9 @@ export class GambleMatch {
         dial: rng.randf() < brain.dial * (important ? 0.5 : 0.15),
       };
     }
+    return this._second_steps(seat, brain, rng, important, false);
+  }
+  _second_steps(seat, brain, rng, important, smartReset) {
     const watchedSpot = this.no_bluff[seat]?.spot;
     const limited = this.bluff_limit[seat];
     const plan = brain.second_plan(rng, {
@@ -688,8 +867,10 @@ export class GambleMatch {
     });
     const actions = [];
     const tryReset = this.why_not(seat, 'reset') === '' && brain.tool(rng, 'reset', 0.16);
+    // v1.26.0 상: move my point first when it is found or keeps drawing 「!」 (the plan's cheat then lands on the new point)
+    if (smartReset && this.why_not(seat, 'reset') === '' && (this.point_found[seat] || brain.myPointMarks >= 2)) actions.push(['reset']);
     // A relocation changes which objects are safe decoys, so keep it separate from a planned ruse.
-    if (tryReset && !plan.cheat && !plan.bluffs.length) actions.push(['reset']);
+    else if (tryReset && !plan.cheat && !plan.bluffs.length) actions.push(['reset']);
     if (plan.cheat) actions.push([plan.cheat, plan.oneShotSpot, plan.alarm]);
     for (const spot of plan.bluffs) actions.push(['bluff', spot]);
     if (plan.sticker) actions.push(['protect_cheat']);
@@ -698,11 +879,57 @@ export class GambleMatch {
     const steps = actions.map((st, i) => ({ st, time: 0.5 + (at - 0.9) * (i + 1) / (actions.length + 1) }));
     return { at, steps, i: 0 };
   }
+  // v1.26.0 can the opponent peek at my card this round — public facts only (their 탐지기 hit on the point is public,
+  // a used 1회용 leaves the table, my own 전파차단기)
+  _opp_can_peek(seat, blocking) {
+    const o = 1 - seat;
+    return !blocking && !this.blocked && (!this.point_found[o] || this.left.oneshot[o] > 0);
+  }
+  _make_plan_v2(seat, phase, brain, rng, important) {
+    const v = brain.v2;
+    if (phase !== Phase.FIRST_PICK) {
+      const plan = this._second_steps(seat, brain, rng, important, !!v.smartReset);
+      L('AI', { seat, level: brain.level, phase: 'second', plan: plan.steps.map(s => s.st[0]).join('+') || 'pick only', my_point_marks: brain.myPointMarks, point_found: this.point_found[seat] }, 'DEBUG');
+      return plan;
+    }
+    const canUse = item => this.left[item][seat] > 0;
+    const watch = canUse('magnify') && brain.tool(rng, 'magnify', brain.strategy ? 1.65 : important ? 1.5 : 0.5);
+    const at = rng.randf_range(1.5, 3.5);
+    let block = canUse('block') && brain.tool(rng, 'block', important ? 1.5 : 0.4);
+    const bluffLimit = canUse('bluff_limit') && brain.tool(rng, 'bluff_limit', brain.strategy && watch ? 1 : 0.5);
+    const swapRoll = canUse('swap') && brain.tool(rng, 'swap', important ? 1.5 : 0.4);
+    const dialRoll = rng.randf() < brain.dial * (important ? 0.5 : 0.15);
+    const peekOpen = this._opp_can_peek(seat, false);
+    // a 합선기 only pays when the opponent can peek, and the 전파차단기 would stop that peek
+    const swap = swapRoll && (!v.smartSwap || peekOpen);
+    if (v.smartSwap && swap) block = false;
+    const canPeekAfter = this._opp_can_peek(seat, block);
+    let dial = dialRoll, dialWhy = 'roll';
+    if (v.safeDial) {
+      const stock = this.hands[1 - seat], best = this.dice ? 0 : Math.max(...this._avail_list(seat).map(c => brain.predict(stock).reduce((s, q, o) => s + q * RPS.resolve(c, o), 0)));
+      if (canPeekAfter) { dial = false; dialWhy = 'opponent_can_peek'; }
+      else if (best >= 0.5) { dial = true; dialWhy = 'edge'; }
+      else dialWhy = dial ? 'roll_safe' : 'roll';
+    }
+    L('AI', { seat, level: brain.level, phase: 'first', swap, swap_roll: swapRoll, block, opp_can_peek: canPeekAfter, dial, dial_roll: dialRoll, dial_why: dialWhy }, 'DEBUG');
+    return { at, block, bluff_limit: bluffLimit, swap, magnify: watch ? brain.rankTarget(rng, this._visibleObjects(1 - seat)) : undefined, dial };
+  }
 
   _ai_tick(seat) {
     const plan = this.plan[seat], brain = this.brains[seat], rng = this.aiRng[seat];
     const opponentStock = this.dice ? undefined : this.hands[1 - seat].slice();
     const available = this.dice ? [] : this._avail_list(seat);
+    const v2 = brain.v2;
+    const pickCard = (known) => {
+      if (!v2) return brain.choose(rng, available, known, opponentStock);
+      if (!v2.ev) return brain.choose(rng, available, known, opponentStock);
+      if (known !== undefined && known >= 0) {
+        if (plan.distrust === undefined) plan.distrust = rng.randf() < brain.trapChance(this.hp.some(hp => hp <= 2));
+        const c = brain.answerPeek(rng, available, known, plan.distrust);
+        if (c !== undefined) return c;
+      }
+      return brain.chooseEV(rng, available, opponentStock);
+    };
     if (this.phase === Phase.FIRST_PICK) {
       if (this.t < plan.at) return;
       for (const kind of ['block', 'bluff_limit']) {
@@ -711,20 +938,29 @@ export class GambleMatch {
       if (plan.magnify !== undefined && !this.why_not(seat, 'magnify', plan.magnify)) this.act_by(seat, 'magnify', plan.magnify);
       if (plan.dial && !this.why_not(seat, 'dial', 2)) this.act_by(seat, 'dial', 2);
       if (this.dice) {
-        if (plan.swap && !this.why_not(seat, 'swap')) this.swap_by(seat, 1 + Math.floor(rng.randf() * 6));
+        // v1.26.0 smartSwap: a weak fake (1–2) under the cup — the peeker answers it with a small number
+        if (plan.swap && !this.why_not(seat, 'swap')) this.swap_by(seat, v2?.smartSwap ? 1 + Math.floor(rng.randf() * 2) : 1 + Math.floor(rng.randf() * 6));
         this.pick_by(seat, 'roll');
       } else if (plan.swap && !this.why_not(seat, 'swap')) {
-        const real = brain.choose(rng, available, undefined, opponentStock);
+        const real = pickCard(undefined);
         this.swap_by(seat, real);
-        this.pick_by(seat, pick(rng, available.filter(card => card !== real)));
-      } else this.pick_by(seat, brain.choose(rng, available, undefined, opponentStock));
+        const others = available.filter(card => card !== real);
+        // v1.26.0 smartSwap: show the card that beats `real` — the peeker answers it with the card `real` beats
+        const shown = v2?.smartSwap && others.includes(RPS.beats(real)) ? RPS.beats(real) : pick(rng, others);
+        if (v2) L('AI', { seat, level: brain.level, swap_real: CARD_NAMES[real], swap_shown: CARD_NAMES[shown] }, 'DEBUG');
+        this.pick_by(seat, shown);
+      } else this.pick_by(seat, pickCard(undefined));
       return;
     }
     while (plan.i < plan.steps.length && this.t >= plan.steps[plan.i].time) {
       const [kind, spot, alarm] = plan.steps[plan.i++].st;
       const peek = this.ownPeek[seat];
       if (kind === 'dial_known') {
-        const beatsPeek = peek !== undefined && (this.dice ? peek.dice[0] < 6 : available.includes(RPS.beats(peek)));
+        let beatsPeek = peek !== undefined && (this.dice ? peek.dice[0] < 6 : available.includes(RPS.beats(peek)));
+        if (v2 && beatsPeek && !this.dice) {   // v1.26.0 no raise on a peek I do not trust
+          if (plan.distrust === undefined) plan.distrust = rng.randf() < brain.trapChance(this.hp.some(hp => hp <= 2));
+          if (plan.distrust) beatsPeek = false;
+        }
         if (beatsPeek && rng.randf() < brain.dial && !this.why_not(seat, 'dial', 2)) this.act_by(seat, 'dial', 2);
       } else if (kind === 'protect_cheat') {
         const target = this.oneshot_spot >= 0 ? this.oneshot_spot : this.point[seat];
@@ -735,7 +971,11 @@ export class GambleMatch {
     if (this.t < plan.at) return;
     const peek = this.ownPeek[seat];
     if (this.dice) this.pick_by(seat, peek === undefined ? 'roll' : DICE.winningChoice(peek));
-    else this.pick_by(seat, brain.choose(rng, available, peek, opponentStock));
+    else {
+      const card = pickCard(peek);
+      if (v2 && peek !== undefined) L('AI', { seat, level: brain.level, peek: CARD_NAMES[peek], distrust: !!plan.distrust, trap_chance: +brain.trapChance(this.hp.some(hp => hp <= 2)).toFixed(2), card: CARD_NAMES[card] }, 'DEBUG');
+      this.pick_by(seat, card);
+    }
   }
   _reveal() {
     if (this.dice) return this._reveal_dice();
@@ -780,13 +1020,18 @@ export class GambleMatch {
     const marks = seat === this.first ? this.marks.filter(spot => candidates.includes(spot)) : [];
     const confirmed = watched?.saw && watched.saw !== 'bluff' && candidates.includes(watched.spot) ? watched.spot : undefined;
     while (this.judgeOpen[seat]) {
-      const choice = brain.decide_judge(this.aiRng[seat], {
+      const ctx = {
         candidates, marks, confirmed,
         can_detector: !this.judgeItemIssue(seat, 'detector'),
         can_expose: !this.judgeItemIssue(seat, 'expose'),
         known: this.detector_said[seat] ?? undefined,
         result_for_me: seat === 0 ? this.result : -this.result,
-      });
+      };
+      let choice;
+      if (brain.v2) {   // v1.26.0 중·상: memory / belief (exposeLeft = my own 탐지기 count)
+        choice = brain.decide_judge_v2(this.aiRng[seat], { ...ctx, exposeLeft: this.left.expose[seat] });
+        L('AI', { seat, level: brain.level, judge: choice, marks: marks.length, known: ctx.known ?? '-', lost: ctx.result_for_me < 0, missed: [...brain.missed].join('/') || '-' }, 'DEBUG');
+      } else choice = brain.decide_judge(this.aiRng[seat], ctx);
       this.judge_by(seat, this.why_not(seat, 'judge', choice) ? 'pass' : choice, 'ai');
     }
   }
@@ -811,7 +1056,11 @@ export class GambleMatch {
   }
   run_auto() { this.start(); let g = 0; while (this.phase !== Phase.MATCH_OVER && g++ < 500000) { if (this.phase === Phase.REVEALED) this.next(); else this.tick(0.05); } }
   _hand_str() { if (this.dice) return 'dice'; return this.hands.map((h) => RPS.CARDS.map((c) => CARD_NAMES[c] + h[c]).join(' ')).join(' | '); }
-  _emit(ev) { ev.round = this.round_index; this.events.push(ev); this.onEvent?.(ev); }
+  _emit(ev) {
+    ev.round = this.round_index; this.events.push(ev); this.onEvent?.(ev);
+    // v1.26.0 the 중·상 brains learn only the public view of each event (publicView) + their own point
+    for (let s = 0; s < 2; s++) { const b = this.brains[s]; if (b?.v2) b.observe(publicView(ev, s), this.point[s]); }
+  }
   _refuse(action, seat, why) {
     if (this.onEvent) this.onEvent({ type: 'refuse', round: this.round_index, action, seat, why });
     else L('REFUSE', { action, seat, why }, 'WARNING');

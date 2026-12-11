@@ -1,4 +1,5 @@
-// VERSION: v1.25.0 — 2026-12-11 — headless AI self-play bench (levels + human-tactic bots), Wilson CI, baseline save/compare
+// VERSION: v1.26.0 — 2026-12-11 — '<level>@old' = that level without the v2 layer (the v1.24.0 AI), new-vs-old rows
+// v1.25.0 — 2026-12-11 — headless AI self-play bench (levels + human-tactic bots), Wilson CI, baseline save/compare
 // Research/educational build — no money, no cash-out.
 //
 // Measures AI strength without the 3D page: GambleMatch.run-style loops (tools/ai-bots.mjs runMatch), fixed seeds, every
@@ -7,6 +8,8 @@
 //
 // Run:  node tools/ai-bench.mjs [--n 2000] [--modes rps,dice] [--suite all|levels|bots] [--seed 1]
 //                               [--json tools/ai-bench.baseline.json] [--compare tools/ai-bench.baseline.json] [--log INFO|DEBUG]
+//   opponents: a level (low / mid / high), '<level>@old' (the same level with the v1.26.0+ decision layer off = the
+//              v1.24.0 AI) or 'bot:<kind>' (tools/ai-bots.mjs)
 //   --n        matches per row (AI-vs-AI rows play n from each seat = 2n matches)
 //   --json     write the result rows (the baseline file for later steps)
 //   --compare  print each row's change against a saved file (Δ in percentage points, '*' = outside both 95% intervals)
@@ -104,6 +107,15 @@ function finishMatch(st, m, subject) {
   if (m.winner === 2) st.draws++; else if (m.winner === subject) st.wins++;
 }
 
+// 'high' = the current AI · 'high@old' = the same level with the v2 decision layer switched off (v1.24.0 behaviour)
+function makeBrain(spec) {
+  const [level, tag] = spec.split('@');
+  const b = new AiBrain(level);
+  if (tag === 'old') b.v2 = null;
+  else if (tag) throw new Error(`unknown brain tag '${tag}' in '${spec}' (known: old)`);
+  return b;
+}
+
 // a: subject level, b: opponent (level name or bot:<kind>)
 function runRow(mode, a, b, n, seed0) {
   const st = newStats(), t0 = performance.now();
@@ -112,8 +124,8 @@ function runRow(mode, a, b, n, seed0) {
     const seed = (seed0 * 100003 + i * 7919) >>> 0;
     const seats = isBot ? [1] : [0, 1];
     for (const subject of seats) {
-      const subjectBrain = new AiBrain(a);
-      const other = isBot ? makeBot(b.slice(4), seed) : new AiBrain(b);
+      const subjectBrain = makeBrain(a);
+      const other = isBot ? makeBot(b.slice(4), seed) : makeBrain(b);
       const m = runMatch({ seed, mode, spots: SPOTS, onEvent: track(st, subject),
         seat0: subject === 0 ? subjectBrain : other, seat1: subject === 0 ? other : subjectBrain });
       finishMatch(st, m, subject);
@@ -145,7 +157,8 @@ const rowLine = r => [r.mode, `${r.subject} vs ${r.vs}`, pct(r.win), `[${pct(r.c
 const rows = [];
 const plan = [];
 for (const mode of args.modes) {
-  if (args.suite !== 'bots') for (const [a, b] of [['mid', 'low'], ['high', 'low'], ['high', 'mid'], ['mid', 'mid'], ['high', 'high']]) plan.push([mode, a, b]);
+  if (args.suite !== 'bots') for (const [a, b] of [['mid', 'low'], ['high', 'low'], ['high', 'mid'],
+    ['mid', 'mid@old'], ['high', 'high@old'], ['mid', 'high@old'], ['high', 'mid@old']]) plan.push([mode, a, b]);
   // dice has no card choice: counter / pattern / random all just roll, so only counter (= a plain roller) is kept there
   const kinds = mode === 'dice' ? ['counter', 'trapper', 'alarm'] : Object.keys(BOT_NAMES);
   if (args.suite !== 'levels') for (const lvl of ['low', 'mid', 'high']) for (const kind of kinds) plan.push([mode, lvl, 'bot:' + kind]);

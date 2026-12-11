@@ -1,4 +1,5 @@
-// VERSION: v1.25.0 — 2026-12-11 — the AI must not read hidden state: its moves stay the same when only hidden facts change
+// VERSION: v1.26.0 — 2026-12-11 — + publicView never passes hidden fields; 하 makes the same moves as the v1.24.0 AI
+// v1.25.0 — 2026-12-11 — the AI must not read hidden state: its moves stay the same when only hidden facts change
 // Run: node tests/ai-fairness.test.mjs [seeds]
 // Three hidden facts are varied while everything public stays the same (same seed, same scripted seat-0 moves):
 //   A. where the human's cheat point is              (AI = 선공, judges the round; human bluffs at a fixed place)
@@ -7,7 +8,7 @@
 // The AI's own moves (picks, items, marks, cheats, judge choices) are compared as a projection without outcome fields
 // (hit / void / cheated / card seen), which legitimately depend on the hidden truth.
 import { setLogLevel } from '../web/log.js';
-import { GambleMatch, AiBrain, Phase, RPS } from '../web/rules.js';
+import { GambleMatch, AiBrain, Phase, RPS, publicView } from '../web/rules.js';
 setLogLevel('ERROR');
 
 const SEEDS = parseInt(process.argv[2] ?? '300', 10);
@@ -72,6 +73,27 @@ for (const level of ['low', 'mid', 'high']) {
     if (!same(r)) differs++;
   }
   ok(differs > 0, 'control: a public change (bluff place) does change the AI moves');
+}
+// D. publicView: what a 중·상 brain may learn from each event (web/rules.js v1.26.0)
+{
+  const H = { why: 'cheat', stuck: true, card: 2, temp: true, real: 1, shown: 0 };
+  const all = ['round_start', 'reveal', 'swap', 'mark', 'alarm', 'expose', 'reset', 'sticker', 'dial', 'oneshot_use', 'block', 'bluff_limit',
+    'magnify', 'round_end', 'detector', 'pick', 'cheat', 'swap_set', 'mark_unseen', 'magnify_hit', 'phase', 'judge_ask'];
+  for (const type of all) for (const seat of [0, 1]) {
+    const pv = publicView({ type, seat: 0, by: 0, spot: 3, chosen: [1, 2], cards: [0, 1], result: 1, hp: [3, 4], cheated: true, ...H }, seat);
+    if (!pv) continue;
+    for (const k of Object.keys(H)) ok(!(k in pv) || (type === 'reveal' && false), `publicView(${type}) hides ${k}`);
+  }
+  for (const type of ['pick', 'cheat', 'swap_set', 'mark_unseen', 'magnify_hit']) ok(publicView({ type, seat: 0 }, 1) === null && publicView({ type, seat: 0 }, 0) === null, `publicView(${type}) = nothing`);
+  ok(publicView({ type: 'detector', by: 0, cheated: true }, 1) === null && publicView({ type: 'detector', by: 0, cheated: true }, 0)?.cheated === true, 'detector reading only for the judge');
+  ok(publicView({ type: 'sticker', seat: 0, spot: 4 }, 1).spot === undefined, 'sticker place hidden');
+}
+// E. 하 is the v1.24.0 AI: same moves with the v2 layer forced off (it has none) — and 중 differs (the layer is live)
+{
+  const trace = (level, off) => { const out = []; for (let i = 0; i < 60; i++) { const b = new AiBrain(level); if (off) b.v2 = null;
+    const m = new GambleMatch(ev => { if (ev.seat === 1 || ev.by === 1) out.push(project(ev)); }); m.setup(50000 + i, new AiBrain('low'), b, { spot_names: SPOTS }); m.run_auto(); } return out.join('|'); };
+  ok(trace('low', false) === trace('low', true), '하 unchanged by v1.26.0');
+  ok(trace('mid', false) !== trace('mid', true), '중 uses the v2 layer');
 }
 console.log(`ai-fairness: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
