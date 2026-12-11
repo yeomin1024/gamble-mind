@@ -48,7 +48,11 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
 // The first player cannot inspect after losing, even if the second used a cheat.
 { const m = mk(5, { p0: 0, p1: 4 }); m.brains[1] = null;
   m.pick_by(0, 0); m.act_by(1, 'cheat'); m.pick_by(1, 1);
-  ok(!m.judgeOpen[0] && m.judgeOpen[1], 'only second enters review');
+  ok(!m.judgeOpen[0] && !m.judgeOpen[1] && m.why_not(1, 'judge', 'detector') === 'cheated_this_turn', 'v1.23.0 second used a cheat → no review this turn'); }
+// v1.23.0 without a cheat of its own the second may review; the first never
+{ const m = mk(5, { p0: 0, p1: 4 }); m.brains[1] = null;
+  m.pick_by(0, 0); m.act_by(1, 'bluff', 2); m.pick_by(1, 1);
+  ok(!m.judgeOpen[0] && m.judgeOpen[1] && m.why_not(1, 'judge', 'detector') === '', 'only second enters review (딴짓 only)');
   ok(m.judge_by(0, 'spot:4').why === 'judge_second_only', 'first cannot inspect a used cheat point');
   ok(m.judge_by(0, 'detector').why === 'judge_second_only', 'first cannot use the polygraph');
   passRemaining(m);
@@ -198,7 +202,7 @@ for (const level of ['low', 'mid', 'high']) {
     m.phase = Phase.REVEALED;
     m.judgeOpen[0] = true;
     m.picked[1] = {dice: [hidden], fake: false};
-    m.cheated = hidden === 1;
+    m.cheated = false;   /* v1.23.0 cheated = the judging seat's own cheat → no review; the hidden side is the roll/sticker/1회용 */
     m.sticker = { seat: 1, spot: hidden };
     m.oneshot_spot = hidden;
     m.brains[0].decide_judge = (_rng, details) => { observations.push(details); return 'pass'; };
