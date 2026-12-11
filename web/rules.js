@@ -1,4 +1,5 @@
-// VERSION: v1.26.0 — 2026-12-11 — 중·상 AI decision layer (LEVEL_AI.v2): card by expected value + opponent habit, safe dial, 합선기 trap/defence, 탐지기 memory/belief (상), 리모컨 when my point is exposed (상); brains see only publicView(ev). 하 unchanged.
+// VERSION: v1.27.0 — 2026-12-11 — 블라인드 다이스: the AI that peeked picks a random eye above the peeked one (was always peek+1), every level
+// v1.26.0 — 2026-12-11 — 중·상 AI decision layer (LEVEL_AI.v2): card by expected value + opponent habit, safe dial, 합선기 trap/defence, 탐지기 memory/belief (상), 리모컨 when my point is exposed (상); brains see only publicView(ev). 하 unchanged.
 // v1.24.0 — 2026-12-11 — ⚠ 탐지기 · 거짓말탐지기 = the 선공 only (after the result, against the 후공); in my 후공 turn (속임수 possible) refused — replaces the v1.23.0 rule
 // v1.23.0 — 2026-12-11 — ⚠ 탐지기 · 거짓말탐지기 refused (and the judge step skipped) in a turn where the judging seat used a 속임수 (cheat / 1회용); otherwise usable as before
 // v1.22.0 — 2026-12-08 — ⚠ remote: the cheat object may be chosen, a found cheat stays found · ⚠ dial again 3 turns after a use · ⚠ 딴짓 3 per turn
@@ -80,7 +81,10 @@ export const DICE = {
   make(eye, fake = false) { return { dice: [eye], fake }; },
   isEye(eye) { return Number.isInteger(eye) && eye >= 1 && eye <= 6; },
   label(v) { return v?.dice ? String(v.dice[0]) : '-'; },
-  winningChoice(v) { return Math.min(6, v.dice[0] + 1); },
+  winningChoice(v) { return Math.min(6, v.dice[0] + 1); },   // the smallest eye that wins (the demo scene in play.js uses it)
+  // v1.27.0 (user "엿본 눈+1만 하지말고 랜덤으로 상대보다 높은 수가 나오도록"): any eye above the peeked one, at random
+  //   (peek 6 → 6, a draw is the best left); r = a uniform draw in [0, 1)
+  randomWinningChoice(v, r) { const lo = Math.min(6, v.dice[0] + 1); return lo + Math.min(6 - lo, Math.floor(r * (7 - lo))); },
 };
 
 export const RULES = {
@@ -970,7 +974,11 @@ export class GambleMatch {
     }
     if (this.t < plan.at) return;
     const peek = this.ownPeek[seat];
-    if (this.dice) this.pick_by(seat, peek === undefined ? 'roll' : DICE.winningChoice(peek));
+    if (this.dice) {
+      const eye = peek === undefined ? 'roll' : DICE.randomWinningChoice(peek, rng.randf());
+      if (peek !== undefined) L('AI', { seat, level: brain.level, dice_peek: peek.dice[0], dice_choice: eye, rule: 'random above the peek (was peek+1)' }, 'DEBUG');
+      this.pick_by(seat, eye);
+    }
     else {
       const card = pickCard(peek);
       if (v2 && peek !== undefined) L('AI', { seat, level: brain.level, peek: CARD_NAMES[peek], distrust: !!plan.distrust, trap_chance: +brain.trapChance(this.hp.some(hp => hp <= 2)).toFixed(2), card: CARD_NAMES[card] }, 'DEBUG');
