@@ -1,4 +1,7 @@
-// VERSION: v1.24.0 — 2026-12-11 — 탐지기·거짓말탐지기 refusal in my 후공 turn (judge_first_only)
+// VERSION: v1.28.0 — 2026-12-11 — LED text wrapped at word boundaries (balanced lines, capped font) · an invisible hover pad per
+//   item (the tooltip no longer misses between an item's parts) · the pointer info shows over the peeked card too · shock: the
+//   sparks, a bright flash and the cut to black start together, the scream is cut short · taser / magnifier texts (rules v1.28.0)
+// v1.24.0 — 2026-12-11 — 탐지기·거짓말탐지기 refusal in my 후공 turn (judge_first_only)
 // v1.22.0 — 2026-12-08 — ⚠ remote: the cheat object can be chosen, only the chosen objects sink and come back, the red X marks stay ·
 //   opponent detector = the same scene as mine · a stickered object shows its sticker to the detector user, then it goes back ·
 //   the standing magnifier gets the in-use yellow outline on a lens + handle silhouette (was its own blinking plane) · ⚠ dial again
@@ -248,6 +251,7 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
   const items = [];      // { slot, seat, prop, skill, meshes, gone }
   const cells = [];      // { slot, seat, spot (-1 = empty cell), meshes, hit, mark, bang, memo, know }
   const hitList = [], hitInfo = new Map();
+  let itemPads = 0;   // v1.28.0 hover pads (logged with the map)
   for (const s of W.slots) {
     const seat = seatOf(s.owner);
     const ms = meshesOf(s.id + '_').filter(m => !/_paint_\d/.test(m.name));
@@ -320,6 +324,15 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
       if (seat === 1 && it.skill === 'oneshot') for (const mesh of ms) mesh.visible = false;
       items.push(it);
       for (const m of ms) { hitList.push(m); hitInfo.set(m, { kind: 'item', item: it }); }
+      // v1.28.0 (user "아이템 호버 시 설명 안뜨는 부분 있는거 같은데 수정해"): only the item's own meshes took the pointer, so the gaps
+      //   between its parts (합선기 leads and clips, the taser's grip, the flat remote / sticker edges) showed no description. An
+      //   invisible pad over the slot footprint, as tall as the item (+1 cm), takes the hover too; under() skips it while the item is
+      //   gone or hidden (the opponent's 1회용 장치)
+      if (ms.length) { const ob = new THREE.Box3(); for (const m of ms) ob.expandByObject(m); const base = s.base_y ?? top;
+        const ph = THREE.MathUtils.clamp(ob.max.y - base + 0.01, 0.02, 0.12), pw = s.size[0] * 0.92, pd = s.size[2] * 0.92;
+        it.pad = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, pd), new THREE.MeshBasicMaterial({ visible: false }));
+        it.pad.position.set(s.position[0], base + ph / 2, s.position[2]); it.pad.name = s.id + '_hover_pad'; table.add(it.pad);
+        hitList.push(it.pad); hitInfo.set(it.pad, { kind: 'item', item: it, pad: true }); itemPads++; }
     }
   }
   const chalkCounts = Array.from({ length: RULES.MAX_EXPOSE + 1 }, (_, n) => {
@@ -636,11 +649,30 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
       return badge;
     });
     const TONE = { good: '#a9f4af', bad: '#ff8b83', warn: '#ffca70', info: '#ded7be' };
-    const wrap = (text, font, maxW, lines) => { lx.font = font; const out = []; let line = '';
-      for (const ch of [...String(text || '')]) {
-        if (ch === '\n') { out.push(line); line = ''; if (out.length === lines) break; continue; }
-        const t2 = line + ch; if (lx.measureText(t2).width > maxW && line) { out.push(line); line = ch.trimStart(); if (out.length === lines) break; } else line = t2; }
-      if (out.length < lines && line) out.push(line); if (out.length === lines && lx.measureText(out[lines - 1]).width > maxW - 4) out[lines - 1] = out[lines - 1].slice(0, -1) + '…'; return out; };
+    // v1.28.0 (user "전광판 설명 문장을 어색하지 않게 적당히 줄바꿈하고 글씨 크기 조절해"): lines break between words (a word is cut
+    //   only when it alone is wider than the board), each paragraph's lines are balanced (the narrowest width that keeps the same
+    //   line count — no one-word last line), and the description may start each sentence on its own line when that still fits.
+    //   Was: a break after any character (words split in the middle). Returns the lines; .overflow = the text did not all fit.
+    const wrapPara = (para, maxW) => {
+      const out = []; let line = '';
+      const pieces = (wd) => { if (lx.measureText(wd).width <= maxW) return [wd]; const parts = []; let c = '';
+        for (const ch of [...wd]) { if (c && lx.measureText(c + ch).width > maxW) { parts.push(c); c = ch; } else c += ch; } if (c) parts.push(c); return parts; };
+      for (const w0 of para.split(/ +/).filter(Boolean)) for (const wd of pieces(w0)) {
+        const t = line ? line + ' ' + wd : wd;
+        if (line && lx.measureText(t).width > maxW) { out.push(line); line = wd; } else line = t;
+      }
+      out.push(line); return out;
+    };
+    const balanced = (para, maxW) => { const base = wrapPara(para, maxW); if (base.length < 2) return base;
+      let lo = maxW * 0.45, hi = maxW; for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; if (wrapPara(para, mid).length <= base.length) hi = mid; else lo = mid; }
+      return wrapPara(para, hi); };
+    const wrap = (text, font, maxW, lines, opt = {}) => { lx.font = font;
+      let paras = String(text || '').split('\n').map(q => q.trim());
+      if (opt.sentences) paras = paras.flatMap(q => q.split(/(?<=[.!?])\s+/));
+      const all = paras.flatMap(q => balanced(q, maxW)), res = all.slice(0, lines);
+      res.overflow = all.length > lines;
+      if (res.overflow) { let l = res[lines - 1]; while (l && lx.measureText(l + '…').width > maxW) l = l.slice(0, -1); res[lines - 1] = l + '…'; }
+      return res; };
     // v1.21.0 the lower part: text rows (prompt · reasons · peek · latest result) over a row of buttons
     function drawUi(M, RW, y0) {
       const U = Math.min(ROWS, COLS * 0.5), yEnd = ROWS - 2;
@@ -694,7 +726,8 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
     }
     let uiFit = null;
     // v1.21.0 choice buttons on the board win over the pointer explanation (the mouse is often still on the item just clicked)
-    const showInfo = () => !!info && !ui.buttons.length && !ui.peek && !ui.hideAction && !/^(win|lose|draw|result)$/.test(cur.state);
+    // v1.28.0 the peeked card no longer hides the pointer info (it comes back as soon as the pointer leaves the thing)
+    const showInfo = () => !!info && !ui.buttons.length && !ui.hideAction && !/^(win|lose|draw|result)$/.test(cur.state);
     function draw() {   // v1.19.0 tall board: turn + what to do on top, a rule, then what the pointer is on (title + up to 4 lines)
       // v1.20.0 (user "전광판이 설명 표시할 때는 전광판 전체 쓰도록 해"): while the pointer is on something the WHOLE board is the
       //   explanation (title + rule + body, the body font the largest that fits all of it); otherwise the turn display as before
@@ -706,18 +739,22 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
       if (showInfo()) {
         const hasDescription = !!info.body;
         lx.fillStyle = infoCol;
-        lx.font = `900 ${Math.round(U * 0.2)}px sans-serif`; lx.fillText(info.title, COLS / 2, ROWS * (hasDescription ? 0.13 : 0.5), RW);
+        lx.font = `900 ${Math.round(U * (hasDescription ? 0.16 : 0.2))}px sans-serif`; lx.fillText(info.title, COLS / 2, ROWS * (hasDescription ? 0.13 : 0.5), RW);   // v1.28.0 title 0.20 → 0.16 U over a body
         if (hasDescription) lx.fillRect(M, Math.round(ROWS * 0.255), COLS - 2 * M, 1);
         const y0 = ROWS * 0.29, avail = ROWS - y0 - 3, text = String(info.body || '');
         let pick = null;
-        for (let f = 0.2; f >= 0.075; f -= 0.0025) {   // fine steps: the largest body font that takes ALL the text
-          const fp = Math.round(U * f), lh = fp * 1.22, n = Math.max(1, Math.floor(avail / lh)), body = wrap(text, `600 ${fp}px sans-serif`, RW, n);
-          pick = { fp, lh, body }; if (body.join('').replace(/\s+/g, '').length >= text.replace(/\s+/g, '').length) break;   // all of it fits
+        // v1.28.0 the body font is capped at 0.14 U (was 0.20 U — a short text filled the board in huge letters while a long one
+        //   was small): the largest size up to the cap that takes ALL the text, a sentence per line first, then run-on
+        for (let f = 0.14; f >= 0.07; f -= 0.0025) {
+          const fp = Math.round(U * f), lh = fp * 1.3, n = Math.max(1, Math.floor(avail / lh)), font = `600 ${fp}px sans-serif`;
+          let body = wrap(text, font, RW, n, { sentences: true });
+          if (body.overflow) body = wrap(text, font, RW, n);
+          pick = { fp, lh, body }; if (!body.overflow) break;   // all of it fits
         }
         lx.textAlign = 'left'; lx.font = `600 ${pick.fp}px sans-serif`;
         const yc = y0 + Math.max(0, (avail - pick.lh * pick.body.length) / 2);   // the block centred in the space under the title
         pick.body.forEach((ln, k) => lx.fillText(ln, M, yc + pick.lh * (k + 0.5), RW));
-        infoFit = { font_px: pick.fp, lines: pick.body.length };
+        infoFit = { font_px: pick.fp, lines: pick.body.length, wrap: 'words, balanced', fits: !pick.body.overflow };
       } else {
         const result = /^(win|lose|draw)$/.test(cur.state);   // v1.21.0 WIN / LOSE / DRAW after both cards are face up
         const k = ui.buttons.length > 0 ? 0.72 : 1;   // a choice on the board: the turn lines shrink to give it room
@@ -888,7 +925,7 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
   const dialFrame = (() => { const bb = new THREE.Box3(); for (const o of dialMeshes) bb.expandByObject(o); const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
     const lc = table.worldToLocal(c.clone()); return makeFrame({ id: 'stake_dial', position: [lc.x, 0, lc.z] }, table.worldToLocal(new THREE.Vector3(0, bb.min.y, 0)).y + 0.002, sz.x + 0.05, sz.z + 0.05); })();
   for (const n of ['stock_screen', 'life_screen']) for (const m of meshesOf(n)) { hitList.push(m); hitInfo.set(m, { kind: n }); }
-  log('GAME', { step: 'map', bang_at: 'object front centre (v1.17.0)', notebook_cover: notebookTinted ? 'marbled (' + notebookTinted + ')' : 'not found', dial_meshes: dialMeshes.length, item_outline_meshes_hidden: itemOutlinesHidden, flash_frames: frames.length, engraving: 'my point only', items: items.length, cells: cells.length, spots: spotNames.join('/'), card_meshes: racks.map(r => r.cards.flat().length).join('/'), hit_meshes: hitList.length });
+  log('GAME', { step: 'map', bang_at: 'object front centre (v1.17.0)', notebook_cover: notebookTinted ? 'marbled (' + notebookTinted + ')' : 'not found', dial_meshes: dialMeshes.length, item_outline_meshes_hidden: itemOutlinesHidden, flash_frames: frames.length, item_hover_pads: itemPads, engraving: 'my point only', items: items.length, cells: cells.length, spots: spotNames.join('/'), card_meshes: racks.map(r => r.cards.flat().length).join('/'), hit_meshes: hitList.length });
 
   // ---------- small timeline (the engine waits while anything here runs) ----------
   let now = 0; const tweens = [], timers = [];
@@ -915,8 +952,9 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
     const voice = useAlternatePain[seat] ? 'pain_alt' : me ? 'scream_me' : 'scream_op';
     useAlternatePain[seat] = !useAlternatePain[seat];
     S(sound);
-    S(voice, { delay: me ? 0.05 : 0.06, pan: me ? 0 : 0.08 });
+    S(voice, { delay: me ? 0.05 : 0.06, pan: me ? 0 : 0.08, dur: SCREAM_S });   // v1.28.0 the scream is cut short (shock sound as before)
   }
+  const SCREAM_S = 0.32;   // v1.28.0 (user "비명은 짧게"): scream_me 1.10 s · scream_op 0.47 s · pain_alt 0.33 s → at most 0.32 s with a fade
   let alarmSnd = null;
   function ringAlarm(seat, active) {
     alarmSnd?.stop();
@@ -1904,7 +1942,7 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
           const me = ev.seat === 0;
           const txt = {
             block: me ? '이번 턴 상대의 속임수 사용 차단' : '이번 턴 내 속임수 사용 차단',
-            bluff_limit: me ? '상대의 다음 턴 의심 행동·아이템 사용 2회로 제한' : '이번 턴 의심 행동·아이템 사용 2회로 제한',
+            bluff_limit: me ? '상대의 다음 턴: 아이템 금지, 의심 행동 2번까지' : '이번 턴: 아이템 금지, 의심 행동 2번까지',   // v1.28.0
             magnify: me ? `상대 ${SN(ev.spot)} 감시` : `내 ${SN(ev.spot)} 감시 중`,
           }[skill];
           if (txt) N(txt, me ? 'good' : 'warn');
@@ -2049,7 +2087,7 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
         if (!m.is_over()) m.next();
       }); break;
       case 'refill': enqueue(async () => { syncScreens(); }); break;
-      case 'bluff_limit_end': enqueue(async () => { N(ev.seat === 0 ? '내 의심 행동·아이템 제한 해제' : '상대 의심 행동·아이템 제한 해제'); }); break;
+      case 'bluff_limit_end': enqueue(async () => { N(ev.seat === 0 ? '내 테이저건 제한 해제' : '상대 테이저건 제한 해제'); }); break;
       case 'match_end': enqueue(async () => { setFlow('seat', 'match end'); await collapse(ev.hp);   /* v1.15.0 HP 0 → the loser falls */
         if (ev.winner === 0 && ev.hp[1] <= 0) { led('win', 'WIN', '상대 쓰러짐'); await winEnding(ev); return; }   /* v1.21.0 HP 0 win → the ending, it ends with hud.over */
         led('idle', '경기 끝', ev.winner === 0 ? '승리' : ev.winner === 1 ? '패배' : '무승부'); await sleep(0.6); hud.over(ev.winner === 0 ? '승리' : ev.winner === 1 ? '패배' : '무승부', `내 목숨은 ${ev.hp[0]}, 상대 목숨은 ${ev.hp[1]}입니다`); }); break;
@@ -2123,13 +2161,20 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
     } else if (H) { log('GAME', { step: 'helmet', seat: loser, action: 'lower', hits }); await tween(0.8, k => H.set(k), k => k * k); H.thud?.(); }
     if (me) shake = Math.max(shake, 0.25);
     await sleep(me ? 0.45 : 0.5);
+    // v1.28.0 (user "상대,나 전기충격 시 전기 충격 이펙트가 보이는 순간과 동시에 빛나면서 검은화면 되는걸로(비명은 짧게 충격기 소리는
+    //   동일하게, 그 이후는 동일하게)"): the sparks, the shock sound, a bright white-blue flash and the room light flaring all start on
+    //   the SAME frame, held for SHOCK_FLARE_S, then the hard cut to black (both seats). Was: sparks + black on the same frame (the
+    //   sparks were never seen) and no flash at all for the opponent. The scream is cut short (playShock); the hits after it unchanged.
+    const SHOCK_FLARE_S = 0.14, t0 = now;
     if (H) H.crackle(true);
     playShock(loser);
     if (!me) { FACE?.setExpr({ pain: 1, dread: 0.4 }, 9); OP?.jolt?.(1.2 + dmg * 0.35); }
+    flash = 1; setDark(2.4);
+    await sleep(SHOCK_FLARE_S);
     // the hit: a hard cut to black
-    black(1); flash = me ? 0.4 : 0; await sleep(me ? 0.12 : 0.28);
+    setDark(1); black(1); flash = me ? 0.4 : 0; await sleep(me ? 0.12 : 0.28);
     if (!me) black(0);
-    log('GAME', { step: 'shock_blackout', seat: me ? 'me' : 'opponent', cut_s: me ? 0.12 : 0.28 });
+    log('GAME', { step: 'shock_blackout', seat: me ? 'me' : 'opponent', sparks_flash_together: true, flare_s: SHOCK_FLARE_S, black_after_s: +(now - t0).toFixed(2), cut_s: me ? 0.12 : 0.28, was: 'sparks + black on one frame, no flash (opponent)' });
     for (let i = 0; i < hits; i++) {   // each hit: a flicker of light + (me) a white-blue flash and a shake
       if (me) { black(0.25 + Math.random() * 0.25, 0.4, 1.5); flash = 0.85; shake = Math.max(shake, 0.6 + dmg * 0.1); }
       await tween(0.05, k => setDark(1 - k * (me ? 0.25 : 0.6))); await tween(0.09, k => setDark(0.4 + k * 0.6));
@@ -2235,7 +2280,9 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, cam);
-    const vis = hitList.filter(o => { if (hitInfo.get(o)?.item?.stand) return false; for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; });   // v1.9.0 a standing magnifier never takes the click (it stands in front of the cells)
+    const vis = hitList.filter(o => { const hi = hitInfo.get(o); if (hi?.item?.stand) return false;
+      if (hi?.pad && (hi.item.gone || !hi.item.meshes.some(q => { for (let p = q; p; p = p.parent) if (!p.visible) return false; return true; }))) return false;   // v1.28.0 a pad only while its item shows
+      for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; });   // v1.9.0 a standing magnifier never takes the click (it stands in front of the cells)
     const scr = turnLed?.screen; if (scr) vis.push(scr);   // v1.21.0 the LED board's buttons are clicked on the board itself
     const hit = ray.intersectObjects(vis, false)[0];
     if (hit && hit.object === scr) return { kind: 'led', uv: hit.uv };
@@ -2312,7 +2359,8 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
     if (h.kind === 'cell' && h.cell.spot >= 0) {
       const c = h.cell, name = SN(c.spot);
       if (c.seat === 1) return { title: `상대의 ${name}`, body: `메모: ${MEMO_KO[c.memo]}` };
-      return { title: `내 ${name}`, body: m.point[0] === c.spot ? '클릭하면 상대 결과를 엿본다.' : '클릭하면 의심 행동을 선택한다.' };
+      const w = intent(h)?.w;   // v1.28.0 why a click would be refused now (e.g. the magnifier watches my cheat object)
+      return { title: `내 ${name}`, body: m.point[0] === c.spot ? '클릭하면 상대 결과를 엿본다.' : '클릭하면 의심 행동을 선택한다.', foot: w && w !== 'not_your_turn' ? why(w) : '' };
     }
     if (h.kind === 'cup') return { title: h.seat === 0 ? '내 주사위 통' : '상대의 주사위 통', body: '주사위 하나를 굴린다. 눈이 높은 쪽이 이긴다.' };
     if (h.kind === 'dial') {
@@ -2522,7 +2570,10 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
       u.buttons = [{ id: 'pass', label: '넘어가기', on: true }];
     } else if (m.actor() === 0 && m.second === 0 && m.picked[0] === -1) {
       u.prompt = `남은 의심 행동 ${m.bluffs_room(0)}회`;
-      if (m.no_bluff[0]) u.sub = `돋보기 감시 대상: 내 ${SN(m.no_bluff[0].spot)}`;
+      const subs = [];
+      if (m.no_bluff[0]) subs.push(`돋보기 감시: 내 ${SN(m.no_bluff[0].spot)} (속임수·의심 행동 불가)`);   // v1.28.0 속임수 too
+      if (m.bluff_limit[0]) subs.push('테이저건: 아이템 사용 금지');   // v1.28.0
+      if (subs.length) u.sub = subs.join('\n');
     }
     return u;
   }

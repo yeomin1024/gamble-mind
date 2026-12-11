@@ -1,3 +1,4 @@
+// VERSION: v1.28.0 — 2026-12-11 — play(name, { dur }) plays only the first `dur` seconds with a short fade (the shortened scream)
 // The edited recordings carry their own peak levels. The alarm includes silence to make a two-second loop.
 export const SFX_NAMES = [
   'door_open', 'door_close', 'step', 'card', 'win', 'lose', 'scream_op', 'scream_me',
@@ -77,10 +78,10 @@ export function makeSfx(log, { base = 'assets/sfx/' } = {}) {
       if (ctx) master.gain.value = Number(on);
       if (on) onGesture();
     },
-    play(name, { delay = 0, pan = 0 } = {}) {
+    play(name, { delay = 0, pan = 0, dur = 0 } = {}) {
       if (!SFX_NAMES.includes(name)) return null;
       played++;
-      log('SFX', { step: 'play', name, n: played }, name === 'step' ? 'DEBUG' : 'INFO');
+      log('SFX', { step: 'play', name, n: played, ...(dur ? { dur_s: dur } : {}) }, name === 'step' ? 'DEBUG' : 'INFO');
       if (!unlock()) return null;
 
       const id = name === 'step' ? steps[nextStep++ % steps.length] : (aliases[name] ?? name);
@@ -109,7 +110,13 @@ export function makeSfx(log, { base = 'assets/sfx/' } = {}) {
           panner?.disconnect();
           source = null;
         };
-        source.start(Math.max(requestedAt, ctx.currentTime));
+        const at = Math.max(requestedAt, ctx.currentTime);
+        if (dur > 0 && dur < buffer.duration) {   // v1.28.0 cut: hold, then a 60 ms fade, then stop
+          const fade = Math.min(0.06, dur / 3);
+          level.gain.setValueAtTime(level.gain.value, at + dur - fade);
+          level.gain.linearRampToValueAtTime(0, at + dur);
+          source.start(at, 0, dur + 0.01);
+        } else source.start(at);
       });
 
       return {

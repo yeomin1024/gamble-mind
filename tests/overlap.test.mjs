@@ -1,3 +1,4 @@
+// VERSION: v1.28.0 — 2026-12-11 — taser check follows the v1.28.0 rule (items refused, only 의심 행동 counted); the judge checks are still the pre-v1.24 rule (stale, see HANDOFF)
 // VERSION: v1.13.0 — 2026-12-07 — item-effect overlap audit (user 2026-12-07 "이런 아이템 효과들이 겹칠 경우의 수를 모두 계산해서
 //   버그 확인하고 있으면 수정해"): every combination of the first player's items (전파차단기 · 테이저건 · 합선기 · 돋보기 at the point /
 //   elsewhere) × a running taser on either seat (0 / 1 / 2 actions already used) × a found point × every second-player sequence of up
@@ -80,7 +81,8 @@ function play(mode, F, pre, firstOps, secOps, judge) {
       if (r.ok && name === 'reset') ck(m.events.filter(e => e.type === 'reset').at(-1).chosen.every(spot => !m.resetIssue(s, spot)), 'remote only resets eligible objects', combo);
       if (r.ok && alarm) ck(m.marks.length === before.marks && !m.alarm && m.left.attention[s] === before.alarmUses - 1, 'alarm conceals exactly one action and ends', combo);
       if (r.ok && name === 'cheat') ck(m.marks.includes(m.point[s]), 'a plain cheat marks the point', combo);
-      if (r.ok && m.bluff_limit[s]) ck(taserS() === before.used + (alarm ? 2 : 1), 'taser counts the item and the action', combo, name);
+      // v1.28.0 ⚠ taser: no item goes through (alarm · 1회용 · sticker · remote), only 의심 행동 is counted, the plain 속임수 is free
+      if (r.ok && m.bluff_limit[s]) ck(!alarm && !name.startsWith('oneshot') && name !== 'sticker' && name !== 'reset' && taserS() === before.used + (name === 'bluff' || name.startsWith('bluff') ? 1 : 0), 'taser: items refused, only 의심 행동 counted', combo, name);
     }
     // 돋보기: a mark on the watched place tells real vs 딴짓 (the second's marks only)
     if (m.magnify) { const sp = m.magnify.spot, by = m.mark_by[sp];

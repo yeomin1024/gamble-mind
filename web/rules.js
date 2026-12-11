@@ -1,4 +1,6 @@
-// VERSION: v1.27.0 — 2026-12-11 — 블라인드 다이스: the AI that peeked picks a random eye above the peeked one (was always peek+1), every level
+// VERSION: v1.28.0 — 2026-12-11 — ⚠ item uses: 경보 스위치 1 · 합선기 2 · 테이저건 1 · ⚠ 테이저건 = no items + at most 2 의심 행동
+//   in the target's next turn · ⚠ 돋보기 on the cheat object: no 속임수 there either (cheat / alarm cheat / 1회용 at that object)
+// v1.27.0 — 2026-12-11 — 블라인드 다이스: the AI that peeked picks a random eye above the peeked one (was always peek+1), every level
 // v1.26.0 — 2026-12-11 — 중·상 AI decision layer (LEVEL_AI.v2): card by expected value + opponent habit, safe dial, 합선기 trap/defence, 탐지기 memory/belief (상), 리모컨 when my point is exposed (상); brains see only publicView(ev). 하 unchanged.
 // v1.24.0 — 2026-12-11 — ⚠ 탐지기 · 거짓말탐지기 = the 선공 only (after the result, against the 후공); in my 후공 turn (속임수 possible) refused — replaces the v1.23.0 rule
 // v1.23.0 — 2026-12-11 — ⚠ 탐지기 · 거짓말탐지기 refused (and the judge step skipped) in a turn where the judging seat used a 속임수 (cheat / 1회용); otherwise usable as before
@@ -94,10 +96,14 @@ export const RULES = {
   MAX_MARKS: 4, MAX_BLUFFS: 3, DIAL_COOLDOWN: 2, BLUFF_LIMIT_TURNS: 1,   // v1.22.0 ⚠ 딴짓 3 per turn (+ the cheat mark = 4 marks) · dial again 3 turns after a use
   BLUFF_LIMIT_ALLOWED: 2,
   MAGNIFY_NO_BLUFF_TURNS: 1, RESET_MAX: 2,
-  ITEM_USES: { expose: 3, magnify: 1, bluff_limit: 2, attention: 2 },
-    // v1.11.0 taser: 2 turns, 2 actions in total (was 3 turns, 2 딴짓)
+  // v1.28.0 ⚠ (user "경보기 1번, 합선기 2번, 테이저건 1번으로 수정해"): attention 2 → 1 · swap 1 → 2 · bluff_limit 2 → 1
+  ITEM_USES: { expose: 3, magnify: 1, bluff_limit: 1, attention: 1, swap: 2 },
+  // v1.28.0 ⚠ (user "테이저건은 아이템 사용금지, 의심행동 2번까지 제한으로 변경해"): in the target's next turn every item is refused
+  //   ('taser_no_items') and 의심 행동 stops at BLUFF_LIMIT_ALLOWED (2, 'taser_limited'). The plain 속임수 (not an item), the dial
+  //   and judging stay free. Was (v1.11.0): 속임수 · 딴짓 · item uses together at most 2.
+  TASER_ITEMS: ['attention', 'oneshot', 'block', 'bluff_limit', 'swap', 'magnify', 'reset', 'sticker'],
   // v1.11.0 actions the taser limit counts (속임수 · 딴짓 · item uses); 'dial', 'pick', judge 'pass' and turning the alarm off are free
-  TASER_COUNTS: ['cheat', 'attention', 'oneshot', 'bluff', 'block', 'bluff_limit', 'swap', 'magnify', 'reset', 'sticker'], DIAL: [1, 2], CAP: 80,   // v1.13.0 judge (detector / expose) not counted
+  TASER_COUNTS: ['bluff'], DIAL: [1, 2], CAP: 80,   // v1.28.0 only 의심 행동 is counted (was every 속임수 · 딴짓 · item use)
   LEVELS: { low: '하', mid: '중', high: '상' },
   // Item timing: first or second before picking, or second after the result.
   ONCE: { attention: 'second', oneshot: 'second', reset: 'second', sticker: 'second', block: 'first', bluff_limit: 'first', swap: 'first', magnify: 'first', detector: 'judge', expose: 'judge' },
@@ -453,7 +459,8 @@ export class GambleMatch {
     if (w) return w;
     if (this.used_items[seat]?.has(action)) return 'used_this_turn';
     if (!this.bluff_limit[seat]) return '';
-    const k = this._taser_kind(action, arg);   // v1.11.0 taser: 2 actions in total while it lasts
+    if (RULES.TASER_ITEMS.includes(action)) return 'taser_no_items';   // v1.28.0 ⚠ no item at all under the taser
+    const k = this._taser_kind(action, arg);   // v1.28.0 only 의심 행동 counts, at most 2
     if (k && this.bluff_limit[seat].used >= RULES.BLUFF_LIMIT_ALLOWED) return 'taser_limited';
     return '';
   }
@@ -504,6 +511,9 @@ export class GambleMatch {
         if (action !== 'bluff' && action !== 'attention' && this.cheated) return 'done';
         if (action !== 'bluff' && action !== 'attention' && this.blocked) return 'blocked';   // web v0.22: 1회용도 막기에 걸림
         if (this.point_found[seat] && action === 'cheat') return 'point_found';   // oneshot: not
+        // v1.28.0 ⚠ (user "속임수 물건에 돋보기 썻는데 왜 속임수 가능한 것 같지? 의심행동 불가인데?"): the watched object takes no 속임수
+        //   either — was only 딴짓 refused there, so a magnifier on the cheat object still let the cheat (and the alarm cheat) through
+        if (action === 'cheat' && this.no_bluff[seat] && this.no_bluff[seat].spot === this.point[seat]) return 'magnified_no_cheat';
         if ((action === 'attention' || action === 'oneshot') && this.left[action][seat] <= 0) return 'no_uses';
         if (action === 'attention' && this.alarm) return 'done';
         if (action !== 'attention' && this.bluffs_done >= RULES.MAX_BLUFFS) return 'bluff_limited';
@@ -512,6 +522,7 @@ export class GambleMatch {
           if (arg === undefined) return this._oneshot_targets(seat).length ? '' : 'bad_spot';
           if (!(Number.isInteger(arg) && arg >= 0 && arg < this.spots)) return 'bad_spot';
           if (arg === this.point[seat]) return 'point_here';
+          if (this.no_bluff[seat]?.spot === arg) return 'magnified_no_cheat';   // v1.28.0 the watched object
           if (this.revealed_spots[seat].has(arg)) return 'bad_spot';
           if (this.marks.includes(arg) || this.bluffed_spots.has(arg)) return 'done';
           return '';
@@ -582,6 +593,7 @@ export class GambleMatch {
 
   _oneshot_targets(seat) {
     return Array.from({ length: this.spots }, (_, spot) => spot).filter(spot => spot !== this.point[seat]
+      && this.no_bluff[seat]?.spot !== spot   // v1.28.0 not the object the opponent's magnifier watches
       && !this.marks.includes(spot) && !this.bluffed_spots.has(spot) && !this.revealed_spots[seat].has(spot));
   }
 
@@ -629,9 +641,7 @@ export class GambleMatch {
     const useIssue = this.why_not(seat, 'attention');
     if (useIssue) return useIssue;
     if (!['cheat', 'bluff', 'oneshot'].includes(action)) return 'choose_alarm_action';
-    const limit = this.bluff_limit[seat];
-    if (limit && limit.used + 2 > RULES.BLUFF_LIMIT_ALLOWED) return 'taser_limited';
-    return this.why_not(seat, action, spot);
+    return this.why_not(seat, action, spot);   // v1.28.0 the alarm is an item: refused under the taser by why_not ('taser_no_items')
   }
 
   alarm_by(seat, action, spot) {
@@ -661,7 +671,7 @@ export class GambleMatch {
       }
       case 'block': this.left.block[seat] -= 1; this.blocked = true; L('TOOL', { seat, kind, item: 'signal_blocker' }); this._emit({ type: 'block', seat }); return { ok: true };
       case 'bluff_limit': this.left.bluff_limit[seat] -= 1; this.bluff_limit[1 - seat] = { turns: 1, used: 0 };   // v1.11.0 turn 1 = this round
-        L('TOOL', { seat, kind, item: 'taser', target: 1 - seat, turns: RULES.BLUFF_LIMIT_TURNS, allowed: RULES.BLUFF_LIMIT_ALLOWED }); this._emit({ type: 'bluff_limit', seat }); return { ok: true };
+        L('TOOL', { seat, kind, item: 'taser', target: 1 - seat, turns: RULES.BLUFF_LIMIT_TURNS, items: 'banned', bluffs_allowed: RULES.BLUFF_LIMIT_ALLOWED, left: this.left.bluff_limit[seat], was: '2 actions of any kind' }); this._emit({ type: 'bluff_limit', seat }); return { ok: true };
       case 'reset': {
         const eligible = Array.from({ length: this.spots }, (_, spot) => spot).filter(spot => !this.resetIssue(seat, spot));
         const pool = arg?.slice() ?? [];
@@ -1096,7 +1106,8 @@ export const WHY_TEXT = {
   point_found: '속임수 위치 노출. 리모컨으로 위치를 옮기세요',
   marks_full: '이번 턴에 남길 수 있는 흔적 한도 도달',
   bluff_limited: '의심 행동 한도 도달',
-  taser_limited: '테이저건의 의심 행동·아이템 사용 한도 소진',
+  taser_limited: '테이저건: 이번 턴 의심 행동 2번 모두 사용',
+  taser_no_items: '테이저건: 이번 턴 아이템 사용 금지',
   choose_alarm_action: '경보로 가릴 행동을 고르세요',
   removed_object: '적발되어 사라진 물건',
   point_here: '내 속임수 위치',
@@ -1108,6 +1119,7 @@ export const WHY_TEXT = {
   used_this_turn: '이번 턴에 이미 사용함',
   magnified: '돋보기 감시 대상',
   magnified_no_bluff: '돋보기 감시로 이 물건의 의심 행동 불가',
+  magnified_no_cheat: '돋보기 감시로 이 물건의 속임수 불가',
   reset_bluff: '이번 턴에 의심 행동을 한 물건',
   reset_count: '리모컨에 사용할 물건을 2개 고르세요',
   already_found: '이미 드러난 속임수 위치',

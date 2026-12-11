@@ -1,3 +1,4 @@
+// VERSION: v1.28.0 — 2026-12-11 — ⚠ item uses (alarm 1 · swap 2 · taser 1) · taser = no items + 2 의심 행동 · magnifier on the cheat object stops the 속임수
 // VERSION: v1.24.0 — 2026-12-11 — judging = the 선공 only (judge_first_only); judge tests turned around
 // v1.21.0 — 2026-12-08 — ⚠ magnifier stops 딴짓 for 2 'second' turns · remote picks among ≤3 chosen objects (section 7b)
 // v1.20.0 — 2026-12-08 — ⚠ dial: max 2, once per match per player, up only (section 5)
@@ -35,17 +36,19 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
 { const m = mk(2, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK);
   const r = m.act_by(0, 'cheat'); ok(r.ok && r.card === m.picked[1], 'cheat sees first card');
   ok(m.act_by(0, 'bluff', 1).ok && m.act_by(0, 'bluff', 2).ok, 'cheat + 2 bluffs'); ok(m.bluffs_room(0) === 0 && !m.act_by(0, 'bluff', 3).ok, 'cheat plus two bluffs fills the shared budget'); }
-// The taser has two uses and limits only the target's next pick turn.
+// v1.28.0 ⚠ the taser has ONE use; in the target's next pick turn: no item at all, at most 2 의심 행동, the plain 속임수 free
 { const m = mk(3, { p0: 0, p1: 4 }); m.brains[1] = null;
-  ok(m.left.bluff_limit[0] === 2 && m.act_by(0, 'bluff_limit').ok, 'first taser use');
+  ok(m.left.bluff_limit[0] === 1 && m.act_by(0, 'bluff_limit').ok && m.left.bluff_limit[0] === 0, 'taser: one use per match');
   m.pick_by(0, 0);
-  ok(m.act_by(1, 'sticker', 1).ok && m.act_by(1, 'bluff', 2).ok, 'taser shares budget between item and bluff');
-  ok(m.why_not(1, 'bluff', 3) === 'taser_limited' && m.why_not(1, 'oneshot', 3) === 'taser_limited', 'taser refuses a third counted action');
-  ok(m.why_not(1, 'cheat') === 'taser_limited' && m.bluff_limit[1]?.used === 2, 'cheating shares the taser limit');
+  ok(['sticker', 'reset', 'oneshot', 'attention'].every(k => m.why_not(1, k) === 'taser_no_items'), 'taser bans every item (sticker · remote · 1회용 · alarm)');
+  ok(m.alarm_by(1, 'cheat').why === 'taser_no_items' && m.left.attention[1] === 1, 'taser bans the alarm route too');
+  ok(m.act_by(1, 'bluff', 1).ok && m.act_by(1, 'bluff', 2).ok && m.bluff_limit[1]?.used === 2, 'taser: two 의심 행동 allowed');
+  ok(m.why_not(1, 'bluff', 3) === 'taser_limited' && m.bluffs_room(1) === 0, 'taser: a third 의심 행동 refused');
+  ok(m.why_not(1, 'cheat') === '' && m.act_by(1, 'cheat').ok && m.bluff_limit[1]?.used === 2, 'taser: the 속임수 stays free and is not counted');
   m.pick_by(1, 2);
   ok(m.bluff_limit[1] === null && m.why_not(1, 'judge', 'detector') === 'judge_first_only' && m.judge_by(0, 'detector').ok && m.judge_by(0, 'spot:3').ok, 'taser ends at the pick; the 선공 judges');
   passRemaining(m); m.next(); m.pick_by(1, 0); m.pick_by(0, 0); passRemaining(m); m.next();
-  ok(m.act_by(0, 'bluff_limit').ok && m.left.bluff_limit[0] === 0, 'second taser use exhausts the item'); }
+  ok(m.why_not(0, 'bluff_limit') === 'no_uses', 'no second taser use'); }
 // v1.24.0 ⚠ only the 선공 judges (the 후공 turn is the one where a 속임수 is possible)
 { const m = mk(5, { p0: 0, p1: 4 }); m.brains[1] = null;
   m.pick_by(0, 0); m.act_by(1, 'cheat'); m.pick_by(1, 1);
@@ -58,18 +61,18 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
 for (const [action, spot] of [['bluff', 2], ['cheat', undefined], ['oneshot', 2]]) {
   const m = mk(6, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK);
   const at = m.events.length;
-  ok(m.alarm_by(0, action, spot).ok && m.bluffs_room(0) === 2 && m.left.attention[0] === 1, 'alarm and selected action consume one use each');
+  ok(m.left.attention[0] === 1 && m.alarm_by(0, action, spot).ok && m.bluffs_room(0) === 2 && m.left.attention[0] === 0, 'v1.28 alarm: one use per match, spent with its action');
   const events = m.events.slice(at);
   const on = events.findIndex(e => e.type === 'alarm' && e.on);
   const activity = events.findIndex(e => e.type === 'mark_unseen' && e.why === action);
   const off = events.findIndex(e => e.type === 'alarm' && !e.on);
   ok(on >= 0 && on < activity && activity < off && !m.alarm && m.marks.length === 0, 'hidden action is bracketed by the alarm');
-  ok(m.alarm_by(0, 'bluff', 4).why === 'used_this_turn', 'a second alarm in the same turn is refused');
-  ok(!m.act_by(0, 'attention', 'off').ok && m.left.attention[0] === 1, 'there is no manual switch-off');
+  ok(m.alarm_by(0, 'bluff', 4).why === 'no_uses', 'a second alarm is refused (one per match)');
+  ok(!m.act_by(0, 'attention', 'off').ok && m.left.attention[0] === 0, 'there is no manual switch-off');
 }
 { const m = mk(6, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK);
-  m.bluff_limit[0] = { used: 1, turns: 1 };
-  ok(!m.alarm_by(0, 'bluff', 2).ok && m.left.attention[0] === 2 && m.bluffs_done === 0, 'alarm and action must both fit a shared taser budget');
+  m.bluff_limit[0] = { used: 0, turns: 1 };
+  ok(m.alarm_by(0, 'bluff', 2).why === 'taser_no_items' && m.left.attention[0] === 1 && m.bluffs_done === 0, 'v1.28 no alarm under the taser');
 }
 { const m = mk(31, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK); m.act_by(0, 'bluff', 1);
   ok(m.why_not(0, 'reset', [1, 2]) === 'reset_bluff' && m.why_not(0, 'reset', [2, 3]) === '', 'remote excludes only the bluffed object'); }
@@ -114,8 +117,16 @@ for (const [action, spot] of [['bluff', 2], ['cheat', undefined], ['oneshot', 2]
   const event = m.events.find(e => e.type === 'reset');
   ok(!event.chosen.includes(2) && m.point[1] === 2 && m.point_found[1] && m.revealed_spots[1].has(2), 'AI does not restore the removed object or move a point outside its pair');
 }
-{ const m = mk(11, { humanFirst: true, p1: 3 }); const ev = []; m.act_by(0, 'magnify', 3); m.pick_by(0, 0); m.act_by(1, 'cheat'); ev.push(...m.pop_events());
-  ok(ev.some(e => e.type === 'magnify_hit' && e.real && e.spot === 3), 'magnifier: one place, real cheat seen'); }
+// v1.28.0 ⚠ (user "속임수 물건에 돋보기 썻는데 왜 속임수 가능한 것 같지?") the watched object takes no 속임수 either
+{ const m = mk(11, { humanFirst: true, p1: 3 }); m.brains[1] = null; m.act_by(0, 'magnify', 3); m.pick_by(0, 0);
+  ok(m.why_not(1, 'cheat') === 'magnified_no_cheat' && m.alarm_by(1, 'cheat').why === 'magnified_no_cheat' && !m.cheated, 'magnifier on the cheat object: no 속임수 (also via the alarm)');
+  ok(m.left.attention[1] === 1 && m.act_by(1, 'bluff', 1).ok, 'the refused alarm spends nothing; other objects still take 의심 행동'); }
+{ const m = mk(13, { humanFirst: true, p1: 3 }); m.brains[1] = null; m.act_by(0, 'magnify', 2); m.pick_by(0, 0);
+  ok(m.why_not(1, 'oneshot', 2) === 'magnified_no_cheat' && m.why_not(1, 'bluff', 2) === 'magnified_no_bluff', 'watched object: no 1회용 and no 의심 행동');
+  ok(!m._oneshot_targets(1).includes(2), 'the random 1회용 place skips the watched object');
+  ok(m.why_not(1, 'cheat') === '' && m.act_by(1, 'cheat').ok, 'a cheat object that is not watched still works'); }
+// v1.28.0 ⚠ 합선기 2 uses per match
+{ const m = mk(14, { humanFirst: true }); ok(m.left.swap[0] === 2 && m.swap_by(0, 0).ok && m.left.swap[0] === 1, 'swap: 2 uses, one spent'); }
 // 9. 블라인드 다이스
 { const m = mk(21, { humanFirst: true, mode: 'dice' });
   ok(m.why_not(0, 'pick', 0) === 'bad_arg', 'dice: only roll'); ok(m.pick_by(0, 'roll').ok, 'dice: first rolls');
