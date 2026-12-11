@@ -1,4 +1,4 @@
-// VERSION: v1.23.0 — 2026-12-11 — (no change of its own; game version follows rules.js v1.23.0)
+// VERSION: v1.24.0 — 2026-12-11 — (no change of its own; game version follows rules.js v1.23.0)
 // v1.22.0 — 2026-12-08 — (no change of its own)
 // v1.21.0 — 2026-12-08 — the wall alarm bell (alarm.js), say() for the win ending, TV static with its sound, HP edge overlay
 //   (hud.hurt), the coin lands in the winner's result cell and the view zooms on it.
@@ -69,7 +69,7 @@ import { COIN_FACES, makeCoin } from './coin.js';
 import { ITEM_INFO } from './item-text.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.23.0';
+export const VERSION = 'v1.24.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;

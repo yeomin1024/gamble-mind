@@ -1,4 +1,5 @@
-// VERSION: v1.21.0 — 2026-12-08 — ⚠ magnifier stops 딴짓 for 2 'second' turns · remote picks among ≤3 chosen objects (section 7b)
+// VERSION: v1.24.0 — 2026-12-11 — judging = the 선공 only (judge_first_only); judge tests turned around
+// v1.21.0 — 2026-12-08 — ⚠ magnifier stops 딴짓 for 2 'second' turns · remote picks among ≤3 chosen objects (section 7b)
 // v1.20.0 — 2026-12-08 — ⚠ dial: max 2, once per match per player, up only (section 5)
 // v1.15.0 — 2026-12-07 — ⚠ the alarm keeps ringing through 속임수·딴짓 (no 「!」) · 리모컨 refused after a 속임수 or 딴짓 this turn
 // v1.13.0 — 2026-12-07 — judge free under the taser · a clean-round point find does not void the round
@@ -42,21 +43,17 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
   ok(m.why_not(1, 'bluff', 3) === 'taser_limited' && m.why_not(1, 'oneshot', 3) === 'taser_limited', 'taser refuses a third counted action');
   ok(m.why_not(1, 'cheat') === 'taser_limited' && m.bluff_limit[1]?.used === 2, 'cheating shares the taser limit');
   m.pick_by(1, 2);
-  ok(m.bluff_limit[1] === null && m.judge_by(1, 'detector').ok && m.judge_by(1, 'spot:3').ok, 'taser ends at the pick and judging is available');
+  ok(m.bluff_limit[1] === null && m.why_not(1, 'judge', 'detector') === 'judge_first_only' && m.judge_by(0, 'detector').ok && m.judge_by(0, 'spot:3').ok, 'taser ends at the pick; the 선공 judges');
   passRemaining(m); m.next(); m.pick_by(1, 0); m.pick_by(0, 0); passRemaining(m); m.next();
   ok(m.act_by(0, 'bluff_limit').ok && m.left.bluff_limit[0] === 0, 'second taser use exhausts the item'); }
-// The first player cannot inspect after losing, even if the second used a cheat.
+// v1.24.0 ⚠ only the 선공 judges (the 후공 turn is the one where a 속임수 is possible)
 { const m = mk(5, { p0: 0, p1: 4 }); m.brains[1] = null;
   m.pick_by(0, 0); m.act_by(1, 'cheat'); m.pick_by(1, 1);
-  ok(!m.judgeOpen[0] && !m.judgeOpen[1] && m.why_not(1, 'judge', 'detector') === 'cheated_this_turn', 'v1.23.0 second used a cheat → no review this turn'); }
-// v1.23.0 without a cheat of its own the second may review; the first never
-{ const m = mk(5, { p0: 0, p1: 4 }); m.brains[1] = null;
-  m.pick_by(0, 0); m.act_by(1, 'bluff', 2); m.pick_by(1, 1);
-  ok(!m.judgeOpen[0] && m.judgeOpen[1] && m.why_not(1, 'judge', 'detector') === '', 'only second enters review (딴짓 only)');
-  ok(m.judge_by(0, 'spot:4').why === 'judge_second_only', 'first cannot inspect a used cheat point');
-  ok(m.judge_by(0, 'detector').why === 'judge_second_only', 'first cannot use the polygraph');
-  passRemaining(m);
-  ok(m.hp.join() === '4,5' && !m.void_next, 'first-player loss stands'); }
+  ok(m.judgeOpen[0] && !m.judgeOpen[1], 'only the first enters review');
+  ok(m.judge_by(1, 'detector').why === 'judge_first_only' && m.judge_by(1, 'spot:0').why === 'judge_first_only', 'the second (cheat turn) cannot use 탐지기 · 거짓말탐지기');
+  const r = m.judge_by(0, 'spot:4');
+  ok(r.ok && r.hit && r.void && m.void_next, 'the first finds the used cheat point after losing → round void');
+  ok(m.hp.join() === [m.cfg.hp, m.cfg.hp].join(), 'void round: no damage'); }
 // An alarm is committed with one selected action. The presentation can hold the bell until its action event finishes.
 for (const [action, spot] of [['bluff', 2], ['cheat', undefined], ['oneshot', 2]]) {
   const m = mk(6, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK);
@@ -79,18 +76,18 @@ for (const [action, spot] of [['bluff', 2], ['cheat', undefined], ['oneshot', 2]
 { const m = mk(32, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK); m.act_by(0, 'cheat');
   ok(m.why_not(0, 'reset') === 'after_cheat', 'remote must precede the cheat'); }
 // Detection consumes one use per item per turn, even with uses left in the match.
-{ const m = mk(6, { humanFirst: false, p1: 2 }); m.brains[1] = null;
-  m.pick_by(1, 0); m.pick_by(0, 2);
-  ok(m.judge_by(0, 'spot:4').ok && m.left.expose[0] === 2, 'second can inspect an unmarked object');
-  ok(m.judge_by(0, 'spot:2').why === 'used_this_turn', 'second cannot inspect another object on this turn');
+{ const m = mk(6, { humanFirst: true, p1: 2 }); m.brains[1] = null;
+  m.pick_by(0, 2); m.pick_by(1, 0);
+  ok(m.judge_by(0, 'spot:4').ok && m.left.expose[0] === 2, 'first can inspect an unmarked object');
+  ok(m.judge_by(0, 'spot:2').why === 'used_this_turn', 'first cannot inspect another object on this turn');
   ok(m.judge_by(0, 'detector').ok, 'different inspection item is still available');
   ok(!m.ask && !m.void_next, 'review ends after both available items are used');
-  m.next(); m.pick_by(0, 0); m.pick_by(1, 2); passRemaining(m); m.next();
-  m.pick_by(1, 0); m.pick_by(0, 2);
+  m.next(); m.pick_by(1, 2); m.pick_by(0, 0); passRemaining(m); m.next();
+  m.pick_by(0, 2); m.pick_by(1, 0);
   const hit = m.judge_by(0, 'spot:2');
   ok(hit.ok && hit.hit && !hit.void && m.point_found[1], 'next turn allows another scan and a clean-round hit leaves the result intact');
-  m.next(); m.pick_by(0, 0); m.pick_by(1, 2); passRemaining(m); m.next();
-  m.pick_by(1, 0); m.pick_by(0, 2);
+  m.next(); m.pick_by(1, 2); m.pick_by(0, 0); passRemaining(m); m.next();
+  m.pick_by(0, 2); m.pick_by(1, 0);
   ok(m.why_not(0, 'judge', 'spot:2') === 'already_found', 'a removed object cannot be scanned again');
   passRemaining(m); }
 { const m = mk(12, { humanFirst: true, p1: 3 }); m.act_by(0, 'magnify', 1); m.pick_by(0, 0); ok(m.why_not(1, 'reset', [1, 2]) === 'magnified' && m.why_not(1, 'reset', [2, 3]) === '', 'remote excludes the watched object only'); }
@@ -108,8 +105,9 @@ for (const [action, spot] of [['bluff', 2], ['cheat', undefined], ['oneshot', 2]
 { const m = mk(9, { humanFirst: true, p1: 3 }); m.act_by(0, 'block'); m.pick_by(0, 0);   // v1.21.0 no magnifier here (it now stops 딴짓)
   ok(m.why_not(1, 'cheat') === 'blocked' && m.why_not(1, 'attention') === '', 'block stops cheat and allows the alarm'); ok(m.why_not(1, 'bluff', 3) === 'point_here', 'bluff on point refused');
   ok(m.act_by(1, 'bluff', 1).ok, 'bluff ok under block'); }
-{ const m = mk(10, { humanFirst: false, p1: 2 }); m.brains[1] = null;
-  m.pick_by(1, 0); m.pick_by(0, 2); m.judge_by(0, 'spot:2'); passRemaining(m); m.next();
+{ const m = mk(10, { humanFirst: true, p1: 2 }); m.brains[1] = null;
+  m.pick_by(0, 2); m.pick_by(1, 0); m.judge_by(0, 'spot:2'); passRemaining(m); m.next();
+  m.pick_by(1, 0); m.pick_by(0, 0); passRemaining(m); m.next();
   m.pick_by(0, 0);
   ok(m.why_not(1, 'reset', [2, 3]) === 'removed_object', 'detected and removed object cannot be selected');
   ok(m.act_by(1, 'reset').ok, 'AI can reset two remaining objects');
@@ -145,7 +143,7 @@ for (const [action, spot] of [['bluff', 2], ['cheat', undefined], ['oneshot', 2]
 { const m = mk(32, { humanFirst: true, p1: 4 }); m.act_by(0, 'block'); m.pick_by(0, 2); ok(m.why_not(1, 'oneshot', 1) === 'blocked', 'oneshot: stopped by 전파차단기'); }
 { const m = mk(33, { p1: 4 }); m.brains[1] = null;
   m.pick_by(0, 2); m.act_by(1, 'oneshot', 1); m.pick_by(1, 0);
-  ok(m.judge_by(0, 'spot:1').why === 'judge_second_only', 'first cannot detect the temporary point');
+  const t = m.judge_by(0, 'spot:1'); ok(t.ok && t.hit && t.void, 'v1.24.0 the first detects the temporary point → void');
   passRemaining(m); m.next();
   ok(m.oneshot_spot === -1 && m.left.oneshot[1] === 0 && !m.point_found[1], 'temporary point clears next round without revealing the real point'); }
 { let used = 0; for (let i = 0; i < 300; i++) { const m = new GambleMatch(); m.setup(9000 + i, new AiBrain('mid'), new AiBrain('high'), { spot_names: SPOTS }); m.run_auto(); used += m.left.oneshot[0] === 0 || m.left.oneshot[1] === 0 ? 1 : 0; }
@@ -170,16 +168,16 @@ for (const [action, spot] of [['bluff', 2], ['cheat', undefined], ['oneshot', 2]
 }
 { const m = mk(42, { humanFirst: false, p0: 1 }); m.brains[0] = null; until(m, Phase.SECOND_PICK); const ev0 = m.events.length; m.act_by(0, 'reset'); const e = m.events.slice(ev0).find(x => x.type === 'reset');
   ok(e && e.chosen.length === 2 && e.chosen.includes(m.point[0]), 'AI remote: two selected objects'); }
-// Second can inspect any outcome, and the polygraph can detect the first player's swap.
-for (const [secondCard, result] of [[0, 1], [1, 0], [2, -1]]) {
+// v1.24.0 the first can inspect any outcome; the polygraph detects the second player's cheat
+for (const [secondCard, result] of [[0, 0], [1, -1], [2, 1]]) {
   const m = mk(75, { p0: 3, p1: 4 }); m.brains[1] = null;
-  ok(m.why_not(1, 'judge', 'detector') === 'after_result', 'cannot inspect before reveal');
-  m.swap_by(0, 1); m.pick_by(0, 0); m.pick_by(1, secondCard);
-  ok(!m.judgeOpen[0] && m.judgeOpen[1] && m.result === result, 'only second has review after a win, draw or loss');
-  const polygraph = m.judge_by(1, 'detector');
-  ok(polygraph.ok && polygraph.cheated && !m.voidedInspection, 'polygraph detects the first player’s swap without voiding');
-  const inspection = m.judge_by(1, 'spot:3');
-  ok(inspection.ok && inspection.hit && !inspection.void, 'a scan of an unused point leaves the result intact');
+  ok(m.why_not(0, 'judge', 'detector') === 'after_result', 'cannot inspect before reveal');
+  m.pick_by(0, 0); m.act_by(1, 'cheat'); m.pick_by(1, secondCard);
+  ok(m.judgeOpen[0] && !m.judgeOpen[1] && m.result === result, 'only first has review after a win, draw or loss');
+  const polygraph = m.judge_by(0, 'detector');
+  ok(polygraph.ok && polygraph.cheated && !m.voidedInspection, 'polygraph detects the second player’s cheat without voiding');
+  const inspection = m.judge_by(0, 'spot:3');
+  ok(inspection.ok && !inspection.hit && !inspection.void, 'a scan of an empty object leaves the result intact');
   ok(!m.ask && !m.void_next, 'using both items finishes review');
 }
 // AI decisions depend on public evidence and their own observations, even when the hidden board differs.
@@ -202,7 +200,7 @@ for (const level of ['low', 'mid', 'high']) {
     m.phase = Phase.REVEALED;
     m.judgeOpen[0] = true;
     m.picked[1] = {dice: [hidden], fake: false};
-    m.cheated = false;   /* v1.23.0 cheated = the judging seat's own cheat → no review; the hidden side is the roll/sticker/1회용 */
+    m.first = 0; m.second = 1;   /* v1.24.0 the judging seat is the 선공 */
     m.sticker = { seat: 1, spot: hidden };
     m.oneshot_spot = hidden;
     m.brains[0].decide_judge = (_rng, details) => { observations.push(details); return 'pass'; };

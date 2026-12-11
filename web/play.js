@@ -1,4 +1,5 @@
-// VERSION: v1.22.0 — 2026-12-08 — ⚠ remote: the cheat object can be chosen, only the chosen objects sink and come back, the red X marks stay ·
+// VERSION: v1.24.0 — 2026-12-11 — 탐지기·거짓말탐지기 refusal in my 후공 turn (judge_first_only)
+// v1.22.0 — 2026-12-08 — ⚠ remote: the cheat object can be chosen, only the chosen objects sink and come back, the red X marks stay ·
 //   opponent detector = the same scene as mine · a stickered object shows its sticker to the detector user, then it goes back ·
 //   the standing magnifier gets the in-use yellow outline on a lens + handle silhouette (was its own blinking plane) · ⚠ dial again
 //   3 turns after a use · the alarm view = a head turn from my seat · ⚠ 딴짓 3 per turn (rules.js).
@@ -2251,7 +2252,7 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
     if (h.kind === 'item') {
       const it = h.item; if (it.seat !== 0 || it.gone) return { act: null };
       const sk = it.skill;
-      if ((sk === 'expose' || sk === 'detector') && m.first === 0) return { act: sk, w: 'judge_second_only' };
+      if ((sk === 'expose' || sk === 'detector') && m.second === 0) return { act: sk, w: 'judge_first_only' };   /* v1.24.0 my 후공 turn: no judging */
       if (it.used || it.busy || it.spent) return { act: sk, w: 'no_uses' };
       if (choosingTarget()) return { act: sk, w: 'choosing' };
       if (sk === 'expose') return { act: 'expose', w: busy ? 'not_your_turn' : m.judgeItemIssue(0, 'expose') };   // v1.8.0 any object, reusable
@@ -2720,11 +2721,12 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
       for (const seat of [0, 1]) if (m.judgeOpen[seat]) await go(() => m.judge_by(seat, 'pass', 'demo'));
     };
     const sb = async (first, mode) => { newMatch(4242 + first, { first, ai: false, mode: mode || gameMode }); await idle(); };
-    const startReview = async (reviewer, useSwap = false) => {
-      const first = 1 - reviewer;
-      await sb(first, 'rps');
-      if (useSwap) { if (first === 0) swapReal = 1; await go(() => m.swap_by(first, 1)); }
-      await pk(first, 0); await pk(reviewer, 2);
+    const startReview = async (reviewer, useCheat = false) => {   /* v1.24.0 the reviewer is the 선공; the 후공 may cheat */
+      const second = 1 - reviewer;
+      await sb(reviewer, 'rps');
+      await pk(reviewer, 0);
+      if (useCheat) await go(() => m.act_by(second, 'cheat'));
+      await pk(second, 2);
     };
     if (id.startsWith('obj_')) { const seat = id[4] === 'm' ? 0 : 1, sp = +id.split('_')[2];
       await new Promise(r => enqueue(async () => { await objectScene(seat, sp); r(); })); await idle(); return; }

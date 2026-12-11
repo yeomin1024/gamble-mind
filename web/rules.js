@@ -1,4 +1,5 @@
-// VERSION: v1.23.0 — 2026-12-11 — ⚠ 탐지기 · 거짓말탐지기 refused (and the judge step skipped) in a turn where the judging seat used a 속임수 (cheat / 1회용); otherwise usable as before
+// VERSION: v1.24.0 — 2026-12-11 — ⚠ 탐지기 · 거짓말탐지기 = the 선공 only (after the result, against the 후공); in my 후공 turn (속임수 possible) refused — replaces the v1.23.0 rule
+// v1.23.0 — 2026-12-11 — ⚠ 탐지기 · 거짓말탐지기 refused (and the judge step skipped) in a turn where the judging seat used a 속임수 (cheat / 1회용); otherwise usable as before
 // v1.22.0 — 2026-12-08 — ⚠ remote: the cheat object may be chosen, a found cheat stays found · ⚠ dial again 3 turns after a use · ⚠ 딴짓 3 per turn
 // v1.21.0 — 2026-12-08 — ⚠ two rule changes (user 2026-12-08): (1) 돋보기 — the watched seat cannot 딴짓 for 2 of its
 //   turns in which 딴짓 is possible (this round + its next 'second' round; no_bluff[], refusal 'magnified_no_bluff', bluffs_room 0,
@@ -278,8 +279,7 @@ export class GambleMatch {
     return '';
   }
   judgeItemIssue(seat, skill) {
-    if (seat !== this.second) return 'judge_second_only';
-    if (this.cheated) return 'cheated_this_turn';   // v1.23.0 ⚠ no 탐지기 · 거짓말탐지기 in a turn where this seat used a 속임수 (cheat / 1회용)
+    if (seat !== this.first) return 'judge_first_only';   // v1.24.0 ⚠ only in my 선공 turn (the 후공 turn is the one where a 속임수 is possible)
     if (this.phase !== Phase.REVEALED || !this.judgeOpen[seat]) return 'after_result';
     if (!this.left[skill][seat]) return 'no_uses';
     return this.used_items[seat].has(skill) ? 'used_this_turn' : '';
@@ -382,7 +382,7 @@ export class GambleMatch {
         if (this._avail_list(seat).length < 2) return 'one_type';
         return '';
       case 'judge':
-        if (seat !== this.second) return 'judge_second_only';
+        if (seat !== this.first) return 'judge_first_only';
         if (arg === 'pass') return this.phase === Phase.REVEALED && this.judgeOpen[seat] ? '' : 'after_result';
         if (arg === 'detector') return this.judgeItemIssue(seat, 'detector');
         if (typeof arg === 'string' && arg.startsWith('spot:')) {
@@ -751,8 +751,8 @@ export class GambleMatch {
     this._after_reveal();
   }
   _after_reveal() {
-    this.judgeOpen = [0, 1].map(seat => seat === this.second && !this.cheated && (this.left.detector[seat] > 0 || this.left.expose[seat] > 0));   // v1.23.0 not after own 속임수
-    if (this.cheated) L('JUDGE', { round: this.round_index + 1, seat: this.second, open: false, why: 'cheated_this_turn', way: this.cheat_way });
+    this.judgeOpen = [0, 1].map(seat => seat === this.first && (this.left.detector[seat] > 0 || this.left.expose[seat] > 0));   // v1.24.0 ⚠ the 선공 checks the 후공 (was: the 후공 checked)
+    L('JUDGE', { round: this.round_index + 1, seat: this.first, open: this.judgeOpen[this.first], second_cheated: this.cheated, way: this.cheat_way || '-' });
     if (!this.ask) { this._settle('no_detectors'); return; }
     for (const seat of [0, 1]) {
       if (!this.judgeOpen[seat]) continue;
@@ -847,8 +847,7 @@ export const WHY_TEXT = {
   after_cheat: '속임수 사용 전 리모컨 사용 가능',
   bad_arg: '선택할 수 없는 값',
   after_result: '결과 공개 후 사용 가능',
-  judge_second_only: '후공만 사용 가능',
-  cheated_this_turn: '이번 턴에 속임수를 써서 탐지기·거짓말탐지기 사용 불가',
+  judge_first_only: '선공 턴에만 사용 가능 (후공 턴은 속임수를 쓸 수 있어 사용 불가)',
   used_this_turn: '이번 턴에 이미 사용함',
   magnified: '돋보기 감시 대상',
   magnified_no_bluff: '돋보기 감시로 이 물건의 의심 행동 불가',
