@@ -1,3 +1,4 @@
+// VERSION: v1.29.0 — 2026-12-11 — ⚠ 합선기 asked after both picks (Phase.SWAP, 1 use) · per-turn item limit (default 1; 합선기·탐지기·거짓말탐지기 free)
 // VERSION: v1.28.0 — 2026-12-11 — ⚠ item uses (alarm 1 · swap 2 · taser 1) · taser = no items + 2 의심 행동 · magnifier on the cheat object stops the 속임수
 // VERSION: v1.24.0 — 2026-12-11 — judging = the 선공 only (judge_first_only); judge tests turned around
 // v1.21.0 — 2026-12-08 — ⚠ magnifier stops 딴짓 for 2 'second' turns · remote picks among ≤3 chosen objects (section 7b)
@@ -17,9 +18,12 @@ let pass = 0, fail = 0;
 const ok = (c, name) => { if (c) pass++; else { fail++; console.log('FAIL', name); } };
 const SPOTS = ['술잔', '술병', '담뱃갑', '라이터', '수첩', '시계'];   // v1.12.0 + 시계 (6 cheat places, as data/table_arrangement.json spots)
 const inert = () => { const b = new AiBrain('mid'); b.tools = 0; b.cheat = 0; b.bluff = 0; b.attention = 0; b.detector = 0; b.expose = 0; b.dial = 0; return b; };
-function mk(seed, { humanFirst = true, p0 = 0, p1 = 1, mode = 'rps' } = {}) {
+function mk(seed, { humanFirst = true, p0 = 0, p1 = 1, mode = 'rps', autoSwap = true } = {}) {
   const m = new GambleMatch(); m.setup(seed, null, inert(), { spot_names: SPOTS, mode });
-  m.start_first = humanFirst ? 0 : 1; m.point = [p0, p1]; m.round_index = -1; m.round_count = 0; m.events = []; m._cursor = 0; m._begin_round(); return m;
+  m.start_first = humanFirst ? 0 : 1; m.point = [p0, p1]; m.round_index = -1; m.round_count = 0; m.events = []; m._cursor = 0; m._begin_round();
+  // v1.29.0 a human 선공 is asked about the 합선기 after both picks: these older tests answer 'no' (autoSwap false to test it)
+  if (autoSwap) for (const fn of ['pick_by', 'tick']) { const orig = m[fn].bind(m); m[fn] = (...a) => { const r = orig(...a); if (m.phase === Phase.SWAP) { if (!m.brains[m.first]) m.swap_by(m.first, 'pass'); else for (let i = 0; i < 100 && m.phase === Phase.SWAP; i++) orig === m.tick ? 0 : m.tick(0.05); } return r; }; }
+  return m;
 }
 const passRemaining = m => { for (const seat of [0, 1]) if (m.judgeOpen[seat]) m.judge_by(seat, 'pass'); };
 const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tick(0.05); };
@@ -60,6 +64,7 @@ const until = (m, ph) => { for (let i = 0; i < 400 && m.phase !== ph; i++) m.tic
 // An alarm is committed with one selected action. The presentation can hold the bell until its action event finishes.
 for (const [action, spot] of [['bluff', 2], ['cheat', undefined], ['oneshot', 2]]) {
   const m = mk(6, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK);
+  m.cfg.items_per_turn = 2;   // v1.29.0 the alarm + 1회용 = 2 items this turn
   const at = m.events.length;
   ok(m.left.attention[0] === 1 && m.alarm_by(0, action, spot).ok && m.bluffs_room(0) === 2 && m.left.attention[0] === 0, 'v1.28 alarm: one use per match, spent with its action');
   const events = m.events.slice(at);
@@ -101,9 +106,37 @@ for (const [action, spot] of [['bluff', 2], ['cheat', undefined], ['oneshot', 2]
   ok(m.why_not(1, 'dial', 2) === 'dial_floor', 'second: already at 2'); ok(m.why_not(1, 'dial', 1) === 'dial_floor', 'second cannot lower'); m.pick_by(1, 0); // paper beats rock: human wins
   passRemaining(m);
   ok(m.hp[1] === m.cfg.hp - 2 && m.dial_next[0] > 0 && m.dial_next[1] === 0, 'dial 2 → 2 lives, only my use spent'); }
-// 6. swap: real card must differ from the shown one
-{ const m = mk(8, { humanFirst: true }); ok(m.swap_by(0, 0).ok, 'swap set rock'); ok(m.why_not(0, 'pick', 0) === 'same_as_swap', 'shown must differ'); m.pick_by(0, 2);
-  m.act_by(1, 'cheat'); ok(m.info === 2, 'opponent peeks the shown card'); m.pick_by(1, 0); ok(m.swapped && m.picked[0] === 0 && m.shown === 2, 'reveal uses the real card'); }
+// 6. v1.29.0 ⚠ swap: asked after both picks, before the result (the 선공 only, 1 use)
+{ const m = mk(8, { humanFirst: true, autoSwap: false }); m.brains[1] = null;
+  ok(m.why_not(0, 'swap') === 'swap_before_result', 'swap: not before the picks');
+  m.pick_by(0, 2); ok(m.act_by(1, 'cheat').card === 2, 'the peek sees the card really played'); m.pick_by(1, 0);
+  ok(m.phase === Phase.SWAP && m.actor() === 0 && m.why_not(1, 'swap', 0) === 'swap_before_result', 'swap: the 선공 is asked, the 후공 cannot');
+  ok(m.why_not(0, 'swap', 2) === 'same_card' && m.why_not(0, 'swap', 1) === '', 'swap: another card type only');
+  ok(m.swap_by(0, 1).ok && m.swapped && m.picked[0] === 1 && m.shown === 2 && m.result === 1 && m.left.swap[0] === 0, 'swap: 보 replaces 가위 in the dark and beats 바위'); }
+{ const m = mk(15, { humanFirst: true, autoSwap: false }); m.brains[1] = null;
+  m.pick_by(0, 0); m.pick_by(1, 1); ok(m.phase === Phase.SWAP && m.swap_by(0, 'pass').ok && !m.swapped && m.phase === Phase.REVEALED && m.left.swap[0] === 1, 'swap: pass keeps it for later');
+  passRemaining(m); m.next(); m.pick_by(1, 0); m.pick_by(0, 0); ok(m.phase === Phase.SWAP && m.actor() === 1 && m.why_not(0, 'swap', 1) === 'swap_before_result', 'swap: the 후공 is never asked (the opponent 선공 is)'); }
+{ const m = mk(16, { humanFirst: true, autoSwap: false }); m.brains[1] = null; m.left.swap[0] = 0;
+  m.pick_by(0, 0); m.pick_by(1, 1); ok(m.phase === Phase.REVEALED, 'swap: no question without a use left'); }
+// v1.29.0 AI: answers the question from public facts (its own card + the opponent's 「!」)
+{ let used = 0, fair = 0;
+  for (let seed = 1; seed <= 300; seed++) { const m = mk(seed, { humanFirst: false, autoSwap: false }); m.brains[1] = new AiBrain('high');
+    until(m, Phase.SECOND_PICK); const mine = m.picked[1]; m.act_by(0, 'bluff', 3); m.pick_by(0, 0);
+    for (let i = 0; i < 100 && m.phase === Phase.SWAP; i++) m.tick(0.05);
+    if (m.swapped) { used++; if (m.picked[1] === 2 && mine === 0 || m.picked[1] !== mine) fair++; } }
+  ok(used > 0 && fair === used, `AI swap: used ${used}/300 after a visible 「!」, always to another card`); }
+// v1.29.0 ⚠ per-turn item limit (default 1)
+{ const m = mk(17, { humanFirst: false, p0: 0 }); until(m, Phase.SECOND_PICK);
+  ok(m.item_limit === 1 && m.act_by(0, 'sticker', 0).ok && m.items_full(0), 'item limit: one item fills the turn');
+  ok(m.why_not(0, 'reset') === 'item_turn_limit' && m.why_not(0, 'oneshot', 2) === 'item_turn_limit' && m.alarmIssue(0, 'cheat') === 'item_turn_limit', 'item limit: other items refused');
+  ok(m.why_not(0, 'cheat') === '' && m.act_by(0, 'bluff', 2).ok, 'item limit: 속임수 and 의심 행동 are not items');
+  m.pick_by(0, 0); passRemaining(m); m.next(); ok(m.items_used.join() === '0,0' && !m.items_full(0), 'item limit: a new turn starts at 0'); }
+{ const m = mk(18, { humanFirst: true, autoSwap: false }); m.brains[1] = null; m.cfg.items_per_turn = 1;
+  ok(m.act_by(0, 'block').ok && m.items_full(0), 'item limit: the 선공 too'); m.pick_by(0, 0); m.pick_by(1, 1);
+  ok(m.why_not(0, 'swap', 2) === '' && m.swap_by(0, 2).ok, 'item limit: the 합선기 is not counted');
+  ok(m.judgeItemIssue(0, 'detector') === '' && m.judgeItemIssue(0, 'expose') === '', 'item limit: 거짓말탐지기 · 탐지기 are not counted'); }
+{ const m = mk(19, { humanFirst: false, p0: 0 }); m.cfg.items_per_turn = 0; until(m, Phase.SECOND_PICK);
+  ok(m.act_by(0, 'sticker', 0).ok && m.why_not(0, 'reset') === '' && !m.items_full(0), 'item limit 0 = no limit'); }
 // 7. block, remote reset, magnifier
 { const m = mk(9, { humanFirst: true, p1: 3 }); m.act_by(0, 'block'); m.pick_by(0, 0);   // v1.21.0 no magnifier here (it now stops 딴짓)
   ok(m.why_not(1, 'cheat') === 'blocked' && m.why_not(1, 'attention') === '', 'block stops cheat and allows the alarm'); ok(m.why_not(1, 'bluff', 3) === 'point_here', 'bluff on point refused');
@@ -126,7 +159,7 @@ for (const [action, spot] of [['bluff', 2], ['cheat', undefined], ['oneshot', 2]
   ok(!m._oneshot_targets(1).includes(2), 'the random 1회용 place skips the watched object');
   ok(m.why_not(1, 'cheat') === '' && m.act_by(1, 'cheat').ok, 'a cheat object that is not watched still works'); }
 // v1.28.0 ⚠ 합선기 2 uses per match
-{ const m = mk(14, { humanFirst: true }); ok(m.left.swap[0] === 2 && m.swap_by(0, 0).ok && m.left.swap[0] === 1, 'swap: 2 uses, one spent'); }
+{ const m = mk(14, { humanFirst: true }); ok(m.left.swap[0] === 1 && m.left.swap[1] === 1, 'v1.29 swap: 1 use per match'); }
 // 9. 블라인드 다이스
 { const m = mk(21, { humanFirst: true, mode: 'dice' });
   ok(m.why_not(0, 'pick', 0) === 'bad_arg', 'dice: only roll'); ok(m.pick_by(0, 'roll').ok, 'dice: first rolls');
@@ -137,14 +170,10 @@ for (const [action, spot] of [['bluff', 2], ['cheat', undefined], ['oneshot', 2]
   ok(m.picked[0].dice[0] === r.card.dice[0], 'dice: without a swap the peeked eye is the revealed eye');
   const a = m.picked[0].dice[0], b = m.picked[1].dice[0]; ok(m.result === (a === b ? 0 : a > b ? 1 : -1), 'dice: higher eye wins, equal draws');
   ok(m.hands[0].join() === '3,3,3', 'dice: no cards spent'); }
-{ const m = mk(22, { humanFirst: true, mode: 'dice' });
-  ok(m.why_not(0, 'swap', 0) === 'bad_arg' && m.why_not(0, 'swap', 7) === 'bad_arg', 'dice swap rejects eyes outside 1 to 6');
-  ok([1, 2, 3, 4, 5, 6].every(eye => m.why_not(0, 'swap', eye) === ''), 'dice swap accepts every eye');
-  ok(m.swap_by(0, 4).ok, 'dice swap: select eye 4'); m.pick_by(0, 'roll');
-  const ev = m.pop_events().find(e => e.type === 'pick'); ok(ev && ev.shown.join() === '4', 'dice swap: chosen eye under the cup until the result');
-  const r = m.act_by(1, 'cheat'); ok(r.card.fake && r.card.dice[0] === 4, 'dice swap: peeker sees the chosen eye');
-  m.pick_by(1, 5); const sw = m.pop_events().find(e => e.type === 'swap'); ok(sw && sw.to.join() === m.picked[0].dice.join(), 'dice swap: the real dice decide');
-  ok(m.result === (m.picked[0].dice[0] === m.picked[1].dice[0] ? 0 : m.picked[0].dice[0] > m.picked[1].dice[0] ? 1 : -1), 'dice swap: result from the real dice'); }
+{ const m = mk(22, { humanFirst: true, mode: 'dice', autoSwap: false }); m.brains[1] = null;   // v1.29.0 dice swap after both rolls
+  m.pick_by(0, 'roll'); const real = m.picked[0].dice[0]; const r = m.act_by(1, 'cheat'); ok(!r.card.fake && r.card.dice[0] === real, 'dice: the peek sees the real die');
+  m.pick_by(1, 5); ok(m.phase === Phase.SWAP && m.why_not(0, 'swap', 7) === 'bad_arg' && [1, 2, 3, 4, 5, 6].every(e => m.why_not(0, 'swap', e) === ''), 'dice swap: any eye 1–6');
+  ok(m.swap_by(0, 6).ok && m.picked[0].dice[0] === 6 && m.shown.dice[0] === real && m.result === 1, 'dice swap: my die becomes 6 in the dark and beats 5'); }
 // 10. 1회용 속임수 (oneshot, web game rules; the player picks the object)
 { const m = mk(31, { humanFirst: false, p0: 0 }); m.point_found[0] = true; until(m, Phase.SECOND_PICK);
   ok(m.why_not(0, 'cheat') === 'point_found' && m.why_not(0, 'oneshot', 2) === '', 'oneshot: allowed when the point is found');

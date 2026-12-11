@@ -1,4 +1,5 @@
-// VERSION: v1.28.0 — 2026-12-11 — play(name, { dur }) plays only the first `dur` seconds with a short fade (the shortened scream)
+// VERSION: v1.29.0 — 2026-12-11 — play(name, { loop }) loops any recording until stop() (the shock until the black ends)
+// v1.28.0 — 2026-12-11 — play(name, { dur }) plays only the first `dur` seconds with a short fade (the shortened scream)
 // The edited recordings carry their own peak levels. The alarm includes silence to make a two-second loop.
 export const SFX_NAMES = [
   'door_open', 'door_close', 'step', 'card', 'win', 'lose', 'scream_op', 'scream_me',
@@ -78,14 +79,14 @@ export function makeSfx(log, { base = 'assets/sfx/' } = {}) {
       if (ctx) master.gain.value = Number(on);
       if (on) onGesture();
     },
-    play(name, { delay = 0, pan = 0, dur = 0 } = {}) {
+    play(name, { delay = 0, pan = 0, dur = 0, loop: wantLoop = false } = {}) {
       if (!SFX_NAMES.includes(name)) return null;
       played++;
       log('SFX', { step: 'play', name, n: played, ...(dur ? { dur_s: dur } : {}) }, name === 'step' ? 'DEBUG' : 'INFO');
       if (!unlock()) return null;
 
       const id = name === 'step' ? steps[nextStep++ % steps.length] : (aliases[name] ?? name);
-      const loop = name === 'alarm' || name === 'bgm' || name === 'tv_static';
+      const loop = wantLoop || name === 'alarm' || name === 'bgm' || name === 'tv_static';
       const requestedAt = ctx.currentTime + delay;
       let stopped = false;
       let source, level, panner;

@@ -1,4 +1,7 @@
-// VERSION: v1.28.0 — 2026-12-11 — LED text wrapped at word boundaries (balanced lines, capped font) · an invisible hover pad per
+// VERSION: v1.29.0 — 2026-12-11 — 합선기 question on the LED board after both picks ([사용]/[사용 안 함] → card buttons or the
+//   dice) · the swap seat kept for the lights-out + a notice · per-turn item limit: used-up items sink, rise next round · the
+//   opponent's dial: close-up + slow turn · shock: helmet → sparks 0.5 s (scream + looping shock) → slight flash → black
+// v1.28.0 — 2026-12-11 — LED text wrapped at word boundaries (balanced lines, capped font) · an invisible hover pad per
 //   item (the tooltip no longer misses between an item's parts) · the pointer info shows over the peeked card too · shock: the
 //   sparks, a bright flash and the cut to black start together, the scream is cut short · taser / magnifier texts (rules v1.28.0)
 // v1.24.0 — 2026-12-11 — 탐지기·거짓말탐지기 refusal in my 후공 turn (judge_first_only)
@@ -951,8 +954,9 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
     const me = seat === 0;
     const voice = useAlternatePain[seat] ? 'pain_alt' : me ? 'scream_me' : 'scream_op';
     useAlternatePain[seat] = !useAlternatePain[seat];
-    S(sound);
-    S(voice, { delay: me ? 0.05 : 0.06, pan: me ? 0 : 0.08, dur: SCREAM_S });   // v1.28.0 the scream is cut short (shock sound as before)
+    const h = S(sound, sound === 'shock' ? { loop: true } : {});   // v1.29.0 the helmet shock loops until the black ends (caller stops it)
+    S(voice, { delay: me ? 0.05 : 0.06, pan: me ? 0 : 0.08, dur: SCREAM_S });
+    return sound === 'shock' ? h : null;   // v1.28.0 the scream is cut short (shock sound as before)
   }
   const SCREAM_S = 0.32;   // v1.28.0 (user "비명은 짧게"): scream_me 1.10 s · scream_op 0.47 s · pain_alt 0.33 s → at most 0.32 s with a fade
   let alarmSnd = null;
@@ -1728,6 +1732,28 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
     for (const it of list) { for (const o of it.meshes) o.visible = false; if (it.ghost) it.ghost.visible = false; }   // v1.14.0 + the magnifier picture
     for (const s of st) { s.it.stand.release(); s.it.stand = null; s.it.busy = false; }
   }
+  // v1.29.0 (user "턴 당 아이템 사용 횟수 제한 … 사용횟수 다쓰면 아래로 사라지는 걸로 하고(사용 다 하면 없어지는 것처럼) … 거짓말
+  //   탐지기, 합선기는 아이템 횟수 제한에 걸리지 않아 사용할 수 있으면 남아 있는거고 … 탐지기는 … 예외"): when a seat has used its
+  //   items for this turn (rules 'items_full') its other counted items (RULES.TURN_LIMITED) sink into the table like a used-up
+  //   item; 합선기 · 거짓말탐지기 · 탐지기 stay while they have uses left. They come back up when the next round starts.
+  async function quotaSink(seat, ev = {}) {
+    const shown = (it) => it.meshes.some(o => o.visible);
+    const list = items.filter(i => i.seat === seat && !i.gone && !i.used && !i.busy && !i.stand && !i.quotaDown && RULES.TURN_LIMITED.includes(i.skill) && shown(i));
+    const stay = items.filter(i => i.seat === seat && !i.gone && !RULES.TURN_LIMITED.includes(i.skill) && shown(i)).map(i => i.prop);
+    log('GAME', { step: 'item_quota_sink', seat: seat ? 'opponent' : 'me', used: `${ev.used ?? '-'}/${ev.limit ?? '-'}`, sink: list.map(i => i.prop).join('/') || '-', stay: stay.join('/') || '-' });
+    if (!list.length) return;
+    for (const it of list) { it.quotaDown = true; for (const o of it.meshes) o.userData.y0 ??= o.position.y; }
+    if (seat === 0) N('이번 턴 아이템 사용 횟수를 모두 썼다', 'info');
+    await tween(0.6, k => { for (const it of list) for (const o of it.meshes) o.position.y = o.userData.y0 - k * 0.16; });
+    for (const it of list) for (const o of it.meshes) o.visible = false;
+  }
+  async function quotaRise(why) {
+    const list = items.filter(i => i.quotaDown); if (!list.length) return;
+    for (const it of list) { it.quotaDown = false; if (it.gone) continue; for (const o of it.meshes) o.visible = !(it.seat === 1 && it.skill === 'oneshot'); }
+    const up = list.filter(i => !i.gone);
+    log('GAME', { step: 'item_quota_rise', why, items: up.map(i => (i.seat ? 'opp:' : 'me:') + i.prop).join('/') || '-' });
+    await tween(0.6, k => { for (const it of up) for (const o of it.meshes) o.position.y = o.userData.y0 - (1 - k) * 0.16; });
+  }
   function resetActors() {
     for (const c of [...cars]) c.release();
     if (HA) for (const s of ['R', 'L']) HA.arms[s].target.copy(HA.rest[s]);
@@ -1736,6 +1762,8 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
   }
 
   // ---------- match ----------
+  let swapSeat = -1, shockBuzz = null;   // v1.29.0 (shockBuzz: the looping shock sound — a new match stops it)
+  let itemLimit = RULES.CONFIG.items_per_turn;   // v1.29.0 settings: items per turn (0 = no limit)
   let m = null, mode = null, swapReal = -1, peek = -1, played = [null, null], shake = 0, flash = 0, disp = 'blank';
   let chosenDie = -1;
   const waitingDie = () => !!peek?.dice && !!m?.dice && myPickTurn() && m.cheated;
@@ -1759,6 +1787,7 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
   // v1.13.0 opts (연출 보기 sandbox): { first: 0|1 who starts, ai: false = the opponent waits for scripted moves, mode: 'rps'|'dice' }
   function newMatch(seed = (Date.now() & 0x7fffffff), opts = {}) {
     gen++; busy = 0; queue = Promise.resolve(); tweens.length = 0; timers.length = 0;   // old steps are dropped, never resumed
+    shockBuzz?.stop(); shockBuzz = null;   // v1.29.0
     if (opts.mode && opts.mode !== gameMode) { setMode(opts.mode); onMode?.(gameMode); }
     sandboxBrain = null;
     pendingCard = [-1, -1];
@@ -1769,7 +1798,8 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
     FACE?.setExpr({ dread: 0, pain: 0 }, 99); black(0); setDark(1);
     setDark(1); hud.peek(-1);
     m = new GambleMatch();
-    m.setup(seed, null, new AiBrain(aiLevel), { spot_names: spotNames, per_type: PER_TYPE, hp: 5, mode: gameMode, ai_level: aiLevel });
+    m.setup(seed, null, new AiBrain(aiLevel), { spot_names: spotNames, per_type: PER_TYPE, hp: 5, mode: gameMode, ai_level: aiLevel, items_per_turn: itemLimit });
+    log('GAME', { step: 'item_turn_limit', limit: itemLimit || 'none', free: 'short_circuiter/polygraph/device_detector', source: 'settings' });   // v1.29.0
     log('진행', { 상태: '새 경기', 게임: MODE_NAMES[gameMode], 'AI 난이도': RULES.LEVELS[aiLevel], '초기 속임수 위치(나/상대)': m.point.map(SN).join('/') });   // v1.6.0 3 of each card (was 6)
     setMode(gameMode);
     if (stickerHeld) { const sp = stickerHeld; stickerHeld = null; sp.then(h => h?.car.release()); }   // v1.17.0 a lifted sticker is let go
@@ -1778,7 +1808,7 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
     for (const it of items) { it.stand = null; it.busy = false; it.spent = false; it.hiddenUse = false; setBlocker(it, false); setLamp(it, null); if (it.ghost) it.ghost.visible = false; }
     liftDrop(() => true);   // v1.11.0 every lifted thing is put down before the places are reset
     rodWordsClear('new match');   // v1.19.0
-    for (const it of items) { it.gone = false; it.used = false; it.stuck = false; it.taken = false; it.dash.on = false; for (const o of it.meshes) { o.visible = !(it.seat === 1 && it.skill === 'oneshot'); o.position.y = o.userData.y0 ?? (o.userData.y0 = o.position.y); } }
+    for (const it of items) { it.gone = false; it.used = false; it.stuck = false; it.quotaDown = false; it.taken = false; it.dash.on = false; for (const o of it.meshes) { o.visible = !(it.seat === 1 && it.skill === 'oneshot'); o.position.y = o.userData.y0 ?? (o.userData.y0 = o.position.y); } }
     for (const c of cells) { c.memo = 'none'; c.know = 'none'; c.found = null; c.tempFound = false; c.revealedCheat = null; restoreCell(c); }
     for (const p of played) if (p) table.remove(p.g);
     played = [null, null]; mode = null; swapReal = -1; peek = -1; stickerShown = false; resetPick = []; lastNote = null;
@@ -1917,15 +1947,23 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
       case 'round_start': enqueue(async () => {
         if (gameMode === 'dice') { screens.setState({ dice: null }); disp = 'blank'; await dropCups(); }   // the left display is blank between results
         await sinkUsed('turn_end');
+        await quotaRise('new turn');   // v1.29.0
         for (const c of cells) if (c.tempFound) { c.found = null; c.tempFound = false; c.revealedCheat = null; }
         await clearPlayed(); bangsOff(); peek = -1; stickerShown = false; mode = null; swapReal = -1; resetPick = []; hud.peek(-1); syncScreens(); drawCells();
         chosenDie = -1;
         lastNote = null;
       }); break;
       case 'phase': enqueue(async () => {
+        if (ev.phase === Phase.SWAP) {   // v1.29.0 the 합선기 question — no cards rise
+          if (ev.actor === 0) led('mine', '합선기', '사용 여부를 고르세요'); else led('opp', '상대 차례', '합선기 사용 여부 결정 중');
+          log('GAME', { step: 'swap_ask', seat: ev.actor === 0 ? 'me' : 'opponent', board: ev.actor === 0 ? 'buttons 사용 / 사용 안 함' : 'waiting' });
+          return;
+        }
         if (ev.round > 0 || ev.phase === Phase.SECOND_PICK) S('turn_change');
         await rackTo(ev.actor, 1);
       }); break;
+      case 'swap_pass': if (ev.seat === 0) enqueue(async () => { N('합선기 사용 안 함', 'info'); }); break;
+      case 'items_full': enqueue(() => quotaSink(ev.seat, ev)); break;   // v1.29.0
       case 'pick': enqueue(async () => {
         if (gameMode === 'dice') {
           await rollCup(ev.seat, ev.shown); if (ev.seat === 0) await rackTo(0, 0); else { setFlow('seat', 'opponent pick done'); await sleep(1.0); }   // v1.14.0 LED: 선택 완료
@@ -1934,7 +1972,18 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
         await playCard(ev.seat, ev.card); await rackTo(ev.seat, 0);
         if (ev.seat === 1) await sleep(1.0);   // v1.15.0 hold the normal view a moment (상대 선택 완료) before the next turn's view
       }); break;
-      case 'dial': enqueue(async () => { stake.set(ev.value); W.setDial(ev.value); S('dial'); if (ev.seat === 1) N(`상대 다이얼 강도 ${ev.value}`, 'warn'); }); break;
+      case 'dial': enqueue(async () => {
+        if (ev.seat !== 1) { stake.set(ev.value); W.setDial(ev.value); S('dial'); return; }
+        // v1.29.0 (user "상대가 다이얼 돌릴 때 시점 집중해서 다이얼 돌아가는걸로 해서 연출 추가해"): the view closes in on the shock dial,
+        //   holds a beat, then the dial turns slowly (rate 2.6, was a 14/s snap) with its click, the number changes, the view goes back
+        const c = W.dialCentre;
+        if (c) { focusOn(c.clone().add(V3(0, 0.5, 0.52)), c, 40, 'opponent turns the dial'); await sleep(0.75); }
+        S('dial'); W.setDial(ev.value, 2.6); FACE?.setExpr?.({ dread: 0 }, 0.5);
+        await sleep(0.55); stake.set(ev.value); N(`상대가 전기충격 다이얼을 ${ev.value}(으)로 올렸다`, 'warn');
+        await sleep(0.9);
+        W.setDial(ev.value); if (c) focusOff();
+        log('GAME', { step: 'opponent_dial', value: ev.value, before: ev.before, view: c ? 'dial close-up 2.2 s' : 'no dial centre', turn_rate: 2.6, was: 'snap, no view' });
+      }); break;
       case 'block': case 'bluff_limit': case 'reset': case 'magnify': case 'swap_set': {
         const skill = ev.type === 'swap_set' ? 'swap' : ev.type;
         const it = itemOf(ev.seat, skill);
@@ -1944,6 +1993,7 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
             block: me ? '이번 턴 상대의 속임수 사용 차단' : '이번 턴 내 속임수 사용 차단',
             bluff_limit: me ? '상대의 다음 턴: 아이템 금지, 의심 행동 2번까지' : '이번 턴: 아이템 금지, 의심 행동 2번까지',   // v1.28.0
             magnify: me ? `상대 ${SN(ev.spot)} 감시` : `내 ${SN(ev.spot)} 감시 중`,
+            swap: me ? '합선기: 결과 공개 때 바꿔치기' : null,   // v1.29.0 the opponent's shows at the lights-out
           }[skill];
           if (txt) N(txt, me ? 'good' : 'warn');
           const wipe = () => {
@@ -2026,11 +2076,11 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
         await inspected(watched, ev.real, ev.by, ev.temp, false);
         if (ev.temp) N('1회용 속임수 탐지', ev.by === 0 ? 'good' : 'bad');
       }); break;
-      case 'swap': break;   // staged inside 'reveal'
+      case 'swap': swapSeat = ev.seat; break;   // staged inside 'reveal' (v1.29.0 the seat is kept — m.first may move on)
       case 'reveal': enqueue(async () => { for (const r of racks) r.sinkWant = 1; setFlow('result', 'result check'); led('result', '결과 확인', gameMode === 'dice' ? '주사위 통 공개' : '카드 공개'); });   // v1.14.0
         if (gameMode === 'dice') { enqueue(async () => {
         await sleep(0.4);
-        if (ev.swapped) await lightsOutDice(m.first, ev.dice[m.first]);
+        if (ev.swapped) { const sw = swapSeat >= 0 ? swapSeat : m.first; N(sw === 0 ? '합선기: 정전 중에 주사위를 바꿔치기' : '정전! 상대가 합선기로 주사위를 바꿔치기했다', sw === 0 ? 'good' : 'warn'); await lightsOutDice(sw, ev.dice[sw]); swapSeat = -1; }
         const zoom = resultZoom(cups.map(c => c.holder.getWorldPosition(V3(0, 0, 0))), 'dice'); if (zoom) await sleep(0.45);
         await liftCups();
         screens.setState({ dice: [ev.dice[1], ev.dice[0]] }); disp = 'dice';   // [opponent, me] — shown until the next round starts
@@ -2042,7 +2092,7 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
       }); break; }
       enqueue(async () => {
         await sleep(0.4);
-        if (ev.swapped) await lightsOutSwap(m.first, ev.cards[m.first]);
+        if (ev.swapped) { const sw = swapSeat >= 0 ? swapSeat : m.first; N(sw === 0 ? '합선기: 정전 중에 카드를 바꿔치기' : '정전! 상대가 합선기로 카드를 바꿔치기했다', sw === 0 ? 'good' : 'warn'); await lightsOutSwap(sw, ev.cards[sw]); swapSeat = -1; }
         const zoom = resultZoom(played.filter(Boolean).map(p => p.g.getWorldPosition(V3(0, 0, 0))), 'cards'); if (zoom) await sleep(0.55);
         if (played.some(Boolean)) S('card_flip');
         await Promise.all(played.map(p => p && tween(0.55, k => { p.setAngle(Math.PI / 2 - k * Math.PI); p.g.position.y = (p.baseY ?? top + 0.006) + Math.sin(k * Math.PI) * 0.1; })));   // v1.19.0 flips in its cell
@@ -2161,34 +2211,32 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
     } else if (H) { log('GAME', { step: 'helmet', seat: loser, action: 'lower', hits }); await tween(0.8, k => H.set(k), k => k * k); H.thud?.(); }
     if (me) shake = Math.max(shake, 0.25);
     await sleep(me ? 0.45 : 0.5);
-    // v1.28.0 (user "상대,나 전기충격 시 전기 충격 이펙트가 보이는 순간과 동시에 빛나면서 검은화면 되는걸로(비명은 짧게 충격기 소리는
-    //   동일하게, 그 이후는 동일하게)"): the sparks, the shock sound, a bright white-blue flash and the room light flaring all start on
-    //   the SAME frame, held for SHOCK_FLARE_S, then the hard cut to black (both seats). Was: sparks + black on the same frame (the
-    //   sparks were never seen) and no flash at all for the opponent. The scream is cut short (playShock); the hits after it unchanged.
-    const SHOCK_FLARE_S = 0.14, t0 = now;
+    // v1.29.0 (user "나,상대 전기충격 연출을 전기모자 씌워짐-> 전기이펙트 0.5초 보여주고(동시에 짧은 비명 및 전기충격 소리) 번쩍(화면 전체
+    //   번쩍이 아님 살짝만 해야됨) 후 검은화면(전기충격 소리는 검은화면 끝날때까지 나와야함) 수정해"): helmet on → sparks for
+    //   SHOCK_EFFECT_S with the short scream and the shock sound (looping) → a slight flash (room light ×1.45 + a faint overlay 0.18,
+    //   0.1 s — was a full-screen flash 1.0 and ×2.4) → black (me: held, then sight returns from the centre; opponent: held, then cut
+    //   back) → the shock sound stops when the black ends. The v1.9 flicker hits after the black are gone (they were full flashes).
+    const SHOCK_EFFECT_S = 0.5, FLASH_S = 0.1, BLACK_S = (me ? 0.9 : 0.7) + 0.25 * dmg, t0 = now;
     if (H) H.crackle(true);
-    playShock(loser);
+    const buzz = shockBuzz = playShock(loser);
     if (!me) { FACE?.setExpr({ pain: 1, dread: 0.4 }, 9); OP?.jolt?.(1.2 + dmg * 0.35); }
-    flash = 1; setDark(2.4);
-    await sleep(SHOCK_FLARE_S);
-    // the hit: a hard cut to black
-    setDark(1); black(1); flash = me ? 0.4 : 0; await sleep(me ? 0.12 : 0.28);
-    if (!me) black(0);
-    log('GAME', { step: 'shock_blackout', seat: me ? 'me' : 'opponent', sparks_flash_together: true, flare_s: SHOCK_FLARE_S, black_after_s: +(now - t0).toFixed(2), cut_s: me ? 0.12 : 0.28, was: 'sparks + black on one frame, no flash (opponent)' });
-    for (let i = 0; i < hits; i++) {   // each hit: a flicker of light + (me) a white-blue flash and a shake
-      if (me) { black(0.25 + Math.random() * 0.25, 0.4, 1.5); flash = 0.85; shake = Math.max(shake, 0.6 + dmg * 0.1); }
-      await tween(0.05, k => setDark(1 - k * (me ? 0.25 : 0.6))); await tween(0.09, k => setDark(0.4 + k * 0.6));
-      if (me) black(1); await sleep(me ? 0.08 : 0.12);
-    }
-    setDark(1);
-    if (H) { H.crackle(false); H.smoke?.(me ? 12 : 22); }
+    else shake = Math.max(shake, 0.6 + dmg * 0.1);
+    await sleep(SHOCK_EFFECT_S);
+    flash = 0.18; setDark(1.45); await sleep(FLASH_S); setDark(1);
+    black(1); flash = 0;
+    if (H) H.crackle(false);
+    log('GAME', { step: 'shock_blackout', seat: me ? 'me' : 'opponent', effect_s: SHOCK_EFFECT_S, flash: 'slight (light x1.45, overlay 0.18)', black_at_s: +(now - t0).toFixed(2), black_s: BLACK_S, was: 'v1.28 flash 1.0 at the sparks, 0.14 s' });
+    await sleep(BLACK_S);
     if (!me) { FACE?.setExpr({ pain: 0, dread: 0.6 }, 1.6); black(0); }
-    else {   // black, then sight comes back slowly from the centre, blurred
-      black(1); await sleep(0.6);
+    else {   // sight comes back slowly from the centre, blurred
       await tween(2.2, k => { const e = k * k * (3 - 2 * k); black(1 - e * 0.98, 1 - e, 8 * (1 - e)); shake = Math.max(shake, 0.15 * (1 - k)); });
       black(0);
       log('GAME', { step: 'shock_recover', seat: 'me', fade_s: 2.2 });
     }
+    buzz?.stop(); shockBuzz = null;   // the shock sound lasts until the black ends
+    log('GAME', { step: 'shock_sound', stop_at_s: +(now - t0).toFixed(2), loop: true });
+    setDark(1);
+    if (H) H.smoke?.(me ? 12 : 22);
     await sleep(0.4);
     if (H) { await tween(0.8, k => H.set(1 - k)); log('GAME', { step: 'helmet', seat: loser, action: 'raised' }); }
     if (!me) FACE?.setExpr({ dread: 0 }, 1);
@@ -2305,13 +2353,12 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
       if (sk === 'expose') return { act: 'expose', w: busy ? 'not_your_turn' : m.judgeItemIssue(0, 'expose') };   // v1.8.0 any object, reusable
       if (sk === 'detector') return { act: 'detector', w: busy ? 'not_your_turn' : m.why_not(0, 'judge', 'detector') };
       if (sk === 'attention') return { act: 'attention', w: busy ? 'not_your_turn' : m.why_not(0, 'attention') };   // v1.11.0 two-step
-      if (sk === 'swap' && m.dice) return { act: 'swap_dice', w: busy ? 'not_your_turn' : m.why_not(0, 'swap') };
+      if (sk === 'swap') return { act: 'swap_ask', w: busy ? 'not_your_turn' : m.why_not(0, 'swap') };   // v1.29.0 asked after both picks (the LED board)
       return { act: sk, w: busy ? 'not_your_turn' : m.why_not(0, sk) };
     }
     if (h.kind === 'die_choice') return choiceDice.visible ? { act: 'choose_die', w: busy ? 'not_your_turn' : '' } : null;
     if (h.kind === 'card') {
       if (h.seat !== 0) return { act: null };
-      if (mode === 'swap') return { act: 'swap_real', w: m.why_not(0, 'swap', h.card) };
       if (choosingTarget()) return { act: 'pick', w: 'choosing' };
       return { act: 'pick', w: busy ? 'not_your_turn' : m.why_not(0, 'pick', h.card) };
     }
@@ -2558,6 +2605,16 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
       u.prompt = '초기화할 내 물건을 2개 고르세요';
       u.sub = resetPick.length ? resetPick.map(SN).join(', ') : '선택 대상 0개';
       u.buttons = [{ id: 'reset_apply', label: `적용 (${resetPick.length}/2)`, on: resetPick.length === RULES.RESET_MAX }, { id: 'cancel', label: '취소', on: true }];
+    } else if (m.phase === Phase.SWAP && m.first === 0 && (mode === null || mode === 'swap_pick')) {
+      // v1.29.0 (user "합선기는 결과 확인 전에 사용 가능한 걸로 하고 사용여부 물어보도록 해"): both cards are down, the result is next
+      if (mode === 'swap_pick') {
+        u.prompt = `바꿔칠 카드를 고르세요 (낸 카드: ${CARD_NAMES[m.picked[0]]})`;
+        u.buttons = [...m.swap_targets(0).map(c => ({ id: 'swap_to_' + c, label: CARD_NAMES[c], on: true })), { id: 'cancel', label: '취소', on: true }];
+      } else {
+        u.prompt = '합선기를 사용할까요?';
+        u.sub = `결과 공개 직전 정전 중에 ${m.dice ? '내 주사위 눈을' : '낸 카드를'} 바꿔치기한다 (경기당 1번)`;
+        u.buttons = [{ id: 'swap_use', label: '사용', on: true }, { id: 'swap_no', label: '사용 안 함', on: true }];
+      }
     } else if (mode === 'swap_dice') {
       u.prompt = '바꿔치기할 주사위 눈을 고르세요';
       u.buttons = [{ id: 'cancel', label: '취소', on: true }];
@@ -2591,12 +2648,23 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
       case 'cancel': cancel(); break;
       case 'bluff': menuPick(id); break;
       case 'reset_apply': resetApply(); break;
+      case 'swap_use': swapUse('board'); break;
+      case 'swap_no': if (m?.phase === Phase.SWAP && !busy) { log('INPUT', { action: 'swap', answer: 'no' }); mode = null; m.swap_by(0, 'pass'); pump(); } break;
       case 'alarm_cheat': if (mode === 'alarm_pick' && !busy) startAlarmAction('cheat'); break;
       case 'alarm_bluff': case 'alarm_oneshot':
         if (mode === 'alarm_pick' && !busy) mode = id;
         break;
-      default: log('INPUT', { action: 'led_button', button: id, result: 'unknown' }, 'WARNING');
+      default:
+        if (id.startsWith('swap_to_') && mode === 'swap_pick' && !busy) { const c = Number(id.slice(8)); const r = m.swap_by(0, c); log('INPUT', { action: 'swap', to: CARD_NAMES[c], ok: r.ok, why: r.why || '-' }); if (r.ok) { mode = null; pump(); } else N(why(r.why)); break; }
+        log('INPUT', { action: 'led_button', button: id, result: 'unknown' }, 'WARNING');
     }
+  }
+  // v1.29.0 [사용] on the 합선기 question (or a click on the item): RPS → the card buttons, dice → the 6 dice under the board
+  function swapUse(via) {
+    if (!m || busy || m.phase !== Phase.SWAP || m.first !== 0) return;
+    const it = itemOf(0, 'swap'); if (it) markUsed(it);
+    mode = m.dice ? 'swap_dice' : 'swap_pick';
+    log('INPUT', { action: 'swap', answer: 'use', via, next: mode });
   }
   function resetApply() {
     if (mode !== 'reset' || !m) return;
@@ -2623,12 +2691,11 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
         else {
           const outcome = m.swap_by(0, h.eye);
           if (!outcome.ok) { N(why(outcome.why)); return true; }
+          log('INPUT', { action: 'swap', to_eye: h.eye, via: 'die' });
           mode = null;
         }
         break;
-      case 'swap_real': m.swap_by(0, h.card); swapReal = h.card; mode = null; break;
-      case 'swap': mode = 'swap'; markUsed(itemOf(0, 'swap')); break;   // v1.8.0 ACTIVE at once (my view only)
-      case 'swap_dice': mode = 'swap_dice'; markUsed(itemOf(0, 'swap')); break;
+      case 'swap_ask': swapUse('item'); break;   // v1.29.0 the 합선기 item = the same as [사용] on the board
       case 'roll': {
         m.pick_by(0, it.choice);
         chosenDie = -1;
@@ -2683,7 +2750,7 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
     m.act_by(0, 'dial', v); pump();
   }
   function onWheel(e) { const h = under(e); if (h?.kind !== 'dial') return false; dialStep(e.deltaY < 0 ? 1 : -1); return true; }
-  function cancel() { if (menu) { closeMenu(); N('선택 취소'); return true; } if (mode && mode !== 'judge') { if (mode === 'swap' || mode === 'swap_dice') { swapReal = -1; const it = itemOf(0, 'swap'); if (it) it.used = false; } if (mode === 'magnify') magnifyCancel(); if (mode === 'sticker') stickerDrop('cancel'); if (mode === 'oneshot') returnOneShot(); if (mode === 'reset') resetPick = []; mode = m?.judgeOpen[0] ? 'judge' : null; N('선택 취소'); return true; } return false; }
+  function cancel() { if (menu) { closeMenu(); N('선택 취소'); return true; } if (mode && mode !== 'judge') { if (mode === 'swap' || mode === 'swap_dice' || mode === 'swap_pick') { swapReal = -1; const it = itemOf(0, 'swap'); if (it) it.used = false; } if (mode === 'magnify') magnifyCancel(); if (mode === 'sticker') stickerDrop('cancel'); if (mode === 'oneshot') returnOneShot(); if (mode === 'reset') resetPick = []; mode = m?.judgeOpen[0] ? 'judge' : null; N('선택 취소'); return true; } return false; }
   function pass() { if (!busy && m?.judgeOpen[0]) { m.judge_by(0, 'pass', 'button'); mode = null; pump(); } }
   const pump = () => {
     for (const ev of m.pop_events()) {
@@ -2767,7 +2834,8 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
   }
   async function demoRun(id) {
     const go = async (f) => { const r = f(); if (r && r.ok === false) log('DEMO', { step: 'rules_refused', why: r.why }, 'WARNING'); await idle(); return r; };
-    const pk = (seat, c) => go(() => m.pick_by(seat, m.dice ? (seat === m.second && m.cheated ? DICE.winningChoice(m.info) : 'roll') : c));
+    const pk = async (seat, c) => { await go(() => m.pick_by(seat, m.dice ? (seat === m.second && m.cheated ? DICE.winningChoice(m.info) : 'roll') : c));
+      if (m.phase === Phase.SWAP) await go(() => m.swap_by(m.first, 'pass')); };   // v1.29.0 demos answer the 합선기 question with 'no'
     const finishJudging = async () => {
       for (const seat of [0, 1]) if (m.judgeOpen[seat]) await go(() => m.judge_by(seat, 'pass', 'demo'));
     };
@@ -2790,7 +2858,7 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
     switch (me || id.startsWith('op_') ? k : id) {
       case 'bluff_limit': case 'block': await sb(seat); await go(() => m.act_by(seat, k)); return;
       case 'magnify': await sb(seat); await go(() => m.act_by(seat, 'magnify', other(m.point[1 - seat]))); return;
-      case 'swap': await sb(seat, 'rps'); if (seat === 0) swapReal = 2; await go(() => m.swap_by(seat, 2)); await pk(seat, 0); await pk(1 - seat, 1); await finishJudging(); return;   // real 가위 beats 보
+      case 'swap': await sb(seat, 'rps'); await pk(seat, 0); await go(() => m.pick_by(1 - seat, 1)); await go(() => m.swap_by(seat, 2)); await finishJudging(); return;   // v1.29.0 asked after both picks: 바위 → 가위 beats 보
       case 'detector': await startReview(seat, k === 'detector'); await go(() => m.judge_by(seat, 'detector', 'demo')); await finishJudging(); return;
       case 'expose': await startReview(seat, k === 'detector'); await go(() => m.judge_by(seat, 'spot:' + m.point[1 - seat], 'demo')); await finishJudging(); return;
       case 'expose_miss': await startReview(seat); await go(() => m.judge_by(seat, 'spot:' + other(m.point[1 - seat], [m.point[1 - seat]]), 'demo')); await finishJudging(); return;
@@ -2835,6 +2903,9 @@ export function makeGame({ sfx = null, cardIcons = {}, W, layout, arrangement, s
   return {
     newMatch, update, onMove, onClick, onWheel, cancel, pass, setMode, get mode() { return gameMode; }, cups,
     setAiLevel(level) { aiLevel = Object.hasOwn(RULES.LEVELS, level) ? level : 'mid'; },
+    /** v1.29.0 items per turn from the settings (0 = no limit) — from the next match, like the AI level */
+    setItemLimit(n) { const was = itemLimit; itemLimit = Math.max(0, Number(n) | 0); log('GAME', { step: 'item_turn_limit_set', limit: itemLimit || 'none', was: was || 'none', applies: 'next match' }); },
+    get itemLimit() { return itemLimit; },
     get choosing() { return choosingWhy() !== ''; }, get choosingWhy() { return choosingWhy(); }, get menuOpen() { return !!menu; }, menuPick, dashes, get lifted() { return [...lifts.values()].filter(e => e.cur > 0.005).map(e => e.name); },
     setDrag(on) { dragging = on; if (on) { lastPt = null; setHover(null); } }, frames,
     /** test hook: show an inspection result on a place without playing to it */

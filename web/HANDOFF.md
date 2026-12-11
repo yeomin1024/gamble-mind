@@ -16,7 +16,7 @@
 | 항목 | 값 |
 |---|---|
 | 저장소 / 작업 브랜치 | `yeomin1024/gamble-mind` · `claude/tender-planck-5fwsoi` (여기에만 푸시, PR 은 사용자가 말할 때만) |
-| 지금 버전 | **v1.28.0** (2026-12-11 — 전광판 줄바꿈·호버 판·전기충격 번쩍·⚠ 경보 1/합선기 2/테이저 1·테이저 = 아이템 금지+의심 행동 2·돋보기 = 속임수도 불가; v1.25~27 = AI) — 버전 기록 `web/CHANGELOG.md`(한 줄 = 한 버전, 사용자 원문 인용 포함) |
+| 지금 버전 | **v1.29.0** (2026-12-11 — 합선기 = 결과 공개 전 질문·1번 · 턴당 아이템 제한(설정, 기본 1) · 상대 다이얼 연출 · 전기충격 0.5초 불꽃→살짝 번쩍→검은 화면) |
 | 바로 보기 | claude.ai 아티팩트 https://claude.ai/artifact/LXYRTKzkoJxE6Sca2TdJVL (slug `9e214fd8-ba21-4dc8-bb08-9ac13df8316f`, 공개 범위 owner) |
 | 게시 방법 | `publish_files` 패치 모드 — **바뀐 파일만** `as` = 저장소 경로 그대로(`web/play.js`, `data/table_arrangement.json` …), `base_version` = 지금 라이브 버전(먼저 `get_artifact`/`list_files`) |
 | 실행 | 저장소 맨 위에서 `python3 -m http.server` → `index.html` (Three.js r170 동봉, 빌드 없음) |
@@ -105,6 +105,7 @@
 - v1.19 '1회용은 점선 테두리' → 칸 바닥 표시를 빨간 점선 띠로(물건 테두리 빛과는 별개).
 
 ## 6. 열린 문제·확인 못 한 것
+- v1.29: `tools/ai-bots.mjs` 의 trapper 봇과 `tests/ai-fairness.test.mjs` C 항목은 옛 합선기(내기 전) 방식 — 합선기가 거부되어 그냥 지나감. AI 쪽에서 새 방식(`Phase.SWAP`)으로 고쳐야 함.
 - v1.28: `tests/overlap.test.mjs` 의 판정 검사(후공만 판정)는 v1.24 전 규칙 그대로라 11종 실패 — 고쳐야 함. 돋보기 `magnify_hit` 은 이제 나올 수 없음(감시 물건엔 어떤 표시도 못 함).
 - v1.22: 시험을 돌리지 않음 — `rules.test.mjs`(다이얼·딴짓·리모컨 기대값 바뀜)·e2e 먼저 확인. 리모컨 '들킨 속임수 초기화 안 함' 해석: 빨간 X 는 남고, 새 포인트가 같은 물건이면 계속 들킴·다른 물건이면 속임수 가능.
 - v1.21: 승리 엔딩 대사 3줄은 임시 문구(`ENDING_LINES`). 별 조각을 가져간 뒤 다음 방·저장은 없음(검은 화면 → 결과 창).

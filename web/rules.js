@@ -1,4 +1,6 @@
-// VERSION: v1.28.0 — 2026-12-11 — ⚠ item uses: 경보 스위치 1 · 합선기 2 · 테이저건 1 · ⚠ 테이저건 = no items + at most 2 의심 행동
+// VERSION: v1.29.0 — 2026-12-11 — ⚠ 합선기 = asked after both picks, before the result (Phase.SWAP, the 선공 only), 1 use ·
+//   ⚠ items per turn (cfg.items_per_turn, default 1, 0 = no limit; 합선기 · 거짓말탐지기 · 탐지기 are not counted)
+// v1.28.0 — 2026-12-11 — ⚠ item uses: 경보 스위치 1 · 합선기 2 · 테이저건 1 · ⚠ 테이저건 = no items + at most 2 의심 행동
 //   in the target's next turn · ⚠ 돋보기 on the cheat object: no 속임수 there either (cheat / alarm cheat / 1회용 at that object)
 // v1.27.0 — 2026-12-11 — 블라인드 다이스: the AI that peeked picks a random eye above the peeked one (was always peek+1), every level
 // v1.26.0 — 2026-12-11 — 중·상 AI decision layer (LEVEL_AI.v2): card by expected value + opponent habit, safe dial, 합선기 trap/defence, 탐지기 memory/belief (상), 리모컨 when my point is exposed (상); brains see only publicView(ev). 하 unchanged.
@@ -90,14 +92,18 @@ export const DICE = {
 };
 
 export const RULES = {
-  CONFIG: { per_type: 3, hp: 5, ai_level: 'mid', mode: 'rps' },   // v1.6.0 3 of each card (user "각각 3개씩"; was 6)
+  // v1.29.0 items_per_turn (user "설정에 턴 당 아이템 사용 횟수 제한 설정 넣어봐 기본은 1회로"): 0 = no limit
+  CONFIG: { per_type: 3, hp: 5, ai_level: 'mid', mode: 'rps', items_per_turn: 1 },
+  // v1.29.0 the items the per-turn limit counts — 합선기 (swap), 거짓말탐지기 (detector) and 탐지기 (expose) are not counted
+  //   (user "거짓말 탐지기, 합선기는 아이템 횟수 제한에 걸리지 않아 … 탐지기는 횟수 제한 영향 안받는 예외야")
+  TURN_LIMITED: ['attention', 'oneshot', 'block', 'bluff_limit', 'magnify', 'reset', 'sticker'],   // v1.6.0 3 of each card (user "각각 3개씩"; was 6)
   // Detection is limited per match. The bluff count resets each round.
   MAX_EXPOSE: 3,
   MAX_MARKS: 4, MAX_BLUFFS: 3, DIAL_COOLDOWN: 2, BLUFF_LIMIT_TURNS: 1,   // v1.22.0 ⚠ 딴짓 3 per turn (+ the cheat mark = 4 marks) · dial again 3 turns after a use
   BLUFF_LIMIT_ALLOWED: 2,
   MAGNIFY_NO_BLUFF_TURNS: 1, RESET_MAX: 2,
   // v1.28.0 ⚠ (user "경보기 1번, 합선기 2번, 테이저건 1번으로 수정해"): attention 2 → 1 · swap 1 → 2 · bluff_limit 2 → 1
-  ITEM_USES: { expose: 3, magnify: 1, bluff_limit: 1, attention: 1, swap: 2 },
+  ITEM_USES: { expose: 3, magnify: 1, bluff_limit: 1, attention: 1, swap: 1 },   // v1.29.0 ⚠ swap 2 → 1 (user "합선기 사용 횟수는 1회로")
   // v1.28.0 ⚠ (user "테이저건은 아이템 사용금지, 의심행동 2번까지 제한으로 변경해"): in the target's next turn every item is refused
   //   ('taser_no_items') and 의심 행동 stops at BLUFF_LIMIT_ALLOWED (2, 'taser_limited'). The plain 속임수 (not an item), the dial
   //   and judging stay free. Was (v1.11.0): 속임수 · 딴짓 · item uses together at most 2.
@@ -106,7 +112,7 @@ export const RULES = {
   TASER_COUNTS: ['bluff'], DIAL: [1, 2], CAP: 80,   // v1.28.0 only 의심 행동 is counted (was every 속임수 · 딴짓 · item use)
   LEVELS: { low: '하', mid: '중', high: '상' },
   // Item timing: first or second before picking, or second after the result.
-  ONCE: { attention: 'second', oneshot: 'second', reset: 'second', sticker: 'second', block: 'first', bluff_limit: 'first', swap: 'first', magnify: 'first', detector: 'judge', expose: 'judge' },
+  ONCE: { attention: 'second', oneshot: 'second', reset: 'second', sticker: 'second', block: 'first', bluff_limit: 'first', swap: 'before_result', magnify: 'first', detector: 'judge', expose: 'judge' },
   NAMES: { cheat: '속임수', bluff: '의심 행동', attention: '시선 끌기', oneshot: '1회용 속임수', block: '속임수 사용금지', bluff_limit: '행동 제한 (테이저건)', swap: '바꿔치기',
     expose: '밝혀내기', detector: '거짓말탐지기', dial: '전기충격 다이얼', reset: '포인트 위치 리셋', sticker: '1곳 탐지 금지', magnify: '돋보기' },
   // table item (data/table_arrangement.json prop) → skill
@@ -386,7 +392,8 @@ export class AiBrain {
 }
 
 // ───────── match ─────────
-export const Phase = { IDLE: 0, FIRST_PICK: 1, SECOND_PICK: 2, REVEALED: 4, MATCH_OVER: 5 };
+// v1.29.0 SWAP = after both picks, before the result: the 선공 is asked whether to use the 합선기
+export const Phase = { IDLE: 0, FIRST_PICK: 1, SECOND_PICK: 2, SWAP: 3, REVEALED: 4, MATCH_OVER: 5 };
 const L = (stage, kv, level) => log(stage, kv, level);
 
 export class GambleMatch {
@@ -409,6 +416,7 @@ export class GambleMatch {
     this.no_bluff = [null, null];
     this.judgeOpen = [false, false]; this.detector_said = [null, null];
     this.used_items = [new Set(), new Set()];
+    this.items_used = [0, 0];   // v1.29.0 items this turn (RULES.TURN_LIMITED)
     this.void_next = false; this.voidedInspection = null; this.result = 0;
     this.dial = 1; this.dial_floor = 1; this.dial_by = -1; this.bluffs_done = 0; this.bluffed_spots = new Set();
   }
@@ -437,7 +445,16 @@ export class GambleMatch {
   get ask() { return this.judgeOpen.some(Boolean); }
   label(v) { return this.dice ? DICE.label(v) : v >= 0 ? CARD_NAMES[v] : '-'; }
   cards_left(s) { return this.hands[s][0] + this.hands[s][1] + this.hands[s][2]; }
-  actor() { return this.phase === Phase.FIRST_PICK ? this.first : this.phase === Phase.SECOND_PICK ? this.second : -1; }
+  actor() { return this.phase === Phase.FIRST_PICK || this.phase === Phase.SWAP ? this.first : this.phase === Phase.SECOND_PICK ? this.second : -1; }
+  /** v1.29.0 per-turn item limit: the limit (0 = none) and whether `seat` has used it up this turn */
+  get item_limit() { return Math.max(0, Number(this.cfg.items_per_turn ?? 1) | 0); }
+  items_full(seat) { return this.item_limit > 0 && this.items_used[seat] >= this.item_limit; }
+  /** v1.29.0 the 합선기 choices now: RPS = my other card types in hand · dice = any eye (the roller never sees their own die) */
+  swap_targets(seat) {
+    if (this.dice) return [1, 2, 3, 4, 5, 6];
+    return this._avail_list(seat).filter(c => c !== this.picked[seat]);
+  }
+  _swap_open() { const f = this.first; return this.left.swap[f] > 0 && this.swap_targets(f).length > 0; }
   bluffs_allowed(s) {
     const remaining = RULES.MAX_BLUFFS - this.bluffs_done;
     const taser = this.bluff_limit[s];
@@ -447,7 +464,7 @@ export class GambleMatch {
   bluffs_room(s) { return Math.max(0, Math.min(this.bluffs_allowed(s), RULES.MAX_MARKS - this.marks.length)); }
 
   tick(dt) {
-    if (this.phase !== Phase.FIRST_PICK && this.phase !== Phase.SECOND_PICK) return;
+    if (this.phase !== Phase.FIRST_PICK && this.phase !== Phase.SECOND_PICK && this.phase !== Phase.SWAP) return;
     this.t += dt;
     const a = this.actor();
     if (this.brains[a]) this._ai_tick(a);
@@ -458,6 +475,7 @@ export class GambleMatch {
     const w = this._why_not(seat, action, arg);
     if (w) return w;
     if (this.used_items[seat]?.has(action)) return 'used_this_turn';
+    if (RULES.TURN_LIMITED.includes(action) && this.items_full(seat)) return 'item_turn_limit';   // v1.29.0
     if (!this.bluff_limit[seat]) return '';
     if (RULES.TASER_ITEMS.includes(action)) return 'taser_no_items';   // v1.28.0 ⚠ no item at all under the taser
     const k = this._taser_kind(action, arg);   // v1.28.0 only 의심 행동 counts, at most 2
@@ -491,7 +509,6 @@ export class GambleMatch {
           return arg === 'roll' ? '' : 'bad_arg';
         }
         if (!(this.hands[seat][arg] > 0)) return 'empty';
-        if (seat === this.first && arg === this.swap_to) return 'same_as_swap';
         return '';
       case 'dial':
         if (!myPick) return 'my_pick_only';
@@ -562,14 +579,14 @@ export class GambleMatch {
         if (this.magnify) return 'done';
         if (arg !== undefined && !(Number.isInteger(arg) && arg >= 0 && arg < this.spots)) return 'bad_spot';
         return '';
-      case 'swap':
-        if (seat !== this.first || this.phase !== Phase.FIRST_PICK || this.picked[seat] !== -1) return 'first_pick_only';
+      case 'swap':   // v1.29.0 ⚠ the 선공, after both picks and before the result (was: the 선공 before its pick)
+        if (seat !== this.first || this.phase !== Phase.SWAP) return 'swap_before_result';
         if (this.left.swap[seat] <= 0) return 'no_uses';
         if (this.swap_to !== -1) return 'done';
-        if (this.dice) return arg === undefined || DICE.isEye(arg) ? '' : 'bad_arg';
-        if (arg === undefined) return this._avail_list(seat).length >= 2 ? '' : 'one_type';
+        if (arg === undefined || arg === 'pass') return '';
+        if (this.dice) return DICE.isEye(arg) ? '' : 'bad_arg';
         if (!(arg >= 0 && arg < 3) || !(this.hands[seat][arg] > 0)) return 'empty';
-        if (this._avail_list(seat).length < 2) return 'one_type';
+        if (arg === this.picked[seat]) return 'same_card';
         return '';
       case 'judge':
         if (seat !== this.first) return 'judge_first_only';
@@ -610,6 +627,7 @@ export class GambleMatch {
       this._emit({ type: 'bluff_limit_end', seat });
     }
     if (this.phase === Phase.FIRST_PICK) this._start_phase(Phase.SECOND_PICK);
+    else if (this._swap_open()) this._start_phase(Phase.SWAP);   // v1.29.0 the 선공 is asked about the 합선기 first
     else this._reveal();
   }
 
@@ -630,7 +648,7 @@ export class GambleMatch {
   _roll(seat, choice) {
     const eye = choice === 'roll' ? 1 + Math.floor(this.rng.randf() * 6) : choice;
     this.picked[seat] = DICE.make(eye);
-    const shown = seat === this.first && this.swap_to !== -1 ? DICE.make(this.swap_to, true) : this.picked[seat];
+    const shown = this.picked[seat];   // v1.29.0 no fake under the cup any more (the 합선기 comes after both picks)
     L('PICK', { seat, role: seat === this.first ? 'first' : 'second', roll: 'hidden', cheated: this.cheated, marks: this.marks.map((m) => this.spot_names[m]).join('/') || '-', dial: this.dial, blocked: this.blocked, swap_to: this.swap_to !== -1 ? this.swap_to : '-' });
     L('PICK', { seat, dice: eye, under_cup: DICE.label(shown) }, 'DEBUG');
     this._emit({ type: 'pick', seat, card: 'roll', dice: [eye], shown: shown.dice.slice() });
@@ -641,6 +659,7 @@ export class GambleMatch {
     const useIssue = this.why_not(seat, 'attention');
     if (useIssue) return useIssue;
     if (!['cheat', 'bluff', 'oneshot'].includes(action)) return 'choose_alarm_action';
+    if (action === 'oneshot' && this.item_limit > 0 && this.items_used[seat] + 2 > this.item_limit) return 'item_turn_limit';   // v1.29.0 alarm + 1회용 = 2 items
     return this.why_not(seat, action, spot);   // v1.28.0 the alarm is an item: refused under the taser by why_not ('taser_no_items')
   }
 
@@ -651,7 +670,15 @@ export class GambleMatch {
     this._taser_use(seat, 'attention');
     this.alarm = { seat };
     this._emit({ type: 'alarm', seat, on: true });
-    return this.act_by(seat, action, spot);
+    const r = this.act_by(seat, action, spot);
+    this._count_item(seat, 'attention');   // v1.29.0 after its action (a 1회용 under the alarm is checked against the limit first)
+    return r;
+  }
+  _count_item(seat, kind) {   // v1.29.0 per-turn item limit
+    if (!RULES.TURN_LIMITED.includes(kind)) return;
+    this.items_used[seat] += 1;
+    L('TOOL', { seat, item_turn: `${this.items_used[seat]}/${this.item_limit || '∞'}`, kind, full: this.items_full(seat) });
+    if (this.items_full(seat)) this._emit({ type: 'items_full', seat, used: this.items_used[seat], limit: this.item_limit });
   }
 
   act_by(seat, kind, arg) {
@@ -660,6 +687,7 @@ export class GambleMatch {
     if (w) return this._refuse(kind, seat, w);
     if (Object.hasOwn(RULES.ONCE, kind) || kind === 'dial') this.used_items[seat].add(kind);
     this._taser_use(seat, kind, arg);
+    this._count_item(seat, kind);
     return this._act(seat, kind, arg);
   }
   _act(seat, kind, arg) {
@@ -713,7 +741,7 @@ export class GambleMatch {
     const underAlarm = this.alarm?.seat === seat;
     this.bluffs_done += 1;
     this.cheated = true; this.cheat_way = kind;
-    this.info = this.dice && this.swap_to !== -1 ? DICE.make(this.swap_to, true) : this.picked[this.first];
+    this.info = this.picked[this.first];   // v1.29.0 what was really played (a 합선기 can only change it later, in the dark)
     this.ownPeek[seat] = this.info;
     if (kind === 'oneshot') {   // this turn only: the chosen (AI: a random free) object is a temporary point + a mark
       this.left.oneshot[seat] -= 1;
@@ -755,17 +783,25 @@ export class GambleMatch {
     }
   }
   // 바꿔치기: decide the card that will be checked (real) → the next pick is the shown card (must be another type)
+  // v1.29.0 (user "합선기는 결과 확인 전에 사용 가능한 걸로 하고 사용여부 물어보도록 해"): in Phase.SWAP the 선공 answers —
+  //   swap_by(seat, 'pass') = no, swap_by(seat, card | eye) = the card / eye that replaces what was played, in the dark at the reveal.
+  //   Was: the 선공 set the real card BEFORE picking and then played a different 'shown' card (the peeker saw the shown one).
   swap_by(seat, card) {
-    if (this.dice && !DICE.isEye(card)) return this._refuse('swap', seat, 'bad_arg');
     const w = this.why_not(seat, 'swap', card);
     if (w) return this._refuse('swap', seat, w);
+    if (card === 'pass' || card === undefined) {
+      L('SWAP', { seat, event: 'pass', item: 'short_circuiter', left: this.left.swap[seat] });
+      this._emit({ type: 'swap_pass', seat });
+      this._reveal();
+      return { ok: true, used: false };
+    }
     this.used_items[seat].add('swap');
-    this._taser_use(seat, 'swap', card);
     this.swap_to = card; this.left.swap[seat] -= 1;
-    L('SWAP', { seat, event: 'set', item: 'short_circuiter' });
-    L('SWAP', { seat, [this.dice ? 'fake' : 'real']: this.dice ? card : CARD_NAMES[card] }, 'DEBUG');
+    L('SWAP', { seat, event: 'set', item: 'short_circuiter', left: this.left.swap[seat], when: 'after both picks, before the result' });
+    L('SWAP', { seat, played: this.label(this.picked[seat]), [this.dice ? 'eye' : 'real']: this.dice ? card : CARD_NAMES[card] }, 'DEBUG');
     this._emit({ type: 'swap_set', seat, to: card });
-    return { ok: true };
+    this._reveal();
+    return { ok: true, used: true };
   }
   judge_by(seat, choice, how) {
     const w = this.why_not(seat, 'judge', choice);
@@ -837,6 +873,7 @@ export class GambleMatch {
     this.phase = ph; this.t = 0; this.dial_floor = this.dial;
     this._emit({ type: 'phase', phase: ph, actor: this.actor() });
     const a = this.actor();
+    if (ph === Phase.SWAP) { this.plan[a] = this.brains[a] ? { at: this.aiRng[a].randf_range(0.8, 1.6) } : {}; L('SWAP', { seat: a, event: 'ask', left: this.left.swap[a] }); return; }
     this.plan[a] = this.brains[a] ? this._make_plan(a, ph) : {};
   }
   _avail_list(s) { return RPS.CARDS.filter(c => this.hands[s][c] > 0); }
@@ -915,7 +952,7 @@ export class GambleMatch {
     const dialRoll = rng.randf() < brain.dial * (important ? 0.5 : 0.15);
     const peekOpen = this._opp_can_peek(seat, false);
     // a 합선기 only pays when the opponent can peek, and the 전파차단기 would stop that peek
-    const swap = swapRoll && (!v.smartSwap || peekOpen);
+    const swap = false && swapRoll && (!v.smartSwap || peekOpen);   // v1.29.0 the 합선기 is asked after both picks now (_ai_swap); the roll still runs (same random stream)
     if (v.smartSwap && swap) block = false;
     const canPeekAfter = this._opp_can_peek(seat, block);
     let dial = dialRoll, dialWhy = 'roll';
@@ -944,6 +981,7 @@ export class GambleMatch {
       }
       return brain.chooseEV(rng, available, opponentStock);
     };
+    if (this.phase === Phase.SWAP) { if (this.t >= plan.at) this._ai_swap(seat); return; }
     if (this.phase === Phase.FIRST_PICK) {
       if (this.t < plan.at) return;
       for (const kind of ['block', 'bluff_limit']) {
@@ -951,19 +989,9 @@ export class GambleMatch {
       }
       if (plan.magnify !== undefined && !this.why_not(seat, 'magnify', plan.magnify)) this.act_by(seat, 'magnify', plan.magnify);
       if (plan.dial && !this.why_not(seat, 'dial', 2)) this.act_by(seat, 'dial', 2);
-      if (this.dice) {
-        // v1.26.0 smartSwap: a weak fake (1–2) under the cup — the peeker answers it with a small number
-        if (plan.swap && !this.why_not(seat, 'swap')) this.swap_by(seat, v2?.smartSwap ? 1 + Math.floor(rng.randf() * 2) : 1 + Math.floor(rng.randf() * 6));
-        this.pick_by(seat, 'roll');
-      } else if (plan.swap && !this.why_not(seat, 'swap')) {
-        const real = pickCard(undefined);
-        this.swap_by(seat, real);
-        const others = available.filter(card => card !== real);
-        // v1.26.0 smartSwap: show the card that beats `real` — the peeker answers it with the card `real` beats
-        const shown = v2?.smartSwap && others.includes(RPS.beats(real)) ? RPS.beats(real) : pick(rng, others);
-        if (v2) L('AI', { seat, level: brain.level, swap_real: CARD_NAMES[real], swap_shown: CARD_NAMES[shown] }, 'DEBUG');
-        this.pick_by(seat, shown);
-      } else this.pick_by(seat, pickCard(undefined));
+      // v1.29.0 the 합선기 is no longer set before the pick (it is asked after both picks — _ai_swap)
+      if (this.dice) this.pick_by(seat, 'roll');
+      else this.pick_by(seat, pickCard(undefined));
       return;
     }
     while (plan.i < plan.steps.length && this.t >= plan.steps[plan.i].time) {
@@ -995,6 +1023,21 @@ export class GambleMatch {
       this.pick_by(seat, card);
     }
   }
+  // v1.29.0 the AI's 합선기 answer — public facts only: the 「!」 the opponent left this turn (a peek is likely when there
+  //   are some) and its own card. RPS: a peeker answers my card with the card that beats it → switch to the card that beats
+  //   THAT. Dice: a peeker picks an eye above mine → switch to 6. Without marks only a small chance (a guess).
+  _ai_swap(seat) {
+    const brain = this.brains[seat], rng = this.aiRng[seat], opp = 1 - seat;
+    const marks = this.marks.filter(sp => this.mark_by[sp] === opp).length, important = this.hp.some(hp => hp <= 2);
+    const use = brain.tool(rng, 'swap', marks ? (brain.strategy ? 2.4 : 1.8) : important ? 0.5 : 0.15);
+    let to = 'pass';
+    if (use) {
+      if (this.dice) to = 6;
+      else { const counter = RPS.beats(RPS.beats(this.picked[seat])), t = this.swap_targets(seat); to = t.includes(counter) ? counter : pick(rng, t); }
+    }
+    L('AI', { seat, level: brain.level, phase: 'swap', opp_marks: marks, use: to !== 'pass', to: to === 'pass' ? '-' : this.dice ? to : CARD_NAMES[to] }, 'DEBUG');
+    this.swap_by(seat, to);
+  }
   _reveal() {
     if (this.dice) return this._reveal_dice();
     if (this.swap_to >= 0) {   // 바꿔치기: shown card → the real card (screen: lights out just before the result)
@@ -1019,8 +1062,8 @@ export class GambleMatch {
     }
   }
   _reveal_dice() {
-    if (this.swap_to !== -1) {   // the fake under the first player's cup → the real dice, in the dark
-      const f = this.first; this.shown = DICE.make(this.swap_to, true); this.swapped = true;
+    if (this.swap_to !== -1) {   // v1.29.0 the 합선기: the first player's die becomes the chosen eye, in the dark
+      const f = this.first; this.shown = this.picked[f]; this.picked[f] = DICE.make(this.swap_to); this.swapped = true;
       L('SWAP', { seat: f, event: 'reveal', shown: DICE.label(this.shown), real: DICE.label(this.picked[f]), opp_saw: this.info && this.info.dice ? DICE.label(this.info) : '-' });
       this._emit({ type: 'swap', seat: f, from: this.shown.dice.slice(), to: this.picked[f].dice.slice() });
     }
@@ -1092,7 +1135,9 @@ export const WHY_TEXT = {
   choose_die: '전광판 아래에서 주사위 눈을 고르세요',
   not_your_turn: '내 차례에만 사용 가능',
   empty: '선택한 카드 없음',
-  same_as_swap: '바꿔치기용 카드와 다른 종류를 고르세요',
+  same_card: '지금 낸 카드와 다른 종류를 고르세요',
+  swap_before_result: '선공이 두 사람 모두 낸 뒤, 결과 공개 전에만 사용 가능',
+  item_turn_limit: '이번 턴 아이템 사용 횟수를 모두 씀',
   my_pick_only: '카드를 내거나 주사위를 굴리기 전에만 사용 가능',
   bad_value: '조절 범위 1~2',
   dial_floor: '이미 최대 강도',

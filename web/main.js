@@ -1,4 +1,5 @@
-// VERSION: v1.28.0 — 2026-12-11 — (no change of its own; game version follows rules.js / play.js v1.28.0 (v1.25–v1.27 = AI work, rules.js only))
+// VERSION: v1.29.0 — 2026-12-11 — settings: 턴당 아이템 select (gm_item_limit) → game.setItemLimit
+// v1.28.0 — 2026-12-11 — (no change of its own; game version follows rules.js / play.js v1.28.0 (v1.25–v1.27 = AI work, rules.js only))
 // v1.24.0 — 2026-12-11 — (no change of its own; game version follows rules.js v1.23.0)
 // v1.22.0 — 2026-12-08 — (no change of its own)
 // v1.21.0 — 2026-12-08 — the wall alarm bell (alarm.js), say() for the win ending, TV static with its sound, HP edge overlay
@@ -70,7 +71,7 @@ import { COIN_FACES, makeCoin } from './coin.js';
 import { ITEM_INFO } from './item-text.js';
 import { CARD_KEYS } from './rules.js';
 
-export const VERSION = 'v1.28.0';
+export const VERSION = 'v1.29.0';
 const $ = (id) => document.getElementById(id);
 const status = (t, frac) => {
   $('load-text').textContent = t;
@@ -427,6 +428,17 @@ async function main() {
     log('INPUT', { action: 'game_mode', mode: gameMode }); showMode(); game.setMode(gameMode); game.newMatch();
   };
   $('b-new').onclick = () => { log('INPUT', { action: 'new_match' }); game.newMatch(); };
+  // v1.29.0 (user "설정에 턴 당 아이템 사용 횟수 제한 설정 넣어봐 기본은 1회로"): remembered like the AI level, from the next match
+  const limitSelect = $('item-limit');
+  if (limitSelect) {
+    try { const saved = localStorage.getItem('gm_item_limit'); if (['0', '1', '2', '3'].includes(saved)) limitSelect.value = saved; } catch (_) { /* storage is optional */ }
+    game.setItemLimit(limitSelect.value);
+    limitSelect.onchange = () => {
+      game.setItemLimit(limitSelect.value);
+      try { localStorage.setItem('gm_item_limit', limitSelect.value); } catch (_) { /* storage is optional */ }
+      log('진행', { 상태: '다음 경기 턴당 아이템 횟수 변경', 횟수: limitSelect.selectedOptions[0].textContent });
+    };
+  }
   aiSelect.onchange = () => {
     game.setAiLevel(aiSelect.value);
     try { localStorage.setItem('gm_ai_level', aiSelect.value); } catch (_) { /* storage is optional */ }

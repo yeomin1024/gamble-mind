@@ -1,4 +1,5 @@
-// VERSION: v1.16.0 — 2026-12-07 — the pendant lamp hangs 0.37 m higher (it covered the opponent-table view), spot × 1.46
+// VERSION: v1.29.0 — 2026-12-11 — setDial(v, rate) slower turn for the opponent dial staging · dialCentre
+// v1.16.0 — 2026-12-07 — the pendant lamp hangs 0.37 m higher (it covered the opponent-table view), spot × 1.46
 // v1.12.0 — 2026-12-07 — BUILD.clock (시계, the 6th board cell)
 // v1.6.0 — 2026-12-06 — shock dial knob scaled 0.76 about the dial centre (it covered its bezel and ticks)
 // v0.8.0 — 2026-12-05 — no tag/badge cloning (removed), stake face z-fight fix (flicker), returns slots + table for play.js
@@ -512,7 +513,8 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   const angleFor = (v) => THREE.MathUtils.degToRad(-120 + (v - 1) * 60);
   let dialTarget = angleFor(dyn.stake?.value ?? 1);
   pivot.rotation.y = dialTarget;
-  anim.push((t, dt) => { pivot.rotation.y += (dialTarget - pivot.rotation.y) * (1 - Math.exp(-dt * 14)); });
+  let dialRate = 14;   // v1.29.0 setDial(v, rate): a slower turn for the opponent's dial staging
+  anim.push((t, dt) => { pivot.rotation.y += (dialTarget - pivot.rotation.y) * (1 - Math.exp(-dt * dialRate)); });
 
   // ---------- lights that belong to fixtures ----------
   const shade = one('pendant_shade');
@@ -558,6 +560,7 @@ export function dressWorld({ room, table }, L, layout, props, dyn) {
   };
   return {
     root, lights, anim, check, dialHit, pendant, slots, table,
-    setDial(v) { dialTarget = angleFor(v); },
+    setDial(v, rate = 14) { dialTarget = angleFor(v); dialRate = rate; },
+    get dialCentre() { const b = new THREE.Box3(); for (const o of dialHit) b.expandByObject(o); return b.isEmpty() ? null : b.getCenter(new THREE.Vector3()); },   // v1.29.0 the opponent's dial view (the knob's box — the pivot sits at the table origin height)
   };
 }

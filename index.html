@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gamble Mind 도박방</title>
-<!-- VERSION: v1.21.0 — 2026-12-08 — #hurt (low-HP blurred / red pulsing view edge) · prompt, notes, peek, object menu and 넘어가기/취소/가짜 buttons moved onto the LED board (HTML copies visually hidden) -->
+<!-- VERSION: v1.29.0 — 2026-12-11 — settings: 턴당 아이템 (#item-limit, default 1) -->
+<!-- v1.21.0 — 2026-12-08 — #hurt (low-HP blurred / red pulsing view edge) · prompt, notes, peek, object menu and 넘어가기/취소/가짜 buttons moved onto the LED board (HTML copies visually hidden) -->
 <!-- v1.16.0 — 2026-12-07 — [건너뛰기] removed · #intro-talk (opponent lines) · #intro-coin (앞면/뒷면 · 먼저/나중에) -->
 <!-- v1.15.0 — 2026-12-07 — #intro-hint (문을 클릭하세요 · 건너뛰기) + body.intro hides the HUD · #lids (eyelids) · 게임 흐름 시점 · 소리 buttons -->
 <!-- v1.13.0 — 2026-12-07 — 연출 보기 panel (#demo: every item / board object / shock / result / cheat scene on a button) + 테두리 밝기 slider · v1.9.0 — 2026-12-06 — #black layer (shock cut-to-black, sight returning from the centre) · v1.4.0 — 2026-12-06 — description box bottom-left (notes move above it), board-object menu (#obj-menu: 딴짓하기 / 1회용 속임수), 자동 시점 button · v1.3.0 — 2026-12-06 — horror-tinted type (Song Myung body, East Sea Dokdo titles — bundled OFL subsets in assets/fonts) and caption plates (soot + dried-blood edge, slight flicker); item description fixed at the bottom centre · v1.0.0 — 2026-12-06 — 게임 바꾸기 button (블라인드 다이스 / 가위바위보), peek panel shows dice too · v0.8.0 — 2026-12-05 — playable room: game HUD (banner, prompt, notices, tooltip, peeked card, result), 넘어가기/취소/새 경기 buttons. Code: web/ -->
@@ -241,6 +242,13 @@ body.intro .bar,body.intro #hint,body.intro #game,body.intro #game-notes,body.in
       <option value="low">하</option><option value="mid" selected>중</option><option value="high">상</option>
     </select>
     <small id="ai-level-note">다음 경기부터 적용</small>
+  </div>
+  <div class="ai-level">
+    <label for="item-limit">턴당 아이템</label>
+    <select id="item-limit" aria-describedby="item-limit-note">
+      <option value="1" selected>1회</option><option value="2">2회</option><option value="3">3회</option><option value="0">제한 없음</option>
+    </select>
+    <small id="item-limit-note">합선기·거짓말탐지기·탐지기 제외 · 다음 경기부터</small>
   </div>
   <div class="settings-controls">
   <button id="b-flow" type="button" aria-pressed="true">게임 흐름 시점</button>
