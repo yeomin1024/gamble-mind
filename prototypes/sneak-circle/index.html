@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Sneak Circle — 시야 회피 미니게임 테스트</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+VERSION: v1.0.0 — 2026-12-12 — 최초 작성: 시야 원 회피 + 특정행동(Space 홀드) 미니게임 프로토타입
+CHANGELOG
+- v1.0.0 (2026-12-12) 전체 신규. 모듈: Config/Game.update/Game.render/Log.
+  * 경비 시야 원과 내 원이 겹친 상태에서 행동 중이면 감지 게이지 누적, 한도 초과 시 패배.
+  * 시야 밖에서 행동을 누적 시간만큼 유지하면 성공.
+참고: 연구/교육용 테스트 프로토타입입니다.
+-->
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; background:#12141a; color:#dfe3ee; font:14px/1.45 system-ui,'Malgun Gothic',sans-serif;
+         display:flex; gap:16px; padding:16px; box-sizing:border-box; min-height:100vh; flex-wrap:wrap; }
+  #left { flex:0 0 auto; }
+  canvas { background:#1b1f2a; border:2px solid #3a4157; display:block; max-width:100%; }
+  #side { flex:1 1 300px; max-width:420px; }
+  h1 { font-size:16px; margin:0 0 8px; }
+  fieldset { border:1px solid #3a4157; border-radius:6px; margin:0 0 10px; padding:8px 10px; }
+  legend { padding:0 6px; color:#8ea0d0; }
+  label { display:grid; grid-template-columns:130px 1fr 52px; align-items:center; gap:6px; margin:3px 0; }
+  select { grid-column:2 / 4; background:#222838; color:inherit; border:1px solid #3a4157; padding:2px; }
+  .val { text-align:right; font-variant-numeric:tabular-nums; color:#9fd0ff; }
+  button { background:#2b3350; color:#fff; border:1px solid #4a5580; border-radius:4px; padding:6px 14px; cursor:pointer; }
+  button:hover { background:#38426a; }
+  #hud { margin:6px 0; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .bar { width:150px; height:12px; background:#2a2f3f; border-radius:6px; overflow:hidden; display:inline-block; vertical-align:middle; }
+  .bar > i { display:block; height:100%; width:0; }
+  #log { height:150px; overflow:auto; background:#0c0e13; border:1px solid #2a2f3f; padding:6px; font:12px/1.35 ui-monospace,Consolas,monospace; white-space:pre-wrap; }
+  .hint { color:#8a93ab; font-size:12px; }
+</style>
+</head>
+<body>
+<div id="left">
+  <h1>Sneak Circle <span class="hint">v1.0.0</span></h1>
+  <canvas id="cv" width="720" height="480" tabindex="0"></canvas>
+  <div id="hud">
+    <span>감지 <span class="bar"><i id="bDet" style="background:#ff5a5a"></i></span></span>
+    <span>행동 진행 <span class="bar"><i id="bAct" style="background:#5affa0"></i></span></span>
+    <span id="state">대기</span>
+  </div>
+  <div class="hint">방향키: 이동 · <b>Space</b>(누르고 유지): 특정 행동 · R: 재시작 · P: 일시정지<br>
+    시야 원 <b>밖</b>에서 Space를 유지하면 진행도가 차서 성공, 시야 원과 겹친 채 행동하면 감지 게이지가 차서 패배.</div>
+</div>
+
+<div id="side">
+  <fieldset><legend>크기 설정</legend>
+    <label>영역 가로 <input type="range" id="arenaW" min="300" max="1000" step="10" value="720"><span class="val"></span></label>
+    <label>영역 세로 <input type="range" id="arenaH" min="200" max="700" step="10" value="480"><span class="val"></span></label>
+    <label>내 반지름 <input type="range" id="myR" min="4" max="30" step="1" value="9"><span class="val"></span></label>
+    <label>상대 몸 반지름 <input type="range" id="wR" min="6" max="40" step="1" value="14"><span class="val"></span></label>
+    <label>상대 시야 반지름 <input type="range" id="vR" min="40" max="300" step="5" value="120"><span class="val"></span></label>
+  </fieldset>
+  <fieldset><legend>규칙 설정</legend>
+    <label>내 이동 속도(px/s) <input type="range" id="myV" min="60" max="400" step="10" value="180"><span class="val"></span></label>
+    <label>상대 속도(px/s) <input type="range" id="wV" min="0" max="300" step="5" value="90"><span class="val"></span></label>
+    <label>패배: 겹침 행동(초) <input type="range" id="loseT" min="0.2" max="5" step="0.1" value="1.0"><span class="val"></span></label>
+    <label>성공: 행동 유지(초) <input type="range" id="winT" min="0.5" max="10" step="0.1" value="3.0"><span class="val"></span></label>
+    <label>감지 감소 배율 <input type="range" id="decay" min="0" max="3" step="0.1" value="1.0"><span class="val"></span></label>
+    <label>상대 이동 패턴
+      <select id="pattern">
+        <option value="bounce">직선 반사(순찰)</option>
+        <option value="wander">랜덤 방랑</option>
+        <option value="chase">천천히 추적</option>
+      </select></label>
+    <label>시야에 닿으면 <select id="touch">
+        <option value="actionOnly">행동 중일 때만 감지</option>
+        <option value="always">겹치기만 해도 감지</option>
+      </select></label>
+    <label>랜덤 시드 <input type="number" id="seed" value="1234" style="width:100%;grid-column:2 / 4"></label>
+  </fieldset>
+  <button id="apply">적용 + 재시작</button>
+  <button id="pause">일시정지</button>
+  <div class="hint" style="margin:6px 0">로그 (콘솔에도 출력, 레벨: <select id="lvl" style="display:inline;width:auto"><option>INFO</option><option>DEBUG</option><option>WARN</option></select>)</div>
+  <div id="log"></div>
+</div>
+
+<script>
+'use strict';
+/* ---------- Log: [STAGE] [TIMESTAMP] key=value ---------- */
+const Log = {
+  level: 'INFO', order: {DEBUG:0, INFO:1, WARN:2}, el: document.getElementById('log'),
+  w(lvl, stage, kv) {
+    if (this.order[lvl] < this.order[this.level]) return;
+    const line = `[${stage}] [${new Date().toISOString().slice(11,23)}] ` +
+      Object.entries(kv||{}).map(([k,v]) => `${k}=${typeof v==='number'?+v.toFixed(2):v}`).join(' ');
+    (lvl==='WARN'?console.warn:console.log)(line);
+    this.el.textContent += line + '\n';
+    if (this.el.childNodes[0].length > 20000) this.el.textContent = this.el.textContent.slice(-10000);
+    this.el.scrollTop = this.el.scrollHeight;
+  }
+};
+
+/* ---------- 시드 RNG (재현성) ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const SLIDERS = ['arenaW','arenaH','myR','wR','vR','myV','wV','loseT','winT','decay'];
+
+function readCfg() {
+  const c = {};
+  SLIDERS.forEach(k => c[k] = parseFloat($(k).value));
+  c.pattern = $('pattern').value; c.touch = $('touch').value; c.seed = parseInt($('seed').value,10)||0;
+  return c;
+}
+SLIDERS.forEach(k => {
+  const upd = () => $(k).parentElement.querySelector('.val').textContent = $(k).value;
+  $(k).addEventListener('input', upd); upd();
+});
+
+let cfg, S, rnd, last = 0, paused = false, acc = 0;
+
+function reset() {
+  cfg = readCfg();
+  if (cfg.arenaW <= 2*cfg.vR || cfg.arenaH <= 2*cfg.vR)
+    Log.w('WARN','CONFIG',{msg:'영역이 시야 지름보다 작아 시야 밖 공간이 없을 수 있음', arenaW:cfg.arenaW, arenaH:cfg.arenaH, visionDiameter:2*cfg.vR});
+  cv.width = cfg.arenaW; cv.height = cfg.arenaH;
+  rnd = mulberry32(cfg.seed);
+  const ang = rnd()*Math.PI*2;
+  S = {
+    t: 0, state: 'play',            // play | win | lose
+    me: {x: cfg.myR+10, y: cfg.arenaH - cfg.myR - 10},
+    w:  {x: cfg.arenaW/2, y: cfg.arenaH/2, vx: Math.cos(ang)*cfg.wV, vy: Math.sin(ang)*cfg.wV, tx:0, ty:0, retarget:0},
+    det: 0, act: 0, acting: false, overlap: false,
+    exposure: 0,                    // 시야에 겹친 채 행동한 총 시간(진단용)
+    lastLogT: 0, prevOverlap: false, prevActing: false
+  };
+  Log.w('INFO','CONFIG',{...cfg, version:'v1.0.0'});
+  Log.w('INFO','RULE',{lose:`겹침+행동 누적 ${cfg.loseT}s`, win:`시야 밖 행동 누적 ${cfg.winT}s`, touchMode:cfg.touch});
+  $('state').textContent = '진행 중'; $('state').style.color = '';
+}
+
+const keys = {};
+addEventListener('keydown', e => {
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+  if (e.repeat) return;
+  keys[e.key] = true;
+  if (e.key.toLowerCase()==='r') reset();
+  if (e.key.toLowerCase()==='p') togglePause();
+});
+addEventListener('keyup', e => keys[e.key] = false);
+addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k]=false));
+
+function togglePause(){ paused=!paused; $('pause').textContent=paused?'계속':'일시정지'; Log.w('INFO','CTRL',{paused}); }
+
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+
+function update(dt) {
+  if (S.state !== 'play') return;
+  S.t += dt;
+  const {me, w} = S, c = cfg;
+
+  /* 내 이동 (대각선 정규화) */
+  let dx = (keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0), dy = (keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
+  if (dx&&dy){dx*=Math.SQRT1_2; dy*=Math.SQRT1_2;}
+  me.x = clamp(me.x + dx*c.myV*dt, c.myR, c.arenaW-c.myR);
+  me.y = clamp(me.y + dy*c.myV*dt, c.myR, c.arenaH-c.myR);
+
+  /* 상대 이동: 몸 반지름 기준으로 영역 안에 유지 */
+  const m = c.wR;
+  if (c.pattern === 'bounce') {
+    w.x += w.vx*dt; w.y += w.vy*dt;
+    if (w.x<m||w.x>c.arenaW-m){w.vx*=-1; w.x=clamp(w.x,m,c.arenaW-m);}
+    if (w.y<m||w.y>c.arenaH-m){w.vy*=-1; w.y=clamp(w.y,m,c.arenaH-m);}
+  } else if (c.pattern === 'wander') {
+    w.retarget -= dt;
+    if (w.retarget<=0 || Math.hypot(w.tx-w.x,w.ty-w.y)<8){
+      w.tx = m + rnd()*(c.arenaW-2*m); w.ty = m + rnd()*(c.arenaH-2*m); w.retarget = 1+rnd()*2;
+    }
+    const d = Math.hypot(w.tx-w.x,w.ty-w.y)||1;
+    w.x += (w.tx-w.x)/d*c.wV*dt; w.y += (w.ty-w.y)/d*c.wV*dt;
+  } else { /* chase: 내 위치를 향해 이동 */
+    const d = Math.hypot(me.x-w.x,me.y-w.y)||1;
+    w.x = clamp(w.x+(me.x-w.x)/d*c.wV*dt, m, c.arenaW-m);
+    w.y = clamp(w.y+(me.y-w.y)/d*c.wV*dt, m, c.arenaH-m);
+  }
+
+  /* 판정: 내 원과 시야 원이 겹치면 노출(원-원 교차). 시야 계산은 현재 프레임 상태만 사용 → 미래 정보 없음 */
+  const dist = Math.hypot(me.x-w.x, me.y-w.y);
+  S.overlap = dist < c.vR + c.myR;
+  S.acting = !!keys[' '];
+  const exposedNow = S.overlap && (c.touch==='always' || S.acting);
+
+  if (S.acting) S.act = Math.min(1, S.act + dt/c.winT);       // 행동 진행(시야 밖이든 안이든 진행; 안이면 감지도 누적)
+  if (exposedNow) { S.det += dt/c.loseT; S.exposure += dt; }
+  else S.det = Math.max(0, S.det - dt/c.loseT*c.decay);
+
+  /* 상태 전이 로그 (프레임마다가 아니라 변화 시점만) */
+  if (S.overlap !== S.prevOverlap) Log.w('DEBUG','VISION',{overlap:S.overlap, dist, threshold:c.vR+c.myR, t:S.t});
+  if (S.acting !== S.prevActing) Log.w('INFO','ACTION',{acting:S.acting, insideVision:S.overlap, det:S.det, progress:S.act, t:S.t});
+  S.prevOverlap = S.overlap; S.prevActing = S.acting;
+  if (S.t - S.lastLogT >= 1) { S.lastLogT = S.t;
+    Log.w('DEBUG','TICK',{t:S.t, me:`${me.x|0},${me.y|0}`, watcher:`${w.x|0},${w.y|0}`, dist, det:S.det, progress:S.act}); }
+
+  /* 결과 판정: 동시 만족 시 패배 우선(보수적) */
+  if (S.det >= 1) { S.state='lose'; Log.w('INFO','RESULT',{result:'LOSE', t:S.t, exposure:S.exposure, reason:'시야 노출 한도 초과'}); }
+  else if (S.act >= 1) { S.state='win'; Log.w('INFO','RESULT',{result:'WIN', t:S.t, exposure:S.exposure, reason:'행동 완료'}); }
+}
+
+function render() {
+  const c = cfg, {me, w} = S;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  /* 시야 원 */
+  const hot = S.overlap && (c.touch==='always' || S.acting);
+  ctx.beginPath(); ctx.arc(w.x,w.y,c.vR,0,Math.PI*2);
+  ctx.fillStyle = hot ? 'rgba(255,70,70,0.30)' : 'rgba(255,220,90,0.16)'; ctx.fill();
+  ctx.strokeStyle = hot ? '#ff5a5a' : '#e6c84a'; ctx.lineWidth = 2; ctx.stroke();
+  /* 상대 몸 */
+  ctx.beginPath(); ctx.arc(w.x,w.y,c.wR,0,Math.PI*2); ctx.fillStyle='#e05a5a'; ctx.fill();
+  /* 나 */
+  ctx.beginPath(); ctx.arc(me.x,me.y,c.myR,0,Math.PI*2);
+  ctx.fillStyle = S.acting ? '#5affa0' : '#6ab4ff'; ctx.fill();
+  if (S.acting){ ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(me.x,me.y,c.myR+4,0,Math.PI*2); ctx.stroke(); }
+  if (S.state!=='play'){
+    ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.fillStyle = S.state==='win'?'#5affa0':'#ff6a6a'; ctx.font='bold 40px system-ui'; ctx.textAlign='center';
+    ctx.fillText(S.state==='win'?'성공!':'발각됨 — 패배', cv.width/2, cv.height/2);
+    ctx.font='16px system-ui'; ctx.fillStyle='#ddd'; ctx.fillText('R 키로 재시작', cv.width/2, cv.height/2+30);
+  }
+  $('bDet').style.width = (clamp(S.det,0,1)*100)+'%';
+  $('bAct').style.width = (clamp(S.act,0,1)*100)+'%';
+  if (S.state==='play') $('state').textContent = paused?'일시정지':(S.overlap?'시야 안':'시야 밖');
+  else { $('state').textContent = S.state==='win'?'성공':'패배'; $('state').style.color = S.state==='win'?'#5affa0':'#ff6a6a'; }
+}
+
+/* 고정 타임스텝(1/120s): 프레임레이트와 무관한 재현 가능한 판정 */
+const STEP = 1/120;
+function frame(ts) {
+  if (!last) last = ts;
+  let dt = Math.min(0.1, (ts-last)/1000); last = ts;
+  if (!paused) { acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; } }
+  render(); requestAnimationFrame(frame);
+}
+
+$('apply').onclick = () => { reset(); cv.focus(); };
+$('pause').onclick = togglePause;
+$('lvl').onchange = e => { Log.level = e.target.value; Log.w('WARN','LOG',{level:Log.level}); };
+/* 테스트 훅 */
+window.__sneak = { get S(){return S;}, get cfg(){return cfg;}, keys, update, reset };
+reset(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
