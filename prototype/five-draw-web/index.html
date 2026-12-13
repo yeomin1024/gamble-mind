@@ -6,10 +6,15 @@
 <title>Gamble Mind — 파이브 카드 드로우 (테스트)</title>
 <meta name="claude:search" content="A single-player five-card draw poker game against an AI, with a cheating minigame: secretly peek at or swap cards by holding the mouse inside circles while the opponent moves a field of view with arrow keys to catch you. Dark green felt table, card game, bluffing and cheating mechanics. Test prototype.">
 <!--
-VERSION: v0.2.0 — 2026-12-13 — 미니게임 빨간 원 확대/시야 접촉 포착, 스킬 토글 버튼, 셔플 자동 진행, 쇼다운 사유 표시, 순서조작 2장
+VERSION: v0.3.0 — 2026-12-13 — 감시 마우스 조작(속도 상한 유지), 빨간 원은 영역 안에서만 보임, AI 감시자 사람 수준 탐색, 시야 반지름 축소
 NOTE: 연구/테스트용 프로토타입. 실제 도박/금융 조언이 아님.
 
 CHANGELOG
+- v0.3.0 | 2026-12-13 | 사용자 피드백 반영
+    · runMinigame : 감시 조작을 방향키 → 마우스 커서로 변경(시야는 커서를 따라가며 이동속도는 기존 vSpeed 상한 유지)
+    · runMinigame/draw/isVis : 빨간 원은 '원 영역 안'에 있을 때만 보이고(감시자 화면) 포착도 영역 안에서만 성립
+    · aiWatcherStep : 영역을 하나씩 차례로 확인(scan) → 발견 시 0.2~0.35초 반응 후 추적(track) → 놓치면 마지막 이동 방향의 영역 탐색(search)
+    · DEFAULTS.viewR 70 → 40 (영역 반지름 45보다 조금 작게)
 - v0.2.0 | 2026-12-13 | 사용자 피드백 반영
     · runMinigame/draw : 커서 위치의 빨간 원(물체)이 누르면 커지고 원 영역은 고정. 시야가 커진 원에 '걸치기만 해도' 게이지 +1
     · skillPicker : 체크박스 → 토글 버튼
@@ -133,11 +138,11 @@ select,input[type=number]{font:inherit;background:#101a14;color:var(--ink);borde
 
 <script>
 'use strict';
-const VERSION='v0.2.0';
+const VERSION='v0.3.0';
 
 /* ====================== 설정 ====================== */
 const DEFAULTS={
-  zones:3,zoneR:45,objR:8,objGrow:3,viewR:70,viewSpeed:230,holdSec:1.5,timeLimit:12,catchSec:0.7,
+  zones:3,zoneR:45,objR:8,objGrow:3,viewR:40,viewSpeed:230,holdSec:1.5,timeLimit:12,catchSec:0.7,
   viewScaleK:0.15,speedScaleK:0.20,
   aiCheatProb:0.35,aiWatchProb:0.5,aiAccuseProb:0.10,decoyProb:0.25,
   startCoins:20,ante:1,maxRaises:3,seed:0
@@ -318,7 +323,7 @@ function skillPicker(phaseKey){
       b.onclick=()=>{sel.has(k)?sel.delete(k):sel.add(k);b.classList.toggle('on',sel.has(k));};
       return b;
     });
-    const wb=el('button',{class:'tog'},'👁 감시 (상대 미니게임에서 시야 조작, 방향키)');
+    const wb=el('button',{class:'tog'},'👁 감시 (상대 미니게임에서 마우스로 시야 조작)');
     wb.onclick=()=>{watch=!watch;wb.classList.toggle('on',watch);};
     panel(`스킬 단계 — ${phaseName(phaseKey)}`,[
       el('div',{class:'note'},'버튼을 눌러 선택/해제 (상대에게 비공개, 동시에 결정). 선택한 속임수마다 미니게임을 통과해야 효과가 적용됩니다.'),
@@ -610,7 +615,7 @@ async function runMatch(){
 }
 
 /* ====================== 미니게임 ====================== */
-const MOUSE={x:360,y:400,down:false};const KEYS={};let MG=null;
+const MOUSE={x:360,y:220,down:false};let MG=null;
 (function initInput(){
   const cv=$('#mgcanvas');
   const pos=e=>{const r=cv.getBoundingClientRect();MOUSE.x=(e.clientX-r.left)*cv.width/r.width;MOUSE.y=(e.clientY-r.top)*cv.height/r.height;};
@@ -619,8 +624,6 @@ const MOUSE={x:360,y:400,down:false};const KEYS={};let MG=null;
   cv.addEventListener('pointerup',()=>{MOUSE.down=false;});
   cv.addEventListener('pointercancel',()=>{MOUSE.down=false;});
   addEventListener('blur',()=>{MOUSE.down=false;});
-  addEventListener('keydown',e=>{KEYS[e.key]=true;if(MG&&e.key.startsWith('Arrow'))e.preventDefault();});
-  addEventListener('keyup',e=>{KEYS[e.key]=false;});
 })();
 
 function runMinigame({cheater,skill,armed,decoy=false,canSkip=false}){
@@ -638,22 +641,60 @@ function runMinigame({cheater,skill,armed,decoy=false,canSkip=false}){
     const objRad=()=>S.objR*(1+(S.objGrow-1)*grow);
     const skipBtn=$('#mgskip');skipBtn.style.display=canSkip?'':'none';skipBtn.onclick=()=>finish('skip','속임수 안 함');
     const limit=decoy?5:S.timeLimit;
-    const aw={tx:zones[0].x,ty:zones[0].y,dwell:0};
+    const aw={mode:'scan',visited:new Set(),tz:null,tx:0,ty:0,dwell:0,react:0,seen:false,prev:null,vel:{x:0,y:0},last:null,lostT:0,nx:0,ny:0,nT:0,started:false};
+    const setZone=z=>{aw.tz=z;aw.tx=clamp(z.x+ri(-12,12),10,W-10);aw.ty=clamp(z.y+ri(-12,12),10,H-10);};
+    const nearestUnvisited=()=>{
+      let list=zones.filter(z=>!aw.visited.has(z));if(!list.length){aw.visited.clear();list=zones.slice();}
+      if(!aw.started){aw.started=true;return pick(list);}
+      let best=null,bd=1e9;list.forEach(z=>{const d=Math.hypot(z.x-view.x,z.y-view.y)+rng()*25;if(d<bd){bd=d;best=z;}});return best;
+    };
+    const stepTo=(x,y,sp,dt)=>{const dx=x-view.x,dy=y-view.y,d=Math.hypot(dx,dy);if(d<0.5)return d;const m=Math.min(d,sp*dt);view.x+=dx/d*m;view.y+=dy/d*m;return d-m;};
+    const inZone=(x,y)=>zones.some(z=>Math.hypot(z.x-x,z.y-y)<S.zoneR);
+    const isVis=viewR=>inZone(obj.x,obj.y)&&Math.hypot(view.x-obj.x,view.y-obj.y)<viewR+objRad();
     const ac={tz:zones[0],dangerT:0,retarget:0};
     const aiSpeed=200;
     const cheaterName=humanCheats?'당신':'AI';
     $('#mgtitle').textContent=humanCheats?`속임수 미니게임 — 당신(속임수: ${SKILL_NAME[skill]||skill}) vs AI(감시)`:`속임수 미니게임 — AI가 무언가 시도 중 · 당신(감시)`;
     $('#mghelp').textContent=humanCheats
       ?'마우스 위치의 작은 빨간 원을 원 영역 위로 옮기고 버튼을 누르고 있으면(누르면 빨간 원이 커짐) 영역마다 누적 '+S.holdSec+'초가 채워집니다. 붉은 테두리 원은 상대 시야 — 커진 원이 시야에 조금이라도 걸치면 게이지가 오릅니다.'+(canSkip?' 속임수를 안 쓸 거면 가만히 있거나 아래 버튼을 누르세요.':'')
-      :'방향키로 시야(노란 원)를 이동하세요. 시야 안에서만 빨간 원(상대 커서)이 보이며, 커진 원이 시야에 걸치면 의심게이지가 오르고 '+S.catchSec+'초 연속 포착하면 발각됩니다.';
-    $('#mg').classList.add('on');MG={zones,obj,view};
+      :'마우스 커서로 시야(노란 원)를 움직이세요(시야는 정해진 속도로 커서를 따라옵니다). 빨간 원(상대 커서)은 원 영역 안에서, 시야 안에 있을 때만 보입니다. 커진 원이 시야에 걸치면 의심게이지가 오르고 '+S.catchSec+'초 연속 포착하면 발각됩니다.';
+    $('#mg').classList.add('on');MG={zones,obj,view,aw};
     log('INFO','MINI-START',{cheater:cheaterName,skill,armed,decoy,zones:S.zones,time_limit:limit,gauge_cheater:G.gauge[cheater]},cheater===1&&false);
 
-    function aiWatcherStep(dt,vSpeed){
-      if(aw.dwell>0){aw.dwell-=dt;return;}
-      const dx=aw.tx-view.x,dy=aw.ty-view.y,d=Math.hypot(dx,dy);
-      if(d<8){aw.dwell=0.4+rng()*0.7;const z=pick(zones);aw.tx=clamp(z.x+ri(-35,35),20,W-20);aw.ty=clamp(z.y+ri(-35,35),20,H-20);return;}
-      const sp=Math.min(d,vSpeed*dt);view.x+=dx/d*sp;view.y+=dy/d*sp;
+    function aiWatcherStep(dt,vSpeed,vis){
+      // 사람 수준: ①영역을 하나씩 순서대로 확인 ②발견 시 반응 지연 후 추적 ③놓치면 마지막 이동 방향의 영역부터 탐색
+      if(vis){
+        if(!aw.seen){aw.seen=true;aw.react=0.2+rng()*0.15;}
+        if(aw.prev){aw.vel.x=aw.vel.x*0.8+(obj.x-aw.prev.x)/dt*0.2;aw.vel.y=aw.vel.y*0.8+(obj.y-aw.prev.y)/dt*0.2;}
+        aw.prev={x:obj.x,y:obj.y};aw.last={x:obj.x,y:obj.y};aw.lostT=0;
+        if(aw.mode!=='track'){aw.react-=dt;if(aw.react<=0){aw.mode='track';aw.dwell=0;aw.tz=null;aw.nT=0;log('DEBUG','AI-WATCH',{event:'spotted→track',t:t.toFixed(2)},true);}}
+      }else{
+        aw.seen=false;aw.prev=null;
+        if(aw.mode==='track'){
+          aw.lostT+=dt;
+          if(aw.lostT>0.3){
+            const from=aw.last||view,sp=Math.hypot(aw.vel.x,aw.vel.y);
+            let best=null,bs=0.2;
+            if(sp>25){
+              const ang=Math.atan2(aw.vel.y,aw.vel.x)+(rng()-0.5)*0.8,hx=Math.cos(ang),hy=Math.sin(ang);
+              zones.forEach(z=>{const dx=z.x-from.x,dy=z.y-from.y,d=Math.hypot(dx,dy);if(d<S.zoneR*0.8)return;const sc=(hx*dx+hy*dy)/d;if(sc>bs){bs=sc;best=z;}});
+            }
+            if(!best){let bd=1e9;zones.forEach(z=>{const d=Math.hypot(z.x-from.x,z.y-from.y);if(d>S.zoneR*0.8&&d<bd){bd=d;best=z;}});}
+            aw.mode='search';aw.dwell=0;aw.vel={x:0,y:0};aw.visited.clear();
+            if(best)setZone(best);
+            log('DEBUG','AI-WATCH',{event:'lost→search',zone:best?zones.indexOf(best):-1,t:t.toFixed(2)},true);
+          }
+        }
+      }
+      if(aw.mode==='track'){
+        aw.nT-=dt;if(aw.nT<=0){aw.nT=0.35;aw.nx=ri(-8,8);aw.ny=ri(-8,8);}
+        const p=aw.last||view;stepTo(p.x+aw.nx,p.y+aw.ny,vSpeed*0.95,dt);
+        return;
+      }
+      if(aw.dwell>0){aw.dwell-=dt;if(aw.dwell<=0&&aw.mode==='search')aw.mode='scan';return;}
+      if(!aw.tz)setZone(nearestUnvisited());
+      const rem=stepTo(aw.tx,aw.ty,vSpeed*0.85,dt);
+      if(rem<6){aw.dwell=0.55+rng()*0.4;aw.visited.add(aw.tz);aw.tz=null;}
     }
     function aiCheaterStep(dt,viewR){
       const dView=Math.hypot(view.x-obj.x,view.y-obj.y);
@@ -691,15 +732,14 @@ function runMinigame({cheater,skill,armed,decoy=false,canSkip=false}){
       const viewR=S.viewR*(1+S.viewScaleK*g),vSpeed=S.viewSpeed*(1+S.speedScaleK*g);
       if(humanCheats){
         obj.x=clamp(MOUSE.x,0,W);obj.y=clamp(MOUSE.y,0,H);pressing=MOUSE.down;
-        aiWatcherStep(dt,vSpeed);
+        aiWatcherStep(dt,vSpeed,isVis(viewR));
       }else{
-        let dx=(KEYS.ArrowRight?1:0)-(KEYS.ArrowLeft?1:0),dy=(KEYS.ArrowDown?1:0)-(KEYS.ArrowUp?1:0);
-        const n=Math.hypot(dx,dy)||1;view.x=clamp(view.x+dx/n*vSpeed*dt,0,W);view.y=clamp(view.y+dy/n*vSpeed*dt,0,H);
+        stepTo(clamp(MOUSE.x,0,W),clamp(MOUSE.y,0,H),vSpeed,dt);
         aiCheaterStep(dt,viewR);
       }
       grow=clamp(grow+(pressing?1:-1)*dt/0.2,0,1);
       if(pressing&&!decoy)zones.forEach(z=>{if(Math.hypot(z.x-obj.x,z.y-obj.y)<S.zoneR)z.hold=Math.min(S.holdSec,z.hold+dt);});
-      const seen=armed&&!decoy&&grow>0.1&&Math.hypot(view.x-obj.x,view.y-obj.y)<viewR+objRad();
+      const seen=armed&&!decoy&&grow>0.1&&isVis(viewR);
       if(seen){
         obs+=dt;
         if(t-lastSight>=1){lastSight=t;sightings++;G.gauge[cheater]=Math.min(5,G.gauge[cheater]+1);
@@ -727,8 +767,10 @@ function runMinigame({cheater,skill,armed,decoy=false,canSkip=false}){
         zones.forEach(z=>{circle(z.x,z.y,S.zoneR);ctx.stroke();});ctx.setLineDash([]);
         ctx.save();circle(view.x,view.y,viewR);ctx.clip();ctx.fillStyle='#17271f';ctx.fillRect(0,0,W,H);
         zones.forEach(z=>{circle(z.x,z.y,S.zoneR);ctx.fillStyle='rgba(88,166,255,.22)';ctx.fill();ctx.strokeStyle='#58a6ff';ctx.lineWidth=2;ctx.stroke();});
-        if(!decoy||true){drawObj();}
+        ctx.save();ctx.beginPath();zones.forEach(z=>{ctx.moveTo(z.x+S.zoneR,z.y);ctx.arc(z.x,z.y,S.zoneR,0,Math.PI*2);});ctx.clip();drawObj();ctx.restore();
         ctx.restore();
+        ctx.strokeStyle='rgba(224,184,76,.45)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(view.x,view.y);ctx.lineTo(MOUSE.x,MOUSE.y);ctx.stroke();
+        circle(MOUSE.x,MOUSE.y,5);ctx.stroke();
         circle(view.x,view.y,viewR);ctx.strokeStyle='#e0b84c';ctx.lineWidth=3;ctx.stroke();
       }
       // HUD
