@@ -6,10 +6,17 @@
 <title>Gamble Mind — 파이브 카드 드로우 (테스트)</title>
 <meta name="claude:search" content="A single-player five-card draw poker game against an AI, with a cheating minigame: secretly peek at or swap cards by holding the mouse inside circles while the opponent moves a field of view with arrow keys to catch you. Dark green felt table, card game, bluffing and cheating mechanics. Test prototype.">
 <!--
-VERSION: v0.1.1 — 2026-12-13 — localStorage 예외 처리, 메타 태그 추가(게시용)
+VERSION: v0.2.0 — 2026-12-13 — 미니게임 빨간 원 확대/시야 접촉 포착, 스킬 토글 버튼, 셔플 자동 진행, 쇼다운 사유 표시, 순서조작 2장
 NOTE: 연구/테스트용 프로토타입. 실제 도박/금융 조언이 아님.
 
 CHANGELOG
+- v0.2.0 | 2026-12-13 | 사용자 피드백 반영
+    · runMinigame/draw : 커서 위치의 빨간 원(물체)이 누르면 커지고 원 영역은 고정. 시야가 커진 원에 '걸치기만 해도' 게이지 +1
+    · skillPicker : 체크박스 → 토글 버튼
+    · skillStep : 셔플은 선택 없이 바로 미니게임(딜러=나) / AI가 시도할 때만 감시 미니게임(딜러=AI) / 아무것도 없으면 건너뜀
+    · evalHand/explainShowdown/render : 승자와 사유(족보 등급 또는 어떤 숫자 차이) 표시
+    · orderPlan : 유리한 카드 2~3장 → 2장 고정(2장까지)
+    · DEFAULTS.objGrow 추가(누를 때 물체 확대 배율)
 - v0.1.1 | 2026-12-13 | S/saveSettings : localStorage 접근 try/catch (샌드박스 대응), claude:search 메타 추가
 - v0.1.0 | 2026-12-13 | 신규 작성
     · 전체 진행(shuffle→deal→bet1→exchange→bet2→showdown) : playGame()
@@ -33,6 +40,9 @@ button{font:inherit;color:var(--ink);background:#25382d;border:1px solid #3b5a4a
 button:hover:not(:disabled){background:#2f4a3a}
 button:disabled{opacity:.4;cursor:not-allowed}
 button.pri{background:#7a5a12;border-color:var(--gold)}
+button.tog.on{background:#7a5a12;border-color:var(--gold)}
+button.tog.on::before{content:'✔ '}
+.btns.col{flex-direction:column;align-items:stretch}
 button.danger{background:#6b2723;border-color:var(--red)}
 select,input[type=number]{font:inherit;background:#101a14;color:var(--ink);border:1px solid #3b5a4a;border-radius:4px;padding:3px 6px}
 #status{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -114,6 +124,7 @@ select,input[type=number]{font:inherit;background:#101a14;color:var(--ink);borde
   <div id="mgtitle"></div>
   <canvas id="mgcanvas" width="720" height="440"></canvas>
   <div id="mghelp"></div>
+  <div class="btns" style="margin-top:6px"><button id="mgskip" style="display:none">속임수 안 함 (넘어가기)</button></div>
 </div></div>
 
 <div id="set"><div id="setbox"><h3 style="margin-top:0">설정 (즉시 저장, 일부는 새 매치부터 적용)</h3><div id="setfields"></div>
@@ -122,17 +133,17 @@ select,input[type=number]{font:inherit;background:#101a14;color:var(--ink);borde
 
 <script>
 'use strict';
-const VERSION='v0.1.1';
+const VERSION='v0.2.0';
 
 /* ====================== 설정 ====================== */
 const DEFAULTS={
-  zones:3,zoneR:45,objR:8,viewR:70,viewSpeed:230,holdSec:1.5,timeLimit:12,catchSec:0.7,
+  zones:3,zoneR:45,objR:8,objGrow:3,viewR:70,viewSpeed:230,holdSec:1.5,timeLimit:12,catchSec:0.7,
   viewScaleK:0.15,speedScaleK:0.20,
   aiCheatProb:0.35,aiWatchProb:0.5,aiAccuseProb:0.10,decoyProb:0.25,
   startCoins:20,ante:1,maxRaises:3,seed:0
 };
 const LABELS={
-  zones:'원 영역 개수',zoneR:'원 영역 반지름(px)',objR:'작은 물체 반지름(px)',viewR:'시야 반지름(px)',viewSpeed:'시야 이동속도(px/s)',
+  zones:'원 영역 개수',zoneR:'원 영역 반지름(px)',objR:'작은 물체 반지름(px)',objGrow:'누를 때 물체 확대 배율',viewR:'시야 반지름(px)',viewSpeed:'시야 이동속도(px/s)',
   holdSec:'영역당 필요 누름(초)',timeLimit:'미니게임 제한시간(초)',catchSec:'포착 유지시간(초)',
   viewScaleK:'게이지 1칸당 시야 크기 증가율',speedScaleK:'게이지 1칸당 시야 속도 증가율',
   aiCheatProb:'AI 속임수 시도 확률',aiWatchProb:'AI 감시 선택 확률',aiAccuseProb:'AI 탐지 버튼 확률',decoyProb:'가짜 미니게임 확률',
@@ -190,7 +201,27 @@ function evalHand(cards){
   else if(g[0][1]===2){cat=1;tb=g.map(x=>x[0]);}
   else{cat=0;tb=rs;}
   let v=cat;for(let i=0;i<5;i++)v=v*15+(tb[i]||0);
-  return{score:v,cat,name:NAMES[cat]};
+  return{score:v,cat,tb,name:NAMES[cat]};
+}
+function tbLabel(cat,i){
+  if(cat===0||cat===5)return`${i+1}번째로 높은 카드`;
+  if(cat===1)return i===0?'페어 숫자':`키커(${i}번째)`;
+  if(cat===2)return i===0?'높은 페어':i===1?'낮은 페어':'키커';
+  if(cat===3)return i===0?'트리플 숫자':`키커(${i}번째)`;
+  if(cat===4||cat===8)return'스트레이트 최고 카드';
+  if(cat===6)return i===0?'트리플 숫자':'페어 숫자';
+  return i===0?'포카드 숫자':'키커';
+}
+function explainShowdown(a,b){ // a=나, b=AI (evalHand 결과)
+  if(a.cat!==b.cat){
+    const meWin=a.cat>b.cat,hi=meWin?a:b,lo=meWin?b:a;
+    return{winner:meWin?0:1,text:`${meWin?'나':'AI'} 승리: ${hi.name}이(가) ${lo.name}보다 높은 족보입니다. (나: ${a.name} / AI: ${b.name})`};
+  }
+  for(let i=0;i<a.tb.length;i++)if(a.tb[i]!==b.tb[i]){
+    const meWin=a.tb[i]>b.tb[i];
+    return{winner:meWin?0:1,text:`${meWin?'나':'AI'} 승리: 둘 다 ${a.name}, ${tbLabel(a.cat,i)}에서 갈림 — 나 ${rl(a.tb[i])} vs AI ${rl(b.tb[i])}`};
+  }
+  return{winner:null,text:`무승부: 둘 다 ${a.name}이며 숫자까지 완전히 같습니다.`};
 }
 function newDeck(){return shuffle(ALL.map(c=>({...c})));}
 function sampleK(pool,k){const idx=new Set();while(idx.size<k)idx.add(Math.floor(rng()*pool.length));return[...idx].map(i=>pool[i]);}
@@ -202,7 +233,7 @@ function newMatch(){
   G={stacks:[S.startCoins,S.startCoins],gauge:[0,0],dealer:0,pot:0,hands:[[],[]],deck:[],
      disabled:[new Set(),new Set()],detectOff:[false,false],streak:[0,0],gameNo:0,used:[false,false],
      phaseCheats:[[],[]],known:[new Set(),new Set()],showdown:false,phase:'',over:false,bets:[0,0],
-     orderOk:false,sel:new Set(),exchanging:false,seed:0,result:''};
+     orderOk:false,explain:'',sel:new Set(),exchanging:false,seed:0,result:''};
 }
 
 /* ====================== UI 헬퍼 ====================== */
@@ -262,7 +293,8 @@ function render(){
   $('#center').replaceChildren(
     el('div',{},`판 #${G.gameNo} · 페이즈: `,el('b',{style:'font-size:14px'},phaseName(G.phase))),
     el('div',{},'팟 ',el('b',{},G.pot),`  (이번 라운드 베팅 나 ${G.bets[0]} / AI ${G.bets[1]})`),
-    mine?el('div',{style:'font-size:12px;color:var(--mute)'},'내 족보: '+mine):'');
+    mine?el('div',{style:'font-size:12px;color:var(--mute)'},'내 족보: '+mine+(G.showdown?'  /  AI 족보: '+evalHand(G.hands[1]).name:'')):'',
+    G.explain?el('div',{style:'margin-top:6px;color:#fff;font-weight:700'},G.explain):'');
 }
 const phaseName=p=>({shuffle:'셔플',bet1:'1차 베팅',exchange:'카드 교환',bet2:'2차 베팅',showdown:'결과',end:'종료'}[p]||'-');
 
@@ -278,18 +310,20 @@ function avail(p,sk,phaseKey){
 function skillPicker(phaseKey){
   return new Promise(res=>{
     const keys=phaseKey==='shuffle'?['order']:['peek','swap'];
+    const sel=new Set();let watch=false;
     const rows=keys.map(k=>{
       const a=avail(0,k,phaseKey);
       const label=k==='peek'?`엿보기 (${phaseKey==='bet1'?'상대 패 5장 전부':'상대 패 랜덤 2장'})`:k==='swap'?'바꿔치기 (내 패 1장을 덱의 최적 카드로)':'순서조작 (유리한 패 분배, 딜러 전용)';
-      const cb=el('input',{type:'checkbox',disabled:!a.ok});
-      return{k,cb,lab:el('label',{class:'chk'+(a.ok?'':' off')},cb,' '+label,a.ok?'':el('small',{},` (${a.why})`))};
+      const b=el('button',{class:'tog',disabled:!a.ok,title:a.ok?'':a.why},label+(a.ok?'':` (${a.why})`));
+      b.onclick=()=>{sel.has(k)?sel.delete(k):sel.add(k);b.classList.toggle('on',sel.has(k));};
+      return b;
     });
-    const watch=el('input',{type:'checkbox'});
-    const wl=el('label',{class:'chk'},watch,' 감시 (상대 미니게임에서 시야 조작, 방향키)');
+    const wb=el('button',{class:'tog'},'👁 감시 (상대 미니게임에서 시야 조작, 방향키)');
+    wb.onclick=()=>{watch=!watch;wb.classList.toggle('on',watch);};
     panel(`스킬 단계 — ${phaseName(phaseKey)}`,[
-      el('div',{class:'note'},'선택은 상대에게 비공개이고 동시에 결정됩니다. 선택한 속임수마다 미니게임을 통과해야 효과가 적용됩니다.'),
-      ...rows.map(r=>r.lab),wl,
-      el('div',{class:'btns',style:'margin-top:8px'},el('button',{class:'pri',onclick:()=>res({cheats:rows.filter(r=>r.cb.checked).map(r=>r.k),watch:watch.checked})},'완료'))]);
+      el('div',{class:'note'},'버튼을 눌러 선택/해제 (상대에게 비공개, 동시에 결정). 선택한 속임수마다 미니게임을 통과해야 효과가 적용됩니다.'),
+      el('div',{class:'btns col'},...rows,wb),
+      el('div',{class:'btns',style:'margin-top:8px'},el('button',{class:'pri',onclick:()=>res({cheats:[...sel],watch})},'완료'))]);
   });
 }
 function aiSkillPick(phaseKey){
@@ -307,7 +341,7 @@ function orderPlan(d){
   else if(type==='trips'){const r=ri(2,14);suits().slice(0,3).forEach(s=>want.push([r,s]));}
   else if(type==='straight'){const lo=ri(1,10);for(let k=0;k<5;k++){let r=lo+k;if(r===1)r=14;want.push([r,ri(0,3)]);}}
   else{const s=ri(0,3);ranks(5).forEach(r=>want.push([r,s]));}
-  const k=Math.min(want.length,ri(2,3));
+  const k=Math.min(want.length,2);
   const cards=shuffle(want.slice()).slice(0,k).map(([r,s])=>{const i=d.findIndex(c=>c.r===r&&c.s===s);return d.splice(i,1)[0];});
   return{type,k,combo:want.map(([r,s])=>rl(r)+SUIT[s]).join(' '),cards};
 }
@@ -349,7 +383,12 @@ function applySkill(c,sk,key){
 /* ====================== 스킬 단계(선택→미니게임) ====================== */
 async function skillStep(key){
   G.phaseCheats=[[],[]];render();
-  const mine=await skillPicker(key);
+  let mine;
+  if(key==='shuffle'){
+    const can=avail(0,'order',key);
+    mine={cheats:can.ok?['order']:[],watch:true};
+    if(!can.ok&&G.dealer===0)log('WARN','SKILL',{who:'나',skill:'order',result:'blocked',why:can.why});
+  }else mine=await skillPicker(key);
   const ai=aiSkillPick(key);
   log('INFO','SKILL-SELECT',{phase:key,me_cheats:mine.cheats.join('+')||'-',me_watch:mine.watch});
   log('DEBUG','SKILL-SELECT',{phase:key,ai_cheats:ai.cheats.join('+')||'-',ai_watch:ai.watch},true);
@@ -358,15 +397,15 @@ async function skillStep(key){
     for(const sk of ch.cheats){
       if(!avail(c,sk,key).ok){log('WARN','SKILL',{who:NAME[c],skill:sk,result:'blocked',gauge:G.gauge[c]},c===1);continue;}
       let kind;
-      if(c===0)kind=(await runMinigame({cheater:0,skill:sk,armed:op.watch})).kind;
+      if(c===0)kind=(await runMinigame({cheater:0,skill:sk,armed:op.watch,canSkip:key==='shuffle'})).kind;
       else if(mine.watch)kind=(await runMinigame({cheater:1,skill:sk,armed:true})).kind;
       else{kind='success';log('DEBUG','MINI',{cheater:'AI',skill:sk,result:'auto-success(unwatched)'},true);}
       if(kind==='caught'){log('WARN','CAUGHT',{who:NAME[c],skill:sk,via:'minigame',phase:key});return{caught:{cheater:c,skill:sk}};}
       if(kind==='success'){applySkill(c,sk,key);G.used[c]=true;G.phaseCheats[c].push(sk);}
-      else log('INFO','SKILL',{who:NAME[c],skill:sk,result:'timeout→자동 완료'},c===1&&!mine.watch);
+      else log('INFO','SKILL',{who:NAME[c],skill:sk,result:kind==='skip'?'속임수 안 함':'timeout→자동 완료'},c===1&&!mine.watch);
     }
   }
-  if(mine.watch&&!ai.cheats.length&&rng()<S.decoyProb){
+  if(mine.watch&&!ai.cheats.length&&!(key==='shuffle'&&G.dealer===0)&&rng()<S.decoyProb){
     log('DEBUG','MINI',{decoy:true},true);
     await runMinigame({cheater:1,skill:'decoy',armed:false,decoy:true});
   }
@@ -507,7 +546,7 @@ function foulOutcome(c,sk){G.disabled[c].add(sk);log('WARN','FOUL',{who:NAME[c],
 
 /* ====================== 한 판 ====================== */
 async function playGame(){
-  G.gameNo++;G.used=[false,false];G.hands=[[],[]];G.pot=0;G.known=[new Set(),new Set()];G.showdown=false;G.bets=[0,0];G.orderOk=false;
+  G.gameNo++;G.explain='';G.used=[false,false];G.hands=[[],[]];G.pot=0;G.known=[new Set(),new Set()];G.showdown=false;G.bets=[0,0];G.orderOk=false;
   log('INFO','GAME',{no:G.gameNo,dealer:NAME[G.dealer],stack_me:G.stacks[0],stack_ai:G.stacks[1],gauge_me:G.gauge[0],gauge_ai:G.gauge[1]});
   // 1. 셔플
   for(;;){
@@ -536,11 +575,13 @@ async function playGame(){
     G.phase='showdown';G.showdown=true;render();
     const a=evalHand(G.hands[0]),b=evalHand(G.hands[1]);
     log('INFO','SHOWDOWN',{me:csl(G.hands[0])+' ('+a.name+')',ai:csl(G.hands[1])+' ('+b.name+')',me_score:a.score,ai_score:b.score});
+    const ex=explainShowdown(a,b);G.explain=ex.text;render();
+    log('INFO','SHOWDOWN-WHY',{winner:ex.winner==null?'draw':NAME[ex.winner],why:ex.text});
     out={winner:a.score>b.score?0:a.score<b.score?1:null,reason:`${a.name} vs ${b.name}`};
   }
   const msg=settle(out);G.phase='end';render();
   await choose(`판 종료 — ${msg}`,[{label:G.over?'매치 결과 보기':'다음 판',value:1,cls:'pri'}],
-    `내 코인 ${G.stacks[0]} / AI 코인 ${G.stacks[1]}`);
+    `${G.explain?G.explain+' · ':''}내 코인 ${G.stacks[0]} / AI 코인 ${G.stacks[1]}`);
 }
 async function bettingPhase(key){
   G.phase=key;render();
@@ -582,7 +623,7 @@ const MOUSE={x:360,y:400,down:false};const KEYS={};let MG=null;
   addEventListener('keyup',e=>{KEYS[e.key]=false;});
 })();
 
-function runMinigame({cheater,skill,armed,decoy=false}){
+function runMinigame({cheater,skill,armed,decoy=false,canSkip=false}){
   return new Promise(resolve=>{
     const W=720,H=440,cv=$('#mgcanvas'),ctx=cv.getContext('2d');
     const humanCheats=cheater===0;
@@ -594,6 +635,8 @@ function runMinigame({cheater,skill,armed,decoy=false}){
     while(zones.length<S.zones)zones.push({x:ri(80,W-80),y:ri(80,H-100),hold:0});
     const obj={x:W/2,y:H-40},view={x:W/2,y:H/2};
     let pressing=false,grow=0,t=0,obs=0,lastSight=-9,done=false,sightings=0,banner='';
+    const objRad=()=>S.objR*(1+(S.objGrow-1)*grow);
+    const skipBtn=$('#mgskip');skipBtn.style.display=canSkip?'':'none';skipBtn.onclick=()=>finish('skip','속임수 안 함');
     const limit=decoy?5:S.timeLimit;
     const aw={tx:zones[0].x,ty:zones[0].y,dwell:0};
     const ac={tz:zones[0],dangerT:0,retarget:0};
@@ -601,8 +644,8 @@ function runMinigame({cheater,skill,armed,decoy=false}){
     const cheaterName=humanCheats?'당신':'AI';
     $('#mgtitle').textContent=humanCheats?`속임수 미니게임 — 당신(속임수: ${SKILL_NAME[skill]||skill}) vs AI(감시)`:`속임수 미니게임 — AI가 무언가 시도 중 · 당신(감시)`;
     $('#mghelp').textContent=humanCheats
-      ?'마우스로 물체(흰 점)를 이동하고, 원 영역 위에서 버튼을 누르고 있으면 3개 영역이 모두 커집니다. 영역마다 누적 '+S.holdSec+'초를 채우세요. 붉은 원은 상대 시야입니다.'
-      :'방향키로 시야(노란 원)를 이동하세요. 시야 안에서만 물체와 원의 확대가 보입니다. 물체를 누르고 있는 상태로 '+S.catchSec+'초 연속 포착하면 발각됩니다.';
+      ?'마우스 위치의 작은 빨간 원을 원 영역 위로 옮기고 버튼을 누르고 있으면(누르면 빨간 원이 커짐) 영역마다 누적 '+S.holdSec+'초가 채워집니다. 붉은 테두리 원은 상대 시야 — 커진 원이 시야에 조금이라도 걸치면 게이지가 오릅니다.'+(canSkip?' 속임수를 안 쓸 거면 가만히 있거나 아래 버튼을 누르세요.':'')
+      :'방향키로 시야(노란 원)를 이동하세요. 시야 안에서만 빨간 원(상대 커서)이 보이며, 커진 원이 시야에 걸치면 의심게이지가 오르고 '+S.catchSec+'초 연속 포착하면 발각됩니다.';
     $('#mg').classList.add('on');MG={zones,obj,view};
     log('INFO','MINI-START',{cheater:cheaterName,skill,armed,decoy,zones:S.zones,time_limit:limit,gauge_cheater:G.gauge[cheater]},cheater===1&&false);
 
@@ -614,7 +657,7 @@ function runMinigame({cheater,skill,armed,decoy=false}){
     }
     function aiCheaterStep(dt,viewR){
       const dView=Math.hypot(view.x-obj.x,view.y-obj.y);
-      const danger=dView<viewR+S.objR+55;
+      const danger=dView<viewR+objRad()+55;
       ac.dangerT=danger?ac.dangerT+dt:0;
       const panic=ac.dangerT>0.25;
       ac.retarget-=dt;
@@ -637,6 +680,7 @@ function runMinigame({cheater,skill,armed,decoy=false}){
       if(done)return;done=true;banner=text;draw();
       log(kind==='caught'?'WARN':'INFO','MINI-END',{cheater:cheaterName,result:kind,time:t.toFixed(2),sightings,holds:zones.map(z=>+z.hold.toFixed(2)),gauge_cheater:G.gauge[cheater]});
       render();
+      skipBtn.style.display='none';
       setTimeout(()=>{$('#mg').classList.remove('on');MG=null;resolve({kind,sightings});},1100);
     }
     let last=performance.now();
@@ -655,7 +699,7 @@ function runMinigame({cheater,skill,armed,decoy=false}){
       }
       grow=clamp(grow+(pressing?1:-1)*dt/0.2,0,1);
       if(pressing&&!decoy)zones.forEach(z=>{if(Math.hypot(z.x-obj.x,z.y-obj.y)<S.zoneR)z.hold=Math.min(S.holdSec,z.hold+dt);});
-      const seen=armed&&!decoy&&pressing&&Math.hypot(view.x-obj.x,view.y-obj.y)<viewR+S.objR;
+      const seen=armed&&!decoy&&grow>0.1&&Math.hypot(view.x-obj.x,view.y-obj.y)<viewR+objRad();
       if(seen){
         obs+=dt;
         if(t-lastSight>=1){lastSight=t;sightings++;G.gauge[cheater]=Math.min(5,G.gauge[cheater]+1);
@@ -669,21 +713,21 @@ function runMinigame({cheater,skill,armed,decoy=false}){
     function draw(viewRIn){
       const viewR=viewRIn||S.viewR*(1+S.viewScaleK*G.gauge[cheater]);
       ctx.clearRect(0,0,W,H);ctx.fillStyle='#0b1210';ctx.fillRect(0,0,W,H);
-      const zs=1+0.5*grow;
       const circle=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);};
+      const drawObj=()=>{circle(obj.x,obj.y,objRad());ctx.fillStyle='rgba(229,83,75,.92)';ctx.fill();ctx.strokeStyle=pressing?'#fff':'#7a2a26';ctx.lineWidth=2;ctx.stroke();};
       if(humanCheats){
         zones.forEach(z=>{
-          circle(z.x,z.y,S.zoneR*zs);ctx.fillStyle='rgba(88,166,255,.14)';ctx.fill();ctx.strokeStyle='#58a6ff';ctx.lineWidth=2;ctx.stroke();
-          ctx.beginPath();ctx.arc(z.x,z.y,S.zoneR*zs+7,-Math.PI/2,-Math.PI/2+Math.PI*2*z.hold/S.holdSec);ctx.strokeStyle=z.hold>=S.holdSec?'#6bdc7a':'#e0b84c';ctx.lineWidth=4;ctx.stroke();
+          circle(z.x,z.y,S.zoneR);ctx.fillStyle='rgba(88,166,255,.14)';ctx.fill();ctx.strokeStyle='#58a6ff';ctx.lineWidth=2;ctx.stroke();
+          ctx.beginPath();ctx.arc(z.x,z.y,S.zoneR+7,-Math.PI/2,-Math.PI/2+Math.PI*2*z.hold/S.holdSec);ctx.strokeStyle=z.hold>=S.holdSec?'#6bdc7a':'#e0b84c';ctx.lineWidth=4;ctx.stroke();
         });
         circle(view.x,view.y,viewR);ctx.fillStyle='rgba(229,83,75,.12)';ctx.fill();ctx.strokeStyle='rgba(229,83,75,.85)';ctx.lineWidth=2;ctx.stroke();
-        circle(obj.x,obj.y,S.objR);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle=pressing?'#e0b84c':'#888';ctx.lineWidth=3;ctx.stroke();
+        drawObj();
       }else{
         ctx.setLineDash([5,5]);ctx.lineWidth=1.5;ctx.strokeStyle='#4a6b5a';
         zones.forEach(z=>{circle(z.x,z.y,S.zoneR);ctx.stroke();});ctx.setLineDash([]);
         ctx.save();circle(view.x,view.y,viewR);ctx.clip();ctx.fillStyle='#17271f';ctx.fillRect(0,0,W,H);
-        zones.forEach(z=>{circle(z.x,z.y,S.zoneR*zs);ctx.fillStyle='rgba(88,166,255,.22)';ctx.fill();ctx.strokeStyle='#58a6ff';ctx.lineWidth=2;ctx.stroke();});
-        if(!decoy||true){circle(obj.x,obj.y,S.objR);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle=pressing?'#e0b84c':'#888';ctx.lineWidth=3;ctx.stroke();}
+        zones.forEach(z=>{circle(z.x,z.y,S.zoneR);ctx.fillStyle='rgba(88,166,255,.22)';ctx.fill();ctx.strokeStyle='#58a6ff';ctx.lineWidth=2;ctx.stroke();});
+        if(!decoy||true){drawObj();}
         ctx.restore();
         circle(view.x,view.y,viewR);ctx.strokeStyle='#e0b84c';ctx.lineWidth=3;ctx.stroke();
       }
