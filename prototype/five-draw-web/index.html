@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gamble Mind — 파이브 카드 드로우 (테스트)</title>
+<meta name="claude:search" content="A single-player five-card draw poker game against an AI, with a cheating minigame: secretly peek at or swap cards by holding the mouse inside circles while the opponent moves a field of view with arrow keys to catch you. Dark green felt table, card game, bluffing and cheating mechanics. Test prototype.">
 <!--
-VERSION: v0.1.0 — 2026-12-13 — 최초 구현 (규칙서 RULES.txt v0.1.0 기준)
+VERSION: v0.1.1 — 2026-12-13 — localStorage 예외 처리, 메타 태그 추가(게시용)
 NOTE: 연구/테스트용 프로토타입. 실제 도박/금융 조언이 아님.
 
 CHANGELOG
+- v0.1.1 | 2026-12-13 | S/saveSettings : localStorage 접근 try/catch (샌드박스 대응), claude:search 메타 추가
 - v0.1.0 | 2026-12-13 | 신규 작성
     · 전체 진행(shuffle→deal→bet1→exchange→bet2→showdown) : playGame()
     · 속임수 스킬 선택/실행 : skillStep(), applySkill(), orderPlan(), bestSwap()
@@ -120,7 +122,7 @@ select,input[type=number]{font:inherit;background:#101a14;color:var(--ink);borde
 
 <script>
 'use strict';
-const VERSION='v0.1.0';
+const VERSION='v0.1.1';
 
 /* ====================== 설정 ====================== */
 const DEFAULTS={
@@ -136,8 +138,9 @@ const LABELS={
   aiCheatProb:'AI 속임수 시도 확률',aiWatchProb:'AI 감시 선택 확률',aiAccuseProb:'AI 탐지 버튼 확률',decoyProb:'가짜 미니게임 확률',
   startCoins:'시작 코인(새 매치)',ante:'앤티',maxRaises:'라운드당 레이즈 상한',seed:'시드(0=랜덤, 새 매치)'
 };
-const S=Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem('fdw_settings')||'{}'));
-function saveSettings(){localStorage.setItem('fdw_settings',JSON.stringify(S));}
+let _saved={};try{_saved=JSON.parse(localStorage.getItem('fdw_settings')||'{}');}catch(e){}
+const S=Object.assign({},DEFAULTS,_saved);
+function saveSettings(){try{localStorage.setItem('fdw_settings',JSON.stringify(S));}catch(e){}}
 
 /* ====================== RNG (시드 고정) ====================== */
 let _s=1;
