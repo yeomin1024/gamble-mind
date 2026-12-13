@@ -6,10 +6,13 @@
 <title>Gamble Mind — 파이브 카드 드로우 (테스트)</title>
 <meta name="claude:search" content="A single-player five-card draw poker game against an AI, with a cheating minigame: secretly peek at or swap cards by holding the mouse inside circles while the opponent moves a field of view with arrow keys to catch you. Dark green felt table, card game, bluffing and cheating mechanics. Test prototype.">
 <!--
-VERSION: v0.4.0 — 2026-12-13 — 셔플/교환 미니게임 항상 진입, 교환 속임수, 영역 숨김(정사각형만), AI 수준 상향, 족보/결정카드 표시, 엿본 카드 확인칸
+VERSION: v0.4.1 — 2026-12-13 — 감시자 화면: 원 영역은 시야 안에서만 보임(시야 밖은 숨김), 정사각형은 항상 표시
 NOTE: 연구/테스트용 프로토타입. 실제 도박/금융 조언이 아님.
 
 CHANGELOG
+- v0.4.1 | 2026-12-13 | 수정: 원 영역은 정사각형 안에 그대로 존재하며, 감시자에게는 '시야 안에 들어올 때만' 보임(시야 밖은 숨김)
+    · runMinigame/draw : 감시자 화면의 시야 클립 안에서 원 영역(파란 원)을 다시 그림. 정사각형은 항상 표시
+    · aiWatcherStep : 시야 안에 들어온 원 영역도 사람처럼 알아채 hot spot으로 기억(빨간 원을 못 봐도 영역 위치 학습)
 - v0.4.0 | 2026-12-13 | 사용자 피드백 반영
     · skillStep : 셔플/교환은 선택 없이 항상 미니게임 진입(AI가 안 써도 '가만히 있는' 미니게임을 열어 정보 은닉). 기존 25% 확률 때문에 건너뛰던 문제 수정
     · exchangePhase/drawFor/applySkill('exch') : 교환 단계 속임수 신설(딜러가 아닌 쪽, 성공 시 교환 카드 중 유리한 카드 최대 2장, 1장 교환이면 1장)
@@ -155,7 +158,7 @@ select,input[type=number]{font:inherit;background:#101a14;color:var(--ink);borde
 
 <script>
 'use strict';
-const VERSION='v0.4.0';
+const VERSION='v0.4.1';
 
 /* ====================== 설정 ====================== */
 const DEFAULTS={
@@ -739,7 +742,7 @@ function runMinigame({cheater,skill,armed,decoy=false,canSkip=false}){
     $('#mgtitle').textContent=humanCheats?`속임수 미니게임 — 당신(속임수: ${SKILL_NAME[skill]||skill}) vs AI(감시)`:`속임수 미니게임 — 당신(감시) · 상대가 무언가 할 수도, 가만히 있을 수도 있습니다`;
     $('#mghelp').textContent=humanCheats
       ?'마우스 위치의 작은 빨간 원을 원 영역 위로 옮기고 버튼을 누르고 있으면(누르면 빨간 원이 커짐) 영역마다 누적 '+S.holdSec+'초가 채워집니다. 붉은 테두리 원은 상대 시야 — 커진 원이 시야에 조금이라도 걸치면 게이지가 오릅니다.'+(canSkip?' 속임수를 안 쓸 거면 가만히 있거나 아래 버튼을 누르세요.':'')
-      :'점선 정사각형 안 어딘가에 원 영역이 숨어 있습니다(보이지 않음). 마우스 커서로 시야(노란 원)를 움직이세요(정해진 속도로 따라옵니다). 빨간 원(상대 커서)은 숨은 영역 안에서, 시야 안에 있을 때만 보입니다. 커진 원이 시야에 걸치면 게이지가 오르고 '+S.catchSec+'초 연속 포착하면 발각됩니다.';
+      :'점선 정사각형 안에 원 영역이 있지만, 시야(노란 원) 안에 들어온 부분만 보입니다. 마우스 커서로 시야를 움직이세요(정해진 속도로 따라옵니다). 빨간 원(상대 커서)은 영역 안에서, 시야 안에 있을 때만 보입니다. 커진 원이 시야에 걸치면 게이지가 오르고 '+S.catchSec+'초 연속 포착하면 발각됩니다.';
     $('#mg').classList.add('on');
     log('INFO','MINI-START',{cheater:cheaterName,skill,armed,decoy,zones:S.zones,square:`${Math.round(sq.x)},${Math.round(sq.y)},${SZ}`,time_limit:limit,gauge_cheater:G.gauge[cheater]});
 
@@ -761,6 +764,8 @@ function runMinigame({cheater,skill,armed,decoy=false,canSkip=false}){
       aw.has=true;
     };
     function aiWatcherStep(dt,vSpeed,vis){
+      // 시야 안에 들어온 원 영역은 사람처럼 알아챈다 → hot spot으로 기억(상대가 가만히 있어도 영역 위치는 학습)
+      zones.forEach(z=>{if(Math.hypot(z.x-view.x,z.y-view.y)<S.viewR+R*0.6&&!aw.hot.some(h=>Math.hypot(h.x-z.x,h.y-z.y)<R*1.3))aw.hot.push({x:z.x+ri(-8,8),y:z.y+ri(-8,8)});});
       if(vis){
         if(!aw.seen){aw.seen=true;aw.react=0.2+rng()*0.15;}
         if(aw.prev){aw.vel.x=aw.vel.x*0.8+(obj.x-aw.prev.x)/dt*0.2;aw.vel.y=aw.vel.y*0.8+(obj.y-aw.prev.y)/dt*0.2;}
@@ -874,8 +879,9 @@ function runMinigame({cheater,skill,armed,decoy=false,canSkip=false}){
         circle(view.x,view.y,viewR);ctx.fillStyle='rgba(229,83,75,.12)';ctx.fill();ctx.strokeStyle='rgba(229,83,75,.85)';ctx.lineWidth=2;ctx.stroke();
         drawObj();
       }else{
-        // 감시자: 원 영역은 보이지 않는다. 시야 안에서, 영역 안에 있는 빨간 원만 보인다.
+        // 감시자: 원 영역과 빨간 원은 시야 안에 들어올 때만 보인다(시야 밖은 숨김). 빨간 원은 영역 안에 있을 때만 보인다.
         ctx.save();circle(view.x,view.y,viewR);ctx.clip();ctx.fillStyle='#17271f';ctx.fillRect(0,0,W,H);
+        zones.forEach(z=>{circle(z.x,z.y,R);ctx.fillStyle='rgba(88,166,255,.22)';ctx.fill();ctx.strokeStyle='#58a6ff';ctx.lineWidth=2;ctx.stroke();});
         ctx.save();ctx.beginPath();zones.forEach(z=>{ctx.moveTo(z.x+R,z.y);ctx.arc(z.x,z.y,R,0,Math.PI*2);});ctx.clip();drawObj();ctx.restore();
         ctx.restore();
         ctx.strokeStyle='rgba(224,184,76,.45)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(view.x,view.y);ctx.lineTo(MOUSE.x,MOUSE.y);ctx.stroke();
