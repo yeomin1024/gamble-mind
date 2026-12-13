@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gamble Mind — 파이브 카드 드로우 (테스트)</title>
+<!--
+VERSION: v0.1.0 — 2026-12-13 — 최초 구현 (규칙서 RULES.txt v0.1.0 기준)
+NOTE: 연구/테스트용 프로토타입. 실제 도박/금융 조언이 아님.
+
+CHANGELOG
+- v0.1.0 | 2026-12-13 | 신규 작성
+    · 전체 진행(shuffle→deal→bet1→exchange→bet2→showdown) : playGame()
+    · 속임수 스킬 선택/실행 : skillStep(), applySkill(), orderPlan(), bestSwap()
+    · 미니게임(감시/속임수, Canvas) : runMinigame()
+    · 발각/경고/반칙/탐지 버튼 : detectWindow(), settle()
+    · AI : aiBet(), aiChooseDiscard(), aiSkillPick(), winProb()
+    · 로깅 : log()  포맷 [STAGE] [TIMESTAMP] key=value, 레벨 DEBUG/INFO/WARN
+-->
+<style>
+:root{--bg:#0c120f;--felt:#14452f;--felt2:#0e3322;--ink:#e8efe9;--mute:#8fa597;--gold:#e0b84c;--red:#e5534b;--blue:#58a6ff;--panel:#16201a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,"Noto Sans KR","Malgun Gothic",sans-serif}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;padding:12px;max-width:1320px;margin:0 auto}
+@media(max-width:1000px){#app{grid-template-columns:1fr}}
+header{grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header .ver{color:var(--mute);font-size:12px}
+header .sp{flex:1}
+button{font:inherit;color:var(--ink);background:#25382d;border:1px solid #3b5a4a;border-radius:6px;padding:7px 14px;cursor:pointer}
+button:hover:not(:disabled){background:#2f4a3a}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.pri{background:#7a5a12;border-color:var(--gold)}
+button.danger{background:#6b2723;border-color:var(--red)}
+select,input[type=number]{font:inherit;background:#101a14;color:var(--ink);border:1px solid #3b5a4a;border-radius:4px;padding:3px 6px}
+#status{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pl{background:var(--panel);border:1px solid #2a3d32;border-radius:8px;padding:8px 12px}
+.pl h3{margin:0 0 4px;font-size:13px;display:flex;gap:8px;align-items:center}
+.pl .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px}
+.badge{font-size:11px;padding:1px 7px;border-radius:9px;background:#3b5a4a}
+.badge.d{background:var(--gold);color:#222}
+.pips{display:inline-flex;gap:3px;vertical-align:middle}
+.pips i{width:13px;height:13px;border-radius:3px;background:#243229;border:1px solid #3b5a4a}
+.pips i.on{background:var(--red);border-color:var(--red)}
+.off{color:var(--mute);text-decoration:line-through}
+#table{background:radial-gradient(ellipse at center,var(--felt) 0,var(--felt2) 100%);border:2px solid #0a2417;border-radius:16px;padding:14px;min-height:340px;display:flex;flex-direction:column;gap:10px;justify-content:space-between}
+.hand{display:flex;gap:8px;justify-content:center;min-height:86px}
+.card{width:58px;height:82px;border-radius:7px;background:#f6f3ea;color:#222;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:20px;box-shadow:0 2px 4px #0008;user-select:none;position:relative;transition:transform .12s}
+.card small{font-size:19px}
+.card.red{color:#c0392b}
+.card.back{background:repeating-linear-gradient(45deg,#7a1f2b 0 6px,#5c1520 6px 12px);color:transparent;border:2px solid #d9c9a3}
+.card.peek{outline:3px solid var(--blue)}
+.card.peek::after{content:"👁";position:absolute;top:-9px;right:-6px;font-size:13px}
+.card.ghost{outline:2px dashed var(--gold)}
+.card.sel{transform:translateY(-14px);outline:3px solid var(--gold)}
+.card.click{cursor:pointer}
+#center{text-align:center;color:#d6e6da}
+#center b{color:var(--gold);font-size:18px}
+#panel{background:var(--panel);border:1px solid #2a3d32;border-radius:8px;padding:12px;margin-top:10px;min-height:96px}
+#panel .ptitle{font-weight:700;margin-bottom:6px}
+#panel .note{color:var(--mute);font-size:13px;margin-bottom:8px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chk{display:block;padding:3px 0}
+.chk.off{color:var(--mute)}
+#side{display:flex;flex-direction:column;gap:8px;min-width:0}
+#logbar{display:flex;gap:10px;align-items:center;font-size:12px;flex-wrap:wrap}
+#log{background:#0a100d;border:1px solid #2a3d32;border-radius:8px;height:560px;overflow:auto;padding:6px 8px;font:11.5px/1.45 ui-monospace,Menlo,Consolas,monospace}
+#log div.WARN{color:#ffb86b}
+#log div.DEBUG{color:#7f9a8b}
+#log div.sec{border-left:3px solid var(--red);padding-left:5px}
+#mg{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:20}
+#mg.on{display:flex}
+#mgbox{background:#101a14;border:1px solid #3b5a4a;border-radius:10px;padding:12px;max-width:96vw}
+#mgtitle{font-weight:700;margin-bottom:4px}
+#mghelp{color:var(--mute);font-size:12px;margin-top:6px}
+#mgcanvas{display:block;max-width:100%;border-radius:6px;touch-action:none;cursor:crosshair}
+#set{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:30}
+#set.on{display:flex}
+#setbox{background:#101a14;border:1px solid #3b5a4a;border-radius:10px;padding:14px;width:min(560px,94vw);max-height:90vh;overflow:auto}
+#setbox label{display:flex;justify-content:space-between;gap:10px;padding:2px 0;font-size:13px}
+#setbox input{width:90px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>파이브 카드 드로우 · 속임수 미니게임</h1><span class="ver" id="ver"></span>
+    <span class="sp"></span>
+    <button id="btnSet">⚙ 설정</button>
+    <button id="btnRestart">새 매치</button>
+  </header>
+  <div id="status"></div>
+  <div id="main">
+    <div id="table">
+      <div><div class="hand" id="oppHand"></div></div>
+      <div id="center"></div>
+      <div><div class="hand" id="myHand"></div></div>
+    </div>
+    <div id="panel"></div>
+  </div>
+  <div id="side">
+    <div id="logbar">
+      <b>로그</b>
+      <select id="lvl"><option>DEBUG</option><option selected>INFO</option><option>WARN</option></select>
+      <label><input type="checkbox" id="showSecret"> 비밀 로그/AI 패 표시(디버그)</label>
+    </div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<div id="mg"><div id="mgbox">
+  <div id="mgtitle"></div>
+  <canvas id="mgcanvas" width="720" height="440"></canvas>
+  <div id="mghelp"></div>
+</div></div>
+
+<div id="set"><div id="setbox"><h3 style="margin-top:0">설정 (즉시 저장, 일부는 새 매치부터 적용)</h3><div id="setfields"></div>
+  <div class="btns" style="margin-top:10px"><button id="setClose" class="pri">닫기</button><button id="setReset">기본값 복원</button></div>
+</div></div>
+
+<script>
+'use strict';
+const VERSION='v0.1.0';
+
+/* ====================== 설정 ====================== */
+const DEFAULTS={
+  zones:3,zoneR:45,objR:8,viewR:70,viewSpeed:230,holdSec:1.5,timeLimit:12,catchSec:0.7,
+  viewScaleK:0.15,speedScaleK:0.20,
+  aiCheatProb:0.35,aiWatchProb:0.5,aiAccuseProb:0.10,decoyProb:0.25,
+  startCoins:20,ante:1,maxRaises:3,seed:0
+};
+const LABELS={
+  zones:'원 영역 개수',zoneR:'원 영역 반지름(px)',objR:'작은 물체 반지름(px)',viewR:'시야 반지름(px)',viewSpeed:'시야 이동속도(px/s)',
+  holdSec:'영역당 필요 누름(초)',timeLimit:'미니게임 제한시간(초)',catchSec:'포착 유지시간(초)',
+  viewScaleK:'게이지 1칸당 시야 크기 증가율',speedScaleK:'게이지 1칸당 시야 속도 증가율',
+  aiCheatProb:'AI 속임수 시도 확률',aiWatchProb:'AI 감시 선택 확률',aiAccuseProb:'AI 탐지 버튼 확률',decoyProb:'가짜 미니게임 확률',
+  startCoins:'시작 코인(새 매치)',ante:'앤티',maxRaises:'라운드당 레이즈 상한',seed:'시드(0=랜덤, 새 매치)'
+};
+const S=Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem('fdw_settings')||'{}'));
+function saveSettings(){localStorage.setItem('fdw_settings',JSON.stringify(S));}
+
+/* ====================== RNG (시드 고정) ====================== */
+let _s=1;
+function setSeed(x){_s=x>>>0;}
+function rng(){_s=(_s+0x6D2B79F5)>>>0;let t=_s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;}
+const ri=(a,b)=>a+Math.floor(rng()*(b-a+1));
+const pick=a=>a[Math.floor(rng()*a.length)];
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ====================== 로깅 ====================== */
+const LOGS=[];const LV={DEBUG:0,INFO:1,WARN:2};
+const $=s=>document.querySelector(s);
+function logVisible(e){return LV[e.level]>=LV[$('#lvl').value]&&(!e.secret||$('#showSecret').checked);}
+function logNode(e){const d=document.createElement('div');d.className=e.level+(e.secret?' sec':'');d.textContent=e.msg;return d;}
+function log(level,stage,kv={},secret=false){
+  const ts=new Date().toISOString().slice(11,23);
+  const msg=`[${stage}] [${ts}] `+Object.entries(kv).map(([k,v])=>`${k}=${typeof v==='object'?JSON.stringify(v):v}`).join(' ');
+  const e={level,msg,secret};LOGS.push(e);
+  (level==='WARN'?console.warn:console.log)(msg+(secret?' (secret)':''));
+  if(logVisible(e)){const box=$('#log');box.append(logNode(e));box.scrollTop=box.scrollHeight;}
+}
+function refilterLog(){const box=$('#log');box.replaceChildren(...LOGS.filter(logVisible).map(logNode));box.scrollTop=box.scrollHeight;render();}
+
+/* ====================== 카드/족보 ====================== */
+const SUIT=['♠','♥','♦','♣'],RANKS={11:'J',12:'Q',13:'K',14:'A'};
+const rl=r=>RANKS[r]||String(r);
+const ALL=[];for(let s=0;s<4;s++)for(let r=2;r<=14;r++)ALL.push({id:s*13+r-2,r,s});
+const cs=c=>rl(c.r)+SUIT[c.s];
+const csl=a=>a.map(cs).join(' ');
+const NAMES=['하이카드','원페어','투페어','트리플','스트레이트','플러시','풀하우스','포카드','스트레이트 플러시'];
+function evalHand(cards){
+  const rs=cards.map(c=>c.r).sort((a,b)=>b-a);
+  const flush=cards.every(c=>c.s===cards[0].s);
+  let sh=0;
+  if(new Set(rs).size===5){if(rs[0]-rs[4]===4)sh=rs[0];else if(rs[0]===14&&rs[1]===5)sh=5;}
+  const cnt={};rs.forEach(r=>cnt[r]=(cnt[r]||0)+1);
+  const g=Object.entries(cnt).map(([r,c])=>[+r,c]).sort((a,b)=>b[1]-a[1]||b[0]-a[0]);
+  let cat,tb;
+  if(sh&&flush){cat=8;tb=[sh];}
+  else if(g[0][1]===4){cat=7;tb=[g[0][0],g[1][0]];}
+  else if(g[0][1]===3&&g[1][1]===2){cat=6;tb=[g[0][0],g[1][0]];}
+  else if(flush){cat=5;tb=rs;}
+  else if(sh){cat=4;tb=[sh];}
+  else if(g[0][1]===3){cat=3;tb=g.map(x=>x[0]);}
+  else if(g[0][1]===2&&g[1][1]===2){cat=2;tb=g.map(x=>x[0]);}
+  else if(g[0][1]===2){cat=1;tb=g.map(x=>x[0]);}
+  else{cat=0;tb=rs;}
+  let v=cat;for(let i=0;i<5;i++)v=v*15+(tb[i]||0);
+  return{score:v,cat,name:NAMES[cat]};
+}
+function newDeck(){return shuffle(ALL.map(c=>({...c})));}
+function sampleK(pool,k){const idx=new Set();while(idx.size<k)idx.add(Math.floor(rng()*pool.length));return[...idx].map(i=>pool[i]);}
+
+/* ====================== 상태 ====================== */
+let G=null;
+const NAME=['나','AI'];
+function newMatch(){
+  G={stacks:[S.startCoins,S.startCoins],gauge:[0,0],dealer:0,pot:0,hands:[[],[]],deck:[],
+     disabled:[new Set(),new Set()],detectOff:[false,false],streak:[0,0],gameNo:0,used:[false,false],
+     phaseCheats:[[],[]],known:[new Set(),new Set()],showdown:false,phase:'',over:false,bets:[0,0],
+     orderOk:false,sel:new Set(),exchanging:false,seed:0,result:''};
+}
+
+/* ====================== UI 헬퍼 ====================== */
+function el(tag,props={},...kids){
+  const e=document.createElement(tag);
+  for(const[k,v]of Object.entries(props)){
+    if(k==='class')e.className=v;
+    else if(k.startsWith('on'))e[k]=v;
+    else if(k==='disabled')e.disabled=!!v;
+    else if(k==='checked')e.checked=!!v;
+    else e.setAttribute(k,v);
+  }
+  kids.flat().forEach(k=>{if(k!==''&&k!=null)e.append(k);});
+  return e;
+}
+function panel(title,body){const p=$('#panel');p.replaceChildren(el('div',{class:'ptitle'},title),...body);}
+function choose(title,buttons,note){
+  return new Promise(res=>{
+    const row=el('div',{class:'btns'},buttons.map(b=>el('button',{class:b.cls||'',disabled:b.disabled,title:b.tip||'',onclick:()=>res(b.value)},b.label)));
+    panel(title,[note?el('div',{class:'note'},note):'',row]);
+  });
+}
+const notice=(text,note)=>choose(text,[{label:'확인',value:1,cls:'pri'}],note);
+const pips=n=>{const s=el('span',{class:'pips'});for(let i=0;i<5;i++)s.append(el('i',{class:i<n?'on':''}));return s;};
+
+function cardEl(c,o={}){
+  const d=el('div',{class:'card'+(o.back?' back':'')+(c&&(c.s===1||c.s===2)?' red':'')+(o.peek?' peek':'')+(o.ghost?' ghost':'')+(o.sel?' sel':'')+(o.click?' click':'')});
+  if(!o.back){d.append(el('span',{},rl(c.r)),el('small',{},SUIT[c.s]));}
+  if(o.onclick)d.onclick=o.onclick;
+  return d;
+}
+function render(){
+  if(!G)return;
+  $('#ver').textContent=VERSION;
+  const st=$('#status');st.replaceChildren();
+  [0,1].forEach(p=>{
+    const sealed=[...G.disabled[p]];
+    st.append(el('div',{class:'pl'},
+      el('h3',{},p===0?'🙂 나':'🤖 AI',G.dealer===p?el('span',{class:'badge d'},'딜러'):'',el('span',{class:'badge'},`연속 속임수 승 ${G.streak[p]}`)),
+      el('div',{class:'row'},
+        el('span',{},'코인 ',el('b',{},G.stacks[p])),
+        el('span',{},'의심게이지 ',pips(G.gauge[p]),G.gauge[p]>=5?el('b',{style:'color:var(--red)'},' 속임수 불가'):''),
+        el('span',{class:G.detectOff[p]?'off':''},'탐지버튼'),
+        sealed.length?el('span',{style:'color:var(--red)'},'봉인: '+sealed.map(k=>SKILL_NAME[k]).join(',')):'')));
+  });
+  const showAll=$('#showSecret').checked;
+  $('#oppHand').replaceChildren(...G.hands[1].map(c=>{
+    const up=G.showdown||G.known[0].has(c.id);
+    if(up)return cardEl(c,{peek:!G.showdown});
+    if(showAll)return cardEl(c,{ghost:true});
+    return cardEl(c,{back:true});
+  }));
+  $('#myHand').replaceChildren(...G.hands[0].map((c,i)=>cardEl(c,{
+    sel:G.exchanging&&G.sel.has(i),click:G.exchanging,
+    onclick:G.exchanging?()=>{G.sel.has(i)?G.sel.delete(i):G.sel.add(i);render();const b=$('#exbtn');if(b)b.textContent=`교환 확정 (${G.sel.size}장)`;}:null})));
+  const mine=G.hands[0].length===5?evalHand(G.hands[0]).name:'';
+  $('#center').replaceChildren(
+    el('div',{},`판 #${G.gameNo} · 페이즈: `,el('b',{style:'font-size:14px'},phaseName(G.phase))),
+    el('div',{},'팟 ',el('b',{},G.pot),`  (이번 라운드 베팅 나 ${G.bets[0]} / AI ${G.bets[1]})`),
+    mine?el('div',{style:'font-size:12px;color:var(--mute)'},'내 족보: '+mine):'');
+}
+const phaseName=p=>({shuffle:'셔플',bet1:'1차 베팅',exchange:'카드 교환',bet2:'2차 베팅',showdown:'결과',end:'종료'}[p]||'-');
+
+/* ====================== 스킬 가용성 ====================== */
+const SKILL_NAME={order:'순서조작',peek:'엿보기',swap:'바꿔치기'};
+function avail(p,sk,phaseKey){
+  if(G.gauge[p]>=5)return{ok:false,why:'의심게이지 5칸'};
+  if(G.disabled[p].has(sk))return{ok:false,why:'반칙으로 봉인'};
+  if(sk==='order'&&(phaseKey!=='shuffle'||G.dealer!==p))return{ok:false,why:'딜러·셔플 때만'};
+  if((sk==='peek'||sk==='swap')&&phaseKey==='shuffle')return{ok:false,why:'베팅 페이즈'};
+  return{ok:true};
+}
+function skillPicker(phaseKey){
+  return new Promise(res=>{
+    const keys=phaseKey==='shuffle'?['order']:['peek','swap'];
+    const rows=keys.map(k=>{
+      const a=avail(0,k,phaseKey);
+      const label=k==='peek'?`엿보기 (${phaseKey==='bet1'?'상대 패 5장 전부':'상대 패 랜덤 2장'})`:k==='swap'?'바꿔치기 (내 패 1장을 덱의 최적 카드로)':'순서조작 (유리한 패 분배, 딜러 전용)';
+      const cb=el('input',{type:'checkbox',disabled:!a.ok});
+      return{k,cb,lab:el('label',{class:'chk'+(a.ok?'':' off')},cb,' '+label,a.ok?'':el('small',{},` (${a.why})`))};
+    });
+    const watch=el('input',{type:'checkbox'});
+    const wl=el('label',{class:'chk'},watch,' 감시 (상대 미니게임에서 시야 조작, 방향키)');
+    panel(`스킬 단계 — ${phaseName(phaseKey)}`,[
+      el('div',{class:'note'},'선택은 상대에게 비공개이고 동시에 결정됩니다. 선택한 속임수마다 미니게임을 통과해야 효과가 적용됩니다.'),
+      ...rows.map(r=>r.lab),wl,
+      el('div',{class:'btns',style:'margin-top:8px'},el('button',{class:'pri',onclick:()=>res({cheats:rows.filter(r=>r.cb.checked).map(r=>r.k),watch:watch.checked})},'완료'))]);
+  });
+}
+function aiSkillPick(phaseKey){
+  const keys=phaseKey==='shuffle'?['order']:['peek','swap'];
+  const cheats=keys.filter(k=>avail(1,k,phaseKey).ok&&rng()<S.aiCheatProb*(1-0.15*G.gauge[1]));
+  return{cheats,watch:rng()<S.aiWatchProb};
+}
+
+/* ====================== 스킬 효과 ====================== */
+function orderPlan(d){
+  const type=pick(['twopair','trips','straight','flush']);const want=[];
+  const suits=()=>shuffle([0,1,2,3]);
+  const ranks=n=>shuffle([...Array(13)].map((_,i)=>i+2)).slice(0,n);
+  if(type==='twopair')ranks(2).forEach(r=>suits().slice(0,2).forEach(s=>want.push([r,s])));
+  else if(type==='trips'){const r=ri(2,14);suits().slice(0,3).forEach(s=>want.push([r,s]));}
+  else if(type==='straight'){const lo=ri(1,10);for(let k=0;k<5;k++){let r=lo+k;if(r===1)r=14;want.push([r,ri(0,3)]);}}
+  else{const s=ri(0,3);ranks(5).forEach(r=>want.push([r,s]));}
+  const k=Math.min(want.length,ri(2,3));
+  const cards=shuffle(want.slice()).slice(0,k).map(([r,s])=>{const i=d.findIndex(c=>c.r===r&&c.s===s);return d.splice(i,1)[0];});
+  return{type,k,combo:want.map(([r,s])=>rl(r)+SUIT[s]).join(' '),cards};
+}
+function dealHands(){
+  const d=G.deck,dl=G.dealer,nd=1-dl;const h=[[],[]];
+  if(G.orderOk){
+    const pl=orderPlan(d);h[dl]=pl.cards.slice();
+    while(h[dl].length<5)h[dl].push(d.pop());
+    for(let i=0;i<5;i++)h[nd].push(d.pop());
+    log('INFO','ORDER',{dealer:NAME[dl],combo_type:pl.type,combo:pl.combo,given_k:pl.k,given:csl(pl.cards)},dl===1);
+  }else{for(let i=0;i<5;i++){h[nd].push(d.pop());h[dl].push(d.pop());}}
+  G.hands=h;
+  log('INFO','DEAL',{dealer:NAME[dl],manipulated:G.orderOk,deck_left:d.length,me:csl(h[0]),me_rank:evalHand(h[0]).name});
+  log('DEBUG','DEAL',{ai:csl(h[1]),ai_rank:evalHand(h[1]).name},true);
+}
+function bestSwap(hand){
+  let best=null;
+  for(let i=0;i<5;i++)for(let j=0;j<G.deck.length;j++){
+    const h=hand.slice();h[i]=G.deck[j];const s=evalHand(h).score;
+    if(!best||s>best.s||(s===best.s&&rng()<0.3))best={i,j,s};
+  }
+  return best;
+}
+function applySkill(c,sk,key){
+  const secret=c===1,o=1-c;
+  if(sk==='order'){G.orderOk=true;log('INFO','SKILL',{who:NAME[c],skill:sk,result:'applied(on deal)'},secret);}
+  else if(sk==='peek'){
+    const hand=G.hands[o];const t=key==='bet1'?hand.slice():shuffle(hand.slice()).slice(0,2);
+    t.forEach(x=>G.known[c].add(x.id));
+    log('INFO','SKILL',{who:NAME[c],skill:sk,phase:key,revealed:csl(t)},secret);
+  }else if(sk==='swap'){
+    const hand=G.hands[c];const before=evalHand(hand);const b=bestSwap(hand);
+    const old=hand[b.i],nw=G.deck[b.j];hand[b.i]=nw;G.deck.splice(b.j,1);
+    log('INFO','SKILL',{who:NAME[c],skill:sk,out:cs(old),in:cs(nw),rank_before:before.name,rank_after:evalHand(hand).name},secret);
+  }
+  render();
+}
+
+/* ====================== 스킬 단계(선택→미니게임) ====================== */
+async function skillStep(key){
+  G.phaseCheats=[[],[]];render();
+  const mine=await skillPicker(key);
+  const ai=aiSkillPick(key);
+  log('INFO','SKILL-SELECT',{phase:key,me_cheats:mine.cheats.join('+')||'-',me_watch:mine.watch});
+  log('DEBUG','SKILL-SELECT',{phase:key,ai_cheats:ai.cheats.join('+')||'-',ai_watch:ai.watch},true);
+  for(const c of [0,1]){
+    const ch=c===0?mine:ai,op=c===0?ai:mine;
+    for(const sk of ch.cheats){
+      if(!avail(c,sk,key).ok){log('WARN','SKILL',{who:NAME[c],skill:sk,result:'blocked',gauge:G.gauge[c]},c===1);continue;}
+      let kind;
+      if(c===0)kind=(await runMinigame({cheater:0,skill:sk,armed:op.watch})).kind;
+      else if(mine.watch)kind=(await runMinigame({cheater:1,skill:sk,armed:true})).kind;
+      else{kind='success';log('DEBUG','MINI',{cheater:'AI',skill:sk,result:'auto-success(unwatched)'},true);}
+      if(kind==='caught'){log('WARN','CAUGHT',{who:NAME[c],skill:sk,via:'minigame',phase:key});return{caught:{cheater:c,skill:sk}};}
+      if(kind==='success'){applySkill(c,sk,key);G.used[c]=true;G.phaseCheats[c].push(sk);}
+      else log('INFO','SKILL',{who:NAME[c],skill:sk,result:'timeout→자동 완료'},c===1&&!mine.watch);
+    }
+  }
+  if(mine.watch&&!ai.cheats.length&&rng()<S.decoyProb){
+    log('DEBUG','MINI',{decoy:true},true);
+    await runMinigame({cheater:1,skill:'decoy',armed:false,decoy:true});
+  }
+  return{caught:null};
+}
+
+/* ====================== 탐지 창 ====================== */
+async function detectWindow(key){
+  const off=G.detectOff[0];
+  const v=await choose(`${phaseName(key)} 완료 — 다음 단계로 넘어가기 전`,
+    [{label:'🔍 속임수 탐지',value:'d',disabled:off,cls:'danger',tip:'실패하면 매치 내내 사용 불가'},{label:'다음 단계로',value:'n',cls:'pri'}],
+    off?'탐지 버튼이 봉인되어 있습니다(이전 실패).':'이 페이즈에서 상대가 속임수를 썼다고 지목할 수 있습니다. 틀리면 이후 사용 불가.');
+  if(v==='d'){
+    const hit=G.phaseCheats[1][0];
+    log('INFO','DETECT',{by:'me',target_phase:key,correct:!!hit});
+    if(hit){log('WARN','CAUGHT',{who:'AI',skill:hit,via:'detect-button',phase:key});return{cheater:1,skill:hit};}
+    G.detectOff[0]=true;log('WARN','DETECT',{by:'me',result:'FAIL→탐지버튼 봉인'});render();
+    await notice('탐지 실패','상대는 이 페이즈에서 (성공한) 속임수를 쓰지 않았습니다. 탐지 버튼이 봉인됩니다.');
+  }
+  if(!G.detectOff[1]&&rng()<S.aiAccuseProb){
+    const hit=G.phaseCheats[0][0];
+    log('INFO','DETECT',{by:'AI',target_phase:key,correct:!!hit});
+    if(hit){log('WARN','CAUGHT',{who:'나',skill:hit,via:'detect-button',phase:key});await notice('AI가 당신을 속임수로 지목했습니다!','지목이 정확했습니다.');return{cheater:0,skill:hit};}
+    G.detectOff[1]=true;log('WARN','DETECT',{by:'AI',result:'FAIL→AI 탐지버튼 봉인'});render();
+    await notice('AI가 당신을 지목했지만 틀렸습니다','AI의 탐지 버튼이 봉인됩니다.');
+  }
+  return null;
+}
+
+/* ====================== 베팅 ====================== */
+function winProb(me,n=80){
+  const mine=G.hands[me],opp=1-me;
+  const known=G.hands[opp].filter(c=>G.known[me].has(c.id));
+  const used=new Set([...mine,...known].map(c=>c.id));
+  const pool=ALL.filter(c=>!used.has(c.id));
+  const ms=evalHand(mine).score,need=5-known.length;
+  if(need===0){const os=evalHand(known).score;return{wp:ms>os?1:ms===os?.5:0,known:5};}
+  let w=0;
+  for(let i=0;i<n;i++){const os=evalHand([...known,...sampleK(pool,need)]).score;w+=ms>os?1:ms===os?.5:0;}
+  return{wp:w/n,known:known.length};
+}
+function aiBet(key,toCall,canRaise,maxRaise){
+  let{wp,known}=winProb(1);const raw=wp;
+  if(key==='bet1'&&known<5)wp=0.5+(wp-0.5)*0.75;
+  let act;
+  if(toCall===0){
+    if(canRaise&&wp>0.62&&rng()<0.65)act={t:'raise',amt:Math.min(maxRaise,Math.max(1,Math.round(wp*3)-1))};
+    else if(canRaise&&rng()<0.06)act={t:'raise',amt:1};
+    else act={t:'check'};
+  }else{
+    const odds=toCall/(G.pot+toCall);
+    if(wp<odds-0.05&&rng()<0.9)act={t:'fold'};
+    else if(canRaise&&wp>0.75&&rng()<0.55)act={t:'raise',amt:Math.min(maxRaise,Math.max(1,Math.round(wp*3)-1))};
+    else act={t:'call'};
+  }
+  log('DEBUG','AI-BET',{phase:key,win_prob_raw:raw.toFixed(2),win_prob_adj:wp.toFixed(2),known_opp_cards:known,to_call:toCall,action:act.t,amt:act.amt||0},true);
+  return act;
+}
+function humanBet(key,toCall,canRaise,maxRaise,b){
+  return new Promise(res=>{
+    const amt=el('input',{type:'number',min:1,max:Math.max(1,maxRaise),value:1,style:'width:70px'});
+    const row=el('div',{class:'btns'},
+      toCall===0?el('button',{onclick:()=>res({t:'check'})},'체크'):el('button',{class:'pri',onclick:()=>res({t:'call'})},`콜 (${toCall})`),
+      canRaise?el('span',{},amt,' ',el('button',{onclick:()=>res({t:'raise',amt:clamp(parseInt(amt.value)||1,1,maxRaise)})},`레이즈 (+1~${maxRaise})`)):el('span',{class:'note'},'레이즈 불가(상한/잔액)'),
+      el('button',{class:'danger',onclick:()=>res({t:'fold'})},'폴드'));
+    panel(`${phaseName(key)} — 내 차례`,[el('div',{class:'note'},`콜 필요 ${toCall} · 내 코인 ${G.stacks[0]} · AI 코인 ${G.stacks[1]} · 팟 ${G.pot}`),row]);
+  });
+}
+async function bettingRound(key){
+  const cap=Math.min(G.stacks[0],G.stacks[1]);
+  if(cap<=0){log('INFO','BET',{phase:key,skipped:'no stack'});return null;}
+  const b=[0,0];G.bets=b;let toAct=1-G.dealer,acted=0,raises=0;
+  const pay=(p,n)=>{G.stacks[p]-=n;G.pot+=n;b[p]+=n;};
+  for(;;){
+    const p=toAct,o=1-p,toCall=b[o]-b[p],hi=Math.max(b[0],b[1]);
+    const canRaise=raises<S.maxRaises&&hi<cap,maxRaise=cap-hi;
+    render();
+    const a=p===0?await humanBet(key,toCall,canRaise,maxRaise,b):aiBet(key,toCall,canRaise,maxRaise);
+    if(a.t==='fold'){log('INFO','BET',{phase:key,who:NAME[p],action:'fold',pot:G.pot});G.bets=[0,0];return{winner:o,reason:'fold'};}
+    if(a.t==='check'){acted++;}
+    else if(a.t==='call'){pay(p,toCall);acted++;}
+    else if(a.t==='raise'){pay(p,toCall+a.amt);raises++;acted=1;}
+    log('INFO','BET',{phase:key,who:NAME[p],action:a.t,amt:a.amt||0,to_call:toCall,pot:G.pot,stack_me:G.stacks[0],stack_ai:G.stacks[1]});
+    if(p===1)await notice(`AI: ${{check:'체크',call:'콜',raise:'레이즈 +'+a.amt}[a.t]}`,`팟 ${G.pot}`);
+    if(acted>=2&&b[0]===b[1])break;
+    toAct=o;
+  }
+  G.bets=[0,0];return null;
+}
+
+/* ====================== 교환 ====================== */
+function aiChooseDiscard(){
+  const hand=G.hands[1];const pool=ALL.filter(c=>!hand.some(h=>h.id===c.id));let best=null;
+  for(let m=0;m<32;m++){
+    const keep=hand.filter((_,i)=>m>>i&1),need=5-keep.length,N=need===0?1:30;let sum=0;
+    for(let n=0;n<N;n++)sum+=evalHand([...keep,...(need?sampleK(pool,need):[])]).score;
+    const mean=sum/N;if(!best||mean>best.mean+1e-9)best={m,mean};
+  }
+  return hand.map((_,i)=>i).filter(i=>!(best.m>>i&1));
+}
+async function exchangePhase(){
+  G.phase='exchange';G.sel=new Set();G.exchanging=true;render();
+  const aiIdx=aiChooseDiscard();
+  await new Promise(res=>panel('카드 교환',[el('div',{class:'note'},'버릴 카드를 클릭해 선택하세요 (0~5장).'),
+    el('div',{class:'btns'},el('button',{id:'exbtn',class:'pri',onclick:res},'교환 확정 (0장)'))]));
+  const idx=[...G.sel];G.exchanging=false;
+  const before=csl(G.hands[0]);
+  idx.forEach(i=>{G.hands[0][i]=G.deck.pop();});
+  aiIdx.forEach(i=>{G.hands[1][i]=G.deck.pop();});
+  log('INFO','EXCHANGE',{me_n:idx.length,ai_n:aiIdx.length,me_before:before,me_after:csl(G.hands[0]),me_rank:evalHand(G.hands[0]).name,deck_left:G.deck.length});
+  log('DEBUG','EXCHANGE',{ai_after:csl(G.hands[1]),ai_rank:evalHand(G.hands[1]).name},true);
+  render();
+  await notice(`교환 완료 — 나 ${idx.length}장, AI ${aiIdx.length}장`);
+}
+
+/* ====================== 정산 ====================== */
+function settle(out){
+  const pot=G.pot;let msg;
+  if(out.winner==null){
+    const half=Math.floor(pot/2);G.stacks[0]+=half;G.stacks[1]+=half;G.stacks[1-G.dealer]+=pot-2*half;
+    msg=`무승부 — 팟 ${pot} 분할`;
+  }else{
+    G.stacks[out.winner]+=pot;msg=`${NAME[out.winner]} 승리 (${out.reason}) +${pot}`;
+    if(out.foul!=null){const pen=Math.min(1,G.stacks[out.foul]);G.stacks[out.foul]-=pen;G.stacks[out.winner]+=pen;msg+=` + 반칙 페널티 ${pen}`;}
+  }
+  G.pot=0;
+  for(const p of [0,1]){
+    if(out.winner===p&&G.used[p]){
+      G.streak[p]++;
+      if(G.streak[p]>=2&&G.gauge[p]>0){G.gauge[p]--;log('INFO','GAUGE',{who:NAME[p],change:-1,now:G.gauge[p],reason:'연속 속임수 승리 '+G.streak[p]},p===1);}
+    }else G.streak[p]=0;
+  }
+  log('INFO','SETTLE',{game:G.gameNo,winner:out.winner==null?'draw':NAME[out.winner],reason:out.reason,foul:out.foul==null?'-':NAME[out.foul],stack_me:G.stacks[0],stack_ai:G.stacks[1],streak_me:G.streak[0],streak_ai:G.streak[1],gauge_me:G.gauge[0],gauge_ai:G.gauge[1]});
+  if(G.stacks.some(s=>s<S.ante)){G.over=true;}
+  G.result=msg;return msg;
+}
+function foulOutcome(c,sk){G.disabled[c].add(sk);log('WARN','FOUL',{who:NAME[c],skill:sk,sealed:true});return{winner:1-c,foul:c,reason:'반칙패'};}
+
+/* ====================== 한 판 ====================== */
+async function playGame(){
+  G.gameNo++;G.used=[false,false];G.hands=[[],[]];G.pot=0;G.known=[new Set(),new Set()];G.showdown=false;G.bets=[0,0];G.orderOk=false;
+  log('INFO','GAME',{no:G.gameNo,dealer:NAME[G.dealer],stack_me:G.stacks[0],stack_ai:G.stacks[1],gauge_me:G.gauge[0],gauge_ai:G.gauge[1]});
+  // 1. 셔플
+  for(;;){
+    G.phase='shuffle';G.orderOk=false;G.deck=newDeck();render();
+    log('INFO','SHUFFLE',{dealer:NAME[G.dealer],deck:G.deck.length});
+    const r=await skillStep('shuffle');
+    let v=r.caught;
+    if(!v)v=await detectWindow('shuffle');
+    if(v){
+      G.gauge[v.cheater]=Math.min(5,G.gauge[v.cheater]+2);
+      log('WARN','VOID',{reason:'shuffle cheat caught',cheater:NAME[v.cheater],gauge:G.gauge[v.cheater],new_dealer:NAME[1-G.dealer]});
+      G.dealer=1-G.dealer;render();
+      await notice(`셔플 속임수 발각 (${NAME[v.cheater]})`,'셔플 무효, 딜러가 교체되어 다시 셔플합니다. 발각된 쪽 의심게이지 +2.');
+      continue;
+    }
+    break;
+  }
+  // 2. 앤티·분배
+  for(const p of [0,1]){const a=Math.min(S.ante,G.stacks[p]);G.stacks[p]-=a;G.pot+=a;}
+  log('INFO','ANTE',{ante:S.ante,pot:G.pot});
+  dealHands();render();
+  // 3~5
+  let out=await bettingPhase('bet1');
+  if(!out){await exchangePhase();out=await bettingPhase('bet2');}
+  if(!out){
+    G.phase='showdown';G.showdown=true;render();
+    const a=evalHand(G.hands[0]),b=evalHand(G.hands[1]);
+    log('INFO','SHOWDOWN',{me:csl(G.hands[0])+' ('+a.name+')',ai:csl(G.hands[1])+' ('+b.name+')',me_score:a.score,ai_score:b.score});
+    out={winner:a.score>b.score?0:a.score<b.score?1:null,reason:`${a.name} vs ${b.name}`};
+  }
+  const msg=settle(out);G.phase='end';render();
+  await choose(`판 종료 — ${msg}`,[{label:G.over?'매치 결과 보기':'다음 판',value:1,cls:'pri'}],
+    `내 코인 ${G.stacks[0]} / AI 코인 ${G.stacks[1]}`);
+}
+async function bettingPhase(key){
+  G.phase=key;render();
+  const r=await skillStep(key);
+  if(r.caught){return foulOutcome(r.caught.cheater,r.caught.skill);}
+  const o=await bettingRound(key);if(o)return o;
+  const v=await detectWindow(key);
+  if(v)return foulOutcome(v.cheater,v.skill);
+  return null;
+}
+
+/* ====================== 매치 ====================== */
+async function runMatch(){
+  const seed=S.seed||((Date.now()%1000000007)+1);setSeed(seed);newMatch();G.seed=seed;
+  log('INFO','MATCH',{version:VERSION,seed,start_coins:S.startCoins,ante:S.ante,settings:S});
+  render();
+  const call=await choose('동전 맞추기 — 맞추면 내가 첫 딜러',[{label:'앞면',value:0,cls:'pri'},{label:'뒷면',value:1,cls:'pri'}]);
+  const flip=rng()<0.5?0:1;G.dealer=call===flip?0:1;
+  log('INFO','COIN',{call:call?'뒷면':'앞면',flip:flip?'뒷면':'앞면',first_dealer:NAME[G.dealer]});
+  await notice(`동전: ${flip?'뒷면':'앞면'} — ${G.dealer===0?'내가':'AI가'} 첫 딜러`);
+  while(!G.over){await playGame();if(!G.over)G.dealer=1-G.dealer;}
+  const win=G.stacks[0]>G.stacks[1]?0:1;
+  log('INFO','MATCH-END',{winner:NAME[win],stack_me:G.stacks[0],stack_ai:G.stacks[1],games:G.gameNo});
+  await choose(`매치 종료 — ${win===0?'승리!':'패배'} (${G.gameNo}판)`,[{label:'새 매치',value:1,cls:'pri'}]);
+  location.reload();
+}
+
+/* ====================== 미니게임 ====================== */
+const MOUSE={x:360,y:400,down:false};const KEYS={};let MG=null;
+(function initInput(){
+  const cv=$('#mgcanvas');
+  const pos=e=>{const r=cv.getBoundingClientRect();MOUSE.x=(e.clientX-r.left)*cv.width/r.width;MOUSE.y=(e.clientY-r.top)*cv.height/r.height;};
+  cv.addEventListener('pointermove',pos);
+  cv.addEventListener('pointerdown',e=>{pos(e);MOUSE.down=true;cv.setPointerCapture(e.pointerId);});
+  cv.addEventListener('pointerup',()=>{MOUSE.down=false;});
+  cv.addEventListener('pointercancel',()=>{MOUSE.down=false;});
+  addEventListener('blur',()=>{MOUSE.down=false;});
+  addEventListener('keydown',e=>{KEYS[e.key]=true;if(MG&&e.key.startsWith('Arrow'))e.preventDefault();});
+  addEventListener('keyup',e=>{KEYS[e.key]=false;});
+})();
+
+function runMinigame({cheater,skill,armed,decoy=false}){
+  return new Promise(resolve=>{
+    const W=720,H=440,cv=$('#mgcanvas'),ctx=cv.getContext('2d');
+    const humanCheats=cheater===0;
+    const zones=[];let guard=0;
+    while(zones.length<S.zones&&guard++<3000){
+      const x=ri(80,W-80),y=ri(80,H-100);
+      if(zones.every(z=>Math.hypot(z.x-x,z.y-y)>=S.zoneR*2.6))zones.push({x,y,hold:0});
+    }
+    while(zones.length<S.zones)zones.push({x:ri(80,W-80),y:ri(80,H-100),hold:0});
+    const obj={x:W/2,y:H-40},view={x:W/2,y:H/2};
+    let pressing=false,grow=0,t=0,obs=0,lastSight=-9,done=false,sightings=0,banner='';
+    const limit=decoy?5:S.timeLimit;
+    const aw={tx:zones[0].x,ty:zones[0].y,dwell:0};
+    const ac={tz:zones[0],dangerT:0,retarget:0};
+    const aiSpeed=200;
+    const cheaterName=humanCheats?'당신':'AI';
+    $('#mgtitle').textContent=humanCheats?`속임수 미니게임 — 당신(속임수: ${SKILL_NAME[skill]||skill}) vs AI(감시)`:`속임수 미니게임 — AI가 무언가 시도 중 · 당신(감시)`;
+    $('#mghelp').textContent=humanCheats
+      ?'마우스로 물체(흰 점)를 이동하고, 원 영역 위에서 버튼을 누르고 있으면 3개 영역이 모두 커집니다. 영역마다 누적 '+S.holdSec+'초를 채우세요. 붉은 원은 상대 시야입니다.'
+      :'방향키로 시야(노란 원)를 이동하세요. 시야 안에서만 물체와 원의 확대가 보입니다. 물체를 누르고 있는 상태로 '+S.catchSec+'초 연속 포착하면 발각됩니다.';
+    $('#mg').classList.add('on');MG={zones,obj,view};
+    log('INFO','MINI-START',{cheater:cheaterName,skill,armed,decoy,zones:S.zones,time_limit:limit,gauge_cheater:G.gauge[cheater]},cheater===1&&false);
+
+    function aiWatcherStep(dt,vSpeed){
+      if(aw.dwell>0){aw.dwell-=dt;return;}
+      const dx=aw.tx-view.x,dy=aw.ty-view.y,d=Math.hypot(dx,dy);
+      if(d<8){aw.dwell=0.4+rng()*0.7;const z=pick(zones);aw.tx=clamp(z.x+ri(-35,35),20,W-20);aw.ty=clamp(z.y+ri(-35,35),20,H-20);return;}
+      const sp=Math.min(d,vSpeed*dt);view.x+=dx/d*sp;view.y+=dy/d*sp;
+    }
+    function aiCheaterStep(dt,viewR){
+      const dView=Math.hypot(view.x-obj.x,view.y-obj.y);
+      const danger=dView<viewR+S.objR+55;
+      ac.dangerT=danger?ac.dangerT+dt:0;
+      const panic=ac.dangerT>0.25;
+      ac.retarget-=dt;
+      if(ac.retarget<=0||panic&&ac.retarget<0.3){
+        ac.retarget=0.5;
+        const list=zones.filter(z=>z.hold<S.holdSec);const cand=list.length?list:zones;
+        let bs=-1e9;
+        cand.forEach(z=>{const s=Math.hypot(view.x-z.x,view.y-z.y)-0.6*Math.hypot(obj.x-z.x,obj.y-z.y)+rng()*40;if(s>bs){bs=s;ac.tz=z;}});
+      }
+      const z=ac.tz,dx=z.x-obj.x,dy=z.y-obj.y,d=Math.hypot(dx,dy);
+      if(panic){
+        const ex=obj.x-view.x,ey=obj.y-view.y,e=Math.hypot(ex,ey)||1;
+        obj.x=clamp(obj.x+ex/e*aiSpeed*dt,10,W-10);obj.y=clamp(obj.y+ey/e*aiSpeed*dt,10,H-10);
+        pressing=false;return;
+      }
+      if(d>3){const sp=Math.min(d,aiSpeed*dt);obj.x+=dx/d*sp;obj.y+=dy/d*sp;}
+      pressing=!decoy&&Math.hypot(z.x-obj.x,z.y-obj.y)<S.zoneR*0.6;
+    }
+    function finish(kind,text){
+      if(done)return;done=true;banner=text;draw();
+      log(kind==='caught'?'WARN':'INFO','MINI-END',{cheater:cheaterName,result:kind,time:t.toFixed(2),sightings,holds:zones.map(z=>+z.hold.toFixed(2)),gauge_cheater:G.gauge[cheater]});
+      render();
+      setTimeout(()=>{$('#mg').classList.remove('on');MG=null;resolve({kind,sightings});},1100);
+    }
+    let last=performance.now();
+    function frame(now){
+      if(done)return;
+      const dt=Math.min(0.05,(now-last)/1000);last=now;t+=dt;
+      const g=G.gauge[cheater];
+      const viewR=S.viewR*(1+S.viewScaleK*g),vSpeed=S.viewSpeed*(1+S.speedScaleK*g);
+      if(humanCheats){
+        obj.x=clamp(MOUSE.x,0,W);obj.y=clamp(MOUSE.y,0,H);pressing=MOUSE.down;
+        aiWatcherStep(dt,vSpeed);
+      }else{
+        let dx=(KEYS.ArrowRight?1:0)-(KEYS.ArrowLeft?1:0),dy=(KEYS.ArrowDown?1:0)-(KEYS.ArrowUp?1:0);
+        const n=Math.hypot(dx,dy)||1;view.x=clamp(view.x+dx/n*vSpeed*dt,0,W);view.y=clamp(view.y+dy/n*vSpeed*dt,0,H);
+        aiCheaterStep(dt,viewR);
+      }
+      grow=clamp(grow+(pressing?1:-1)*dt/0.2,0,1);
+      if(pressing&&!decoy)zones.forEach(z=>{if(Math.hypot(z.x-obj.x,z.y-obj.y)<S.zoneR)z.hold=Math.min(S.holdSec,z.hold+dt);});
+      const seen=armed&&!decoy&&pressing&&Math.hypot(view.x-obj.x,view.y-obj.y)<viewR+S.objR;
+      if(seen){
+        obs+=dt;
+        if(t-lastSight>=1){lastSight=t;sightings++;G.gauge[cheater]=Math.min(5,G.gauge[cheater]+1);
+          log('WARN','GAUGE',{who:NAME[cheater],change:+1,now:G.gauge[cheater],reason:'sighted'});render();}
+        if(obs>=S.catchSec){finish('caught','발각!');return;}
+      }else obs=0;
+      if(!decoy&&zones.every(z=>z.hold>=S.holdSec)){finish('success','성공!');return;}
+      if(t>=limit){finish(decoy?'decoy':'timeout',decoy?'(종료)':'시간 초과 — 자동 완료');return;}
+      draw(viewR);requestAnimationFrame(frame);
+    }
+    function draw(viewRIn){
+      const viewR=viewRIn||S.viewR*(1+S.viewScaleK*G.gauge[cheater]);
+      ctx.clearRect(0,0,W,H);ctx.fillStyle='#0b1210';ctx.fillRect(0,0,W,H);
+      const zs=1+0.5*grow;
+      const circle=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);};
+      if(humanCheats){
+        zones.forEach(z=>{
+          circle(z.x,z.y,S.zoneR*zs);ctx.fillStyle='rgba(88,166,255,.14)';ctx.fill();ctx.strokeStyle='#58a6ff';ctx.lineWidth=2;ctx.stroke();
+          ctx.beginPath();ctx.arc(z.x,z.y,S.zoneR*zs+7,-Math.PI/2,-Math.PI/2+Math.PI*2*z.hold/S.holdSec);ctx.strokeStyle=z.hold>=S.holdSec?'#6bdc7a':'#e0b84c';ctx.lineWidth=4;ctx.stroke();
+        });
+        circle(view.x,view.y,viewR);ctx.fillStyle='rgba(229,83,75,.12)';ctx.fill();ctx.strokeStyle='rgba(229,83,75,.85)';ctx.lineWidth=2;ctx.stroke();
+        circle(obj.x,obj.y,S.objR);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle=pressing?'#e0b84c':'#888';ctx.lineWidth=3;ctx.stroke();
+      }else{
+        ctx.setLineDash([5,5]);ctx.lineWidth=1.5;ctx.strokeStyle='#4a6b5a';
+        zones.forEach(z=>{circle(z.x,z.y,S.zoneR);ctx.stroke();});ctx.setLineDash([]);
+        ctx.save();circle(view.x,view.y,viewR);ctx.clip();ctx.fillStyle='#17271f';ctx.fillRect(0,0,W,H);
+        zones.forEach(z=>{circle(z.x,z.y,S.zoneR*zs);ctx.fillStyle='rgba(88,166,255,.22)';ctx.fill();ctx.strokeStyle='#58a6ff';ctx.lineWidth=2;ctx.stroke();});
+        if(!decoy||true){circle(obj.x,obj.y,S.objR);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle=pressing?'#e0b84c':'#888';ctx.lineWidth=3;ctx.stroke();}
+        ctx.restore();
+        circle(view.x,view.y,viewR);ctx.strokeStyle='#e0b84c';ctx.lineWidth=3;ctx.stroke();
+      }
+      // HUD
+      ctx.fillStyle='#e8efe9';ctx.font='14px system-ui,sans-serif';ctx.textBaseline='top';
+      ctx.fillText(`남은 시간 ${Math.max(0,limit-t).toFixed(1)}s`,10,8);
+      ctx.fillText(`${cheaterName}의 의심게이지 ${G.gauge[cheater]}/5 · 시야 ${Math.round(viewR)}px`,10,26);
+      ctx.fillStyle='#243229';ctx.fillRect(10,H-22,200,10);ctx.fillStyle='#e5534b';ctx.fillRect(10,H-22,200*Math.min(1,obs/S.catchSec),10);
+      ctx.fillStyle='#8fa597';ctx.font='12px system-ui';ctx.fillText('포착 게이지',216,H-24);
+      if(banner){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,H/2-40,W,80);ctx.fillStyle='#e0b84c';ctx.font='bold 32px system-ui';ctx.textAlign='center';ctx.fillText(banner,W/2,H/2-16);ctx.textAlign='left';}
+    }
+    requestAnimationFrame(t0=>{last=t0;frame(t0);});
+  });
+}
+
+/* ====================== 설정 UI ====================== */
+(function initSettings(){
+  const box=$('#setfields');
+  const build=()=>{box.replaceChildren(...Object.keys(DEFAULTS).map(k=>el('label',{},LABELS[k]||k,el('input',{type:'number',step:'any',value:S[k],onchange:e=>{const v=parseFloat(e.target.value);if(!isNaN(v)){S[k]=v;saveSettings();log('INFO','SETTING',{key:k,value:v});}}}))));};
+  build();
+  $('#btnSet').onclick=()=>$('#set').classList.add('on');
+  $('#setClose').onclick=()=>$('#set').classList.remove('on');
+  $('#setReset').onclick=()=>{Object.assign(S,DEFAULTS);saveSettings();build();};
+  $('#lvl').onchange=refilterLog;$('#showSecret').onchange=refilterLog;
+  $('#btnRestart').onclick=()=>location.reload();
+})();
+
+/* ====================== 자가 점검(콘솔) ====================== */
+(function selfTest(){
+  const H=(s)=>s.split(' ').map(x=>({r:{A:14,K:13,Q:12,J:11,T:10}[x[0]]||+x[0],s:'shdc'.indexOf(x[1])}));
+  const t=[['As Ks Qs Js Ts',8],['9s 9h 9d 9c 2s',7],['9s 9h 9d 2c 2s',6],['As 3s 5s 9s Ks',5],['As 2h 3d 4c 5s',4],['9s 9h 9d 2c 3s',3],['9s 9h 2d 2c 3s',2],['9s 9h 2d 5c 3s',1],['As 9h 2d 5c 3s',0]];
+  const bad=t.filter(([h,c])=>evalHand(H(h)).cat!==c);
+  console.log('[SELFTEST] evalHand',bad.length?'FAIL '+JSON.stringify(bad):'OK');
+  setSeed(7);const d=newDeck();const pl=orderPlan(d);
+  console.log('[SELFTEST] orderPlan',pl.type,'k='+pl.k,'deck='+d.length,d.length===52-pl.k?'OK':'FAIL');
+})();
+
+log('INFO','BOOT',{version:VERSION});
+runMatch();
+</script>
+</body>
+</html>
