@@ -6,10 +6,16 @@
 <title>Gamble Mind — 파이브 카드 드로우 (테스트)</title>
 <meta name="claude:search" content="A single-player five-card draw poker game against an AI, with a cheating minigame: secretly peek at or swap cards by holding the mouse inside circles while the opponent moves a field of view with arrow keys to catch you. Dark green felt table, card game, bluffing and cheating mechanics. Test prototype.">
 <!--
-VERSION: v0.8.0 — 2026-12-14 — 미니게임 개편: 5영역·의심행동/속임수 선택·지목, 게이지는 '표시 확률'만 올림, 시작 게이지 2
+VERSION: v0.9.0 — 2026-12-14 — 순차 턴제 진행(상대 차례 → 내 차례), 감시 선택·가짜 미니게임 폐지
 NOTE: 연구/테스트용 프로토타입. 실제 도박/금융 조언이 아님.
 
 CHANGELOG
+- v0.9.0 | 2026-12-14 | 단계 진행 방식을 '순차 턴제'로 변경(사용자 요청 안 1)
+    · skillStep : 단계마다 슬롯을 [상대(AI) 차례 → 내 차례] 순으로 진행. AI 슬롯은 AI가 그 단계에서 속임수를 쓸 수 있는 자리면 항상 열림
+      (안 쓰면 가만히 있는 미니게임=decoy, 베팅 단계의 25% 가짜 미니게임 확률 S.decoyProb 삭제). 상대 슬롯에서 나는 항상 자동 감시자, 내 슬롯에서 AI는 항상 감시.
+    · skillPicker/aiSkillPick : '감시' 선택 버튼/AI 감시 결정 삭제(OPP.watch는 미사용). 슬롯 순서를 SLOTS 로그로 기록.
+    · runMinigame : label 인자 추가 — 화면 제목 앞에 '상대 차례 — 당신은 감시' / '내 차례 — 상대가 감시' 표시.
+    · runMatch : 매치 시작 시 의심게이지를 [2,2]로 명시 초기화하고 MATCH 로그에 gauge_start 기록(새 매치 게이지 초기화 점검용).
 - v0.8.0 | 2026-12-14 | 미니게임 전면 개편(사용자 요청)
     · newMatch : 양쪽 의심게이지 2에서 시작
     · runMinigame : 원 영역 5개(정사각형 안 주사위 5점 배치). 동작 완수=의심행동 → 완수한 동작 중 속임수를 선택(감시자가 끝까지 본 동작은 선택 불가) → 선택한 개수 N이 카드 개수
@@ -188,20 +194,18 @@ select,input[type=number]{font:inherit;background:#101a14;color:var(--ink);borde
 
 <script>
 'use strict';
-const VERSION='v0.8.0';
+const VERSION='v0.9.0';
 
 /* ====================== 설정 ====================== */
 const DEFAULTS={
   zoneR:45,objR:8,objGrow:3,viewR:40,viewSpeed:300,areaSize:320,decoySec:4,holdSec:1.5,timeLimit:15,fullSeen:0.9,tellBase:0.10,tellK:0.15,falseTell:0.10,wrongPenalty:2,
   liquorSlow:0.6,magView:1.35,idleSec:5,resetOnStop:1,
-  decoyProb:0.25,
   startCoins:20,ante:1,maxRaises:3,seed:0
 };
 const LABELS={
   zoneR:'원 영역 반지름(px)',objR:'작은 물체 반지름(px)',objGrow:'누를 때 물체 확대 배율',areaSize:'정사각형 영역 한 변(px)',decoySec:'가짜(가만히) 미니게임 시간(초)',viewR:'시야 반지름(px)',viewSpeed:'시야 이동속도(px/s)',
   holdSec:'영역당 필요 누름(초)',timeLimit:'미니게임 제한시간(초)',fullSeen:'끝까지 봤다고 보는 노출 비율(0~1)',tellBase:'속임수 표시 기본 확률',tellK:'게이지 1칸당 표시 확률 증가',falseTell:'미끼 동작의 거짓 표시 확률',wrongPenalty:'오지목 1회당 상대 게이지 감소',
   liquorSlow:'술: 상대 시야속도 배율',magView:'안경: 시야 반지름 배율',idleSec:'자동 미니게임에서 안 누르면 넘어가는 시간(초)',resetOnStop:'멈추면 그 영역 진행도 초기화(1/0)',
-  decoyProb:'가짜 미니게임 확률(베팅 페이즈만)',
   startCoins:'시작 코인(새 매치)',ante:'앤티',maxRaises:'라운드당 레이즈 상한',seed:'시드(0=랜덤, 새 매치)'
 };
 let _saved={};try{_saved=JSON.parse(localStorage.getItem('fdw_settings')||'{}');}catch(e){}
@@ -477,7 +481,7 @@ function lobby(){
 function skillPicker(phaseKey){
   return new Promise(res=>{
     const keys=phaseKey==='shuffle'?['order']:['peek','swap'];
-    const sel=new Set(),isel=new Set();let watch=false;
+    const sel=new Set(),isel=new Set();
     const rows=keys.map(k=>{
       const a=avail(0,k,phaseKey);
       const label=k==='peek'?'엿보기 (속임수로 고른 동작 수 = 엿볼 상대 카드 수, 최대 5)':k==='swap'?'바꿔치기 (속임수 동작 수만큼 내 카드를 덱의 최적 카드로 교체)':'순서조작 (속임수 동작 수 = 유리한 카드 수, 딜러 전용)';
@@ -490,12 +494,10 @@ function skillPicker(phaseKey){
       const b=el('button',{class:'tog',disabled:!a.ok,title:ITEMS[k].desc},`🎒 ${ITEMS[k].name} ×${G.inv[0][k]}: ${ITEMS[k].desc} (게이지 +${ITEMS[k].cost})`+(a.ok?'':` (${a.why})`));
       b.onclick=()=>{isel.has(k)?isel.delete(k):isel.add(k);b.classList.toggle('on',isel.has(k));};return b;
     }):[];
-    const wb=el('button',{class:'tog'},'👁 감시 (상대 미니게임에서 마우스로 시야 조작)');
-    wb.onclick=()=>{watch=!watch;wb.classList.toggle('on',watch);};
     panel(`스킬 단계 — ${phaseName(phaseKey)}`,[
-      el('div',{class:'note'},'버튼을 눌러 선택/해제 (상대에게 비공개, 동시에 결정). 속임수는 미니게임을 통과해야 적용됩니다. 아이템(🎒)은 보유분을 이 단계마다 골라 쓸 수 있고, 쓰는 즉시 소모·게이지 상승·적용됩니다(미니게임보다 먼저).'),
-      el('div',{class:'btns col'},...rows,...irows,wb),
-      el('div',{class:'btns',style:'margin-top:8px'},el('button',{class:'pri',onclick:()=>res({cheats:[...sel],items:[...isel],watch})},'완료'))]);
+      el('div',{class:'note'},'버튼을 눌러 선택/해제 (상대에게 비공개). 이 단계는 [상대 차례 → 내 차례] 순서로 진행되고, 상대 차례에는 당신이 자동으로 감시자가 됩니다(감시 선택 없음). 속임수는 미니게임을 통과해야 적용됩니다. 아이템(🎒)은 보유분을 이 단계마다 골라 쓸 수 있고, 쓰는 즉시 소모·게이지 상승·적용됩니다(미니게임보다 먼저).'),
+      el('div',{class:'btns col'},...rows,...irows),
+      el('div',{class:'btns',style:'margin-top:8px'},el('button',{class:'pri',onclick:()=>res({cheats:[...sel],items:[...isel]})},'완료'))]);
   });
 }
 function aiSkillPick(phaseKey){
@@ -511,7 +513,7 @@ function aiSkillPick(phaseKey){
       else if(rng()<(b1?0.5:0.25))items.push(k);
     }
   }
-  return{cheats,items,watch:rng()<OPP.watch};
+  return{cheats,items};
 }
 
 /* ====================== 스킬 효과 ====================== */
@@ -617,12 +619,12 @@ async function skillStep(key){
   let mine;
   if(auto){
     const can=avail(0,AUTO_KEY[key],key);
-    mine={cheats:can.ok?[AUTO_KEY[key]]:[],watch:true};
+    mine={cheats:can.ok?[AUTO_KEY[key]]:[]};
     if(!can.ok&&humanCheaterRole)log('WARN','SKILL',{who:'나',skill:AUTO_KEY[key],result:'blocked',why:can.why});
   }else mine=await skillPicker(key);
   const ai=aiSkillPick(key);
-  log('INFO','SKILL-SELECT',{phase:key,auto,me_cheats:mine.cheats.join('+')||'-',me_watch:mine.watch});
-  log('DEBUG','SKILL-SELECT',{phase:key,ai_cheats:ai.cheats.join('+')||'-',ai_watch:ai.watch},true);
+  log('INFO','SKILL-SELECT',{phase:key,auto,me_cheats:mine.cheats.join('+')||'-'});
+  log('DEBUG','SKILL-SELECT',{phase:key,ai_cheats:ai.cheats.join('+')||'-'},true);
   // 아이템: 고른 즉시 소모·게이지 상승·적용(미니게임보다 먼저 → 같은 페이즈의 미니게임에 술/안경 효과, 가짜카드는 상대 엿보기에 적용). 정전/협력자는 미니게임 없음.
   for(const c of [0,1]){
     for(const k of ((c===0?mine:ai).items||[])){
@@ -631,25 +633,36 @@ async function skillStep(key){
       activateItem(c,k,key);
     }
   }
-  for(const c of [0,1]){
-    const ch=c===0?mine:ai,op=c===0?ai:mine;
-    for(const sk of ch.cheats){
-      if(!avail(c,sk,key).ok){log('WARN','SKILL',{who:NAME[c],skill:sk,result:'blocked',gauge:G.gauge[c]},c===1);continue;}
-      let kind,res={};
-      if(c===0){res=await runMinigame({cheater:0,skill:sk,armed:op.watch,auto});kind=res.kind;}
-      else if(mine.watch){res=await runMinigame({cheater:1,skill:sk,armed:true});kind=res.kind;}
-      else{kind='success';res={n:ri(1,3),pressed:true};G.gauge[1]=Math.min(5,G.gauge[1]+1);log('DEBUG','MINI',{cheater:'AI',skill:sk,result:'auto-success(unwatched)'},true);}
-      if(res.pressed||kind==='success'||kind==='caught')G.tried[c]=true;   // 속임수 시도 여부(미사용 시 판 종료 때 게이지 −1)
-      if(kind==='caught'){log('WARN','CAUGHT',{who:NAME[c],skill:sk,via:'minigame',phase:key});return{caught:{cheater:c,skill:sk}};}
-      if(kind==='success'){applySkill(c,sk,key,res.n||1);G.used[c]=true;G.phaseCheats[c].push(sk);}
-      else log('INFO','SKILL',{who:NAME[c],skill:sk,result:kind==='idle'?'속임수 안 함':kind==='none'?'의심행동만(속임수 선택 없음)':'timeout→동작 없음'},c===1&&!mine.watch);
+  // v0.9.0 순차 턴제: 단계마다 "상대(AI) 차례 → 내 차례" 슬롯으로 나눠 진행. 감시는 선택이 아니라 항상 상대 슬롯에서 자동.
+  // AI가 이 단계에서 속임수를 쓸 수 있는 자리면 AI 슬롯이 항상 열린다(안 써도 가만히 있는 미니게임 = 정보 누수 방지).
+  const aiCan=key==='shuffle'?G.dealer===1:key==='exchange'?G.dealer===0:true;
+  const slotName=c=>c===1?'상대 차례 — 당신은 감시':'내 차례 — 상대가 감시';
+  const settleOne=(c,sk,res)=>{
+    const kind=res.kind;
+    if(res.pressed||kind==='success'||kind==='caught')G.tried[c]=true;   // 속임수 시도 여부(미사용 시 판 종료 때 게이지 −1)
+    if(kind==='caught'){log('WARN','CAUGHT',{who:NAME[c],skill:sk,via:'minigame',phase:key});return{caught:{cheater:c,skill:sk}};}
+    if(kind==='success'){applySkill(c,sk,key,res.n||1);G.used[c]=true;G.phaseCheats[c].push(sk);}
+    else log('INFO','SKILL',{who:NAME[c],skill:sk,result:kind==='idle'?'속임수 안 함':kind==='none'?'의심행동만(속임수 선택 없음)':'timeout→동작 없음'},c===1);
+    return null;
+  };
+  const slots=[];if(aiCan)slots.push(1);if(mine.cheats.length)slots.push(0);
+  log('INFO','SLOTS',{phase:key,order:slots.map(c=>NAME[c]).join('→')||'-'});
+  for(const c of slots){
+    if(c===1){
+      let ran=0;
+      for(const sk of ai.cheats){
+        if(!avail(1,sk,key).ok){log('WARN','SKILL',{who:'AI',skill:sk,result:'blocked',gauge:G.gauge[1]},true);continue;}
+        const res=await runMinigame({cheater:1,skill:sk,armed:true,label:slotName(1)});ran++;
+        const r=settleOne(1,sk,res);if(r)return r;
+      }
+      if(!ran){log('DEBUG','MINI',{decoy:true,phase:key},true);await runMinigame({cheater:1,skill:'decoy',armed:false,decoy:true,label:slotName(1)});}
+    }else{
+      for(const sk of mine.cheats){
+        if(!avail(0,sk,key).ok){log('WARN','SKILL',{who:'나',skill:sk,result:'blocked',gauge:G.gauge[0]});continue;}
+        const res=await runMinigame({cheater:0,skill:sk,armed:true,auto,label:slotName(0)});
+        const r=settleOne(0,sk,res);if(r)return r;
+      }
     }
-  }
-  // 상대가 속임수를 안 써도(또는 못 써도) 감시 쪽은 항상 미니게임을 본다(가만히 있는 상대) — 셔플/교환은 항상, 베팅은 확률
-  const needDecoy=auto?(!humanCheaterRole&&!ai.cheats.length):(mine.watch&&!ai.cheats.length&&rng()<S.decoyProb);
-  if(needDecoy){
-    log('DEBUG','MINI',{decoy:true,phase:key},true);
-    await runMinigame({cheater:1,skill:'decoy',armed:false,decoy:true});
   }
   return{caught:null};
 }
@@ -862,8 +875,8 @@ async function bettingPhase(key){
 
 /* ====================== 매치 ====================== */
 async function runMatch(opp){
-  const seed=S.seed||((Date.now()%1000000007)+1);setSeed(seed);newMatch(opp);G.seed=seed;
-  log('INFO','MATCH',{version:VERSION,seed,opponent:opp.name,stars:opp.stars,money:PROFILE.money,start_coins:S.startCoins,ante:S.ante,settings:S});
+  const seed=S.seed||((Date.now()%1000000007)+1);setSeed(seed);newMatch(opp);G.seed=seed;G.gauge=[2,2];
+  log('INFO','MATCH',{version:VERSION,seed,gauge_start:G.gauge.join('/'),opponent:opp.name,stars:opp.stars,money:PROFILE.money,start_coins:S.startCoins,ante:S.ante,settings:S});
   log('DEBUG','MATCH',{ai_inventory:JSON.stringify(G.inv[1])},true);
   render();
   const call=await choose('동전 맞추기 — 맞추면 내가 첫 딜러',[{label:'앞면',value:0,cls:'pri'},{label:'뒷면',value:1,cls:'pri'}]);
@@ -906,7 +919,7 @@ const ZPOS=[[0.2,0.2],[0.8,0.2],[0.5,0.5],[0.2,0.8],[0.8,0.8]];
 const tellProb=g=>clamp(S.tellBase+S.tellK*g,0,0.95);
 
 /* 미니게임 결과: {kind:'success'|'none'|'caught'|'timeout'|'idle'|'decoy', n:고른 속임수 개수, pressed, done:완수 동작 수, wrong:오지목 수} */
-function runMinigame({cheater,skill,armed,decoy=false,auto=false}){
+function runMinigame({cheater,skill,armed,decoy=false,auto=false,label=''}){
   return new Promise(resolve=>{
     const W=720,H=440,cv=$('#mgcanvas'),ctx=cv.getContext('2d');
     const humanCheats=cheater===0;
@@ -933,12 +946,12 @@ function runMinigame({cheater,skill,armed,decoy=false,auto=false}){
     const cheaterName=humanCheats?'당신':'AI';
     const btns=$('#mgbtns');const setBtns=(...b)=>btns.replaceChildren(...b);
     const setHelp=(title,help)=>{$('#mgtitle').textContent=title;$('#mghelp').textContent=help;};
-    setHelp(humanCheats?`속임수 미니게임 — 당신(속임수: ${SKILL_NAME[skill]||skill}) vs AI(감시)`:`속임수 미니게임 — 당신(감시) · 상대가 무언가 할 수도, 가만히 있을 수도 있습니다`,
+    setHelp((label?label+' · ':'')+(humanCheats?`속임수 미니게임 — 당신(속임수: ${SKILL_NAME[skill]||skill}) vs AI(감시)`:`속임수 미니게임 — 당신(감시) · 상대가 무언가 할 수도, 가만히 있을 수도 있습니다`),
       humanCheats
         ?`마우스 위치의 빨간 원을 원 영역 위로 옮겨 ${S.holdSec}초간 누르고 있으면 그 영역의 "의심행동"이 완수됩니다(중간에 떼거나 벗어나면 그 영역은 처음부터). 동작을 마치면 완수한 동작 중 진짜 "속임수"로 쓸 것을 고릅니다 — 고른 개수만큼 카드에 적용되지만, 상대가 끝까지 지켜본 동작은 고를 수 없습니다. 의심행동을 하면 게이지 +1(미니게임당 최대 1).`+(auto?` 속임수를 안 쓸 거면 누르지 말고 기다리세요(${S.idleSec}초간 안 누르면 넘어갑니다).`:'')
         :`정사각형 안에 원 영역 5개가 있지만 시야(노란 원) 안에 들어온 부분만 보입니다. 마우스로 시야를 움직여 상대의 동작을 지켜보세요(시야는 정해진 속도로 따라옵니다). 동작이 끝나면 "일부만 본" 동작 중 진짜 속임수라고 생각하는 곳을 고르거나 통과할 수 있습니다. 하나라도 맞히면 발각, 틀린 지목마다 상대 게이지 −${S.wrongPenalty}.`);
     $('#mg').classList.add('on');setBtns();
-    log('INFO','MINI-START',{cheater:cheaterName,skill,armed,decoy,zones:zones.length,view_r:Math.round(viewRad()),view_speed:Math.round(viewSpd()),magnifier:magOn,liquor:liqOn,square:`${Math.round(sq.x)},${Math.round(sq.y)},${SZ}`,time_limit:limit,gauge_cheater:G.gauge[cheater],tell_prob:+tellProb(G.gauge[cheater]).toFixed(2)});
+    log('INFO','MINI-START',{slot:label||'-',cheater:cheaterName,skill,armed,decoy,zones:zones.length,view_r:Math.round(viewRad()),view_speed:Math.round(viewSpd()),magnifier:magOn,liquor:liqOn,square:`${Math.round(sq.x)},${Math.round(sq.y)},${SZ}`,time_limit:limit,gauge_cheater:G.gauge[cheater],tell_prob:+tellProb(G.gauge[cheater]).toFixed(2)});
 
     /* ---------- AI 감시자 (동작 단계) ---------- */
     const spots=[];{const sp=(S.viewR+R*0.5)*1.7,n=Math.max(1,Math.round(SZ/sp));for(let i=0;i<n;i++)for(let j=0;j<n;j++)spots.push({x:sq.x+(i+0.5)*SZ/n,y:sq.y+(j+0.5)*SZ/n});}
