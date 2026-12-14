@@ -6,10 +6,14 @@
 <title>Gamble Mind — 파이브 카드 드로우 (테스트)</title>
 <meta name="claude:search" content="A single-player five-card draw poker game against an AI, with a cheating minigame: secretly peek at or swap cards by holding the mouse inside circles while the opponent moves a field of view with arrow keys to catch you. Dark green felt table, card game, bluffing and cheating mechanics. Test prototype.">
 <!--
-VERSION: v0.6.0 — 2026-12-14 — 로비(상대 선택·상점·돈), 아이템 게임 중 사용, 교환 확정 후 미니게임, 속임수 미사용 시 게이지 −1, 최강 조합 표시
+VERSION: v0.7.0 — 2026-12-14 — AI 난이도 전반 상향, 속임수 동작이 멈추면 그 영역 진행도 초기화
 NOTE: 연구/테스트용 프로토타입. 실제 도박/금융 조언이 아님.
 
 CHANGELOG
+- v0.7.0 | 2026-12-14 | 사용자 피드백 반영
+    · runMinigame(frame) : 누르기를 멈추거나 영역 밖으로 나가면 "그 영역"의 진행도만 0으로 초기화(이미 완료한 영역은 유지). 설정 S.resetOnStop(1=켜짐)
+    · OPPS : 세 난이도 모두 상향(속임수·감시·탐지 확률, 반응·클릭·머무름 시간 단축, 이동 속도, 베팅 오차 감소, 시작 아이템 +1) + 보상 상향
+    · aiCheaterStep : 진행도가 끊기면 처음부터이므로, 시작할 때 남은 필요 시간만큼 추가 안전시간(OPP.startExtra)을 요구
 - v0.6.0 | 2026-12-14 | 사용자 피드백 반영
     · lobby/main/runMatch/PROFILE : 매치 전 로비 — 상대(난이도 3단계) 선택 + 아이템 상점(돈으로 구매). 돈·보유 아이템은 localStorage에 저장(매치 간 유지). 매치 승리 시 상대 난이도별 보상
     · OPPS/aiBet/runMinigame/aiSkillPick : 상대 난이도별 AI 파라미터(속임수·감시·탐지 확률, 반응속도, 클릭 지연, 베팅 오차, 시작 아이템 수)
@@ -176,12 +180,12 @@ select,input[type=number]{font:inherit;background:#101a14;color:var(--ink);borde
 
 <script>
 'use strict';
-const VERSION='v0.6.0';
+const VERSION='v0.7.0';
 
 /* ====================== 설정 ====================== */
 const DEFAULTS={
   zones:3,zoneR:45,objR:8,objGrow:3,viewR:40,viewSpeed:300,areaSize:320,decoySec:4,holdSec:1.5,timeLimit:12,needZones:2,clickCooldown:0.8,
-  liquorSlow:0.6,magView:1.35,idleSec:5,
+  liquorSlow:0.6,magView:1.35,idleSec:5,resetOnStop:1,
   viewScaleK:0.15,speedScaleK:0.20,
   decoyProb:0.25,
   startCoins:20,ante:1,maxRaises:3,seed:0
@@ -189,7 +193,7 @@ const DEFAULTS={
 const LABELS={
   zones:'원 영역 개수',zoneR:'원 영역 반지름(px)',objR:'작은 물체 반지름(px)',objGrow:'누를 때 물체 확대 배율',areaSize:'정사각형 영역 한 변(px)',decoySec:'가짜(가만히) 미니게임 시간(초)',viewR:'시야 반지름(px)',viewSpeed:'시야 이동속도(px/s)',
   holdSec:'영역당 필요 누름(초)',timeLimit:'미니게임 제한시간(초)',needZones:'속임수 성공에 필요한 영역 수',clickCooldown:'오클릭 후 재클릭 대기(초)',
-  liquorSlow:'술: 상대 시야속도 배율',magView:'안경: 시야 반지름 배율',idleSec:'자동 미니게임에서 안 누르면 넘어가는 시간(초)',
+  liquorSlow:'술: 상대 시야속도 배율',magView:'안경: 시야 반지름 배율',idleSec:'자동 미니게임에서 안 누르면 넘어가는 시간(초)',resetOnStop:'멈추면 그 영역 진행도 초기화(1/0)',
   viewScaleK:'게이지 1칸당 시야 크기 증가율',speedScaleK:'게이지 1칸당 시야 속도 증가율',
   decoyProb:'가짜 미니게임 확률(베팅 페이즈만)',
   startCoins:'시작 코인(새 매치)',ante:'앤티',maxRaises:'라운드당 레이즈 상한',seed:'시드(0=랜덤, 새 매치)'
@@ -412,12 +416,12 @@ const ITEMS={
 const ITEM_KEYS=Object.keys(ITEMS);
 /* 상대(난이도) 설정: 보상 = reward + 내 남은 코인 × perCoin */
 const OPPS={
-  novice:{id:'novice',name:'초보 도박꾼',stars:1,desc:'속임수·감시가 서툴고 베팅도 흔들림. 시작 아이템 없음.',
-    cheat:0.15,watch:0.30,accuse:0.04,loadout:0,betNoise:0.30,react:[0.45,0.70],dwell:[0.25,0.45],hot:0.30,trackSpd:0.80,click:[0.40,0.60],cheatSpeed:260,safe:[0.45,0.30],reward:40,perCoin:1},
-  normal:{id:'normal',name:'노련한 딜러',stars:2,desc:'표준 수준. 시작 아이템 1개.',
-    cheat:0.35,watch:0.50,accuse:0.10,loadout:1,betNoise:0.12,react:[0.20,0.35],dwell:[0.05,0.15],hot:0.60,trackSpd:0.95,click:[0.20,0.35],cheatSpeed:320,safe:[0.25,0.12],reward:80,perCoin:2},
-  expert:{id:'expert',name:'카드 사기꾼',stars:3,desc:'속임수를 자주 쓰고 감시가 빠르고 정확함. 시작 아이템 2개.',
-    cheat:0.50,watch:0.70,accuse:0.15,loadout:2,betNoise:0,react:[0.12,0.20],dwell:[0.03,0.10],hot:0.75,trackSpd:1.0,click:[0.12,0.20],cheatSpeed:360,safe:[0.18,0.08],reward:160,perCoin:3}
+  novice:{id:'novice',name:'초보 도박꾼',stars:1,desc:'(v0.7.0 상향) 이전 보통에 가까운 수준. 시작 아이템 1개.',
+    cheat:0.25,watch:0.45,accuse:0.06,loadout:1,betNoise:0.20,react:[0.30,0.50],dwell:[0.12,0.25],hot:0.50,trackSpd:0.90,click:[0.28,0.42],cheatSpeed:300,safe:[0.30,0.12],startExtra:0.20,reward:50,perCoin:1},
+  normal:{id:'normal',name:'노련한 딜러',stars:2,desc:'(v0.7.0 상향) 이전 사기꾼에 가까운 수준. 시작 아이템 2개.',
+    cheat:0.45,watch:0.65,accuse:0.14,loadout:2,betNoise:0.06,react:[0.14,0.24],dwell:[0.03,0.10],hot:0.75,trackSpd:0.98,click:[0.14,0.24],cheatSpeed:360,safe:[0.20,0.08],startExtra:0.12,reward:100,perCoin:2},
+  expert:{id:'expert',name:'카드 사기꾼',stars:3,desc:'(v0.7.0 상향) 속임수를 자주 쓰고 감시가 매우 빠르고 정확함. 시작 아이템 3개.',
+    cheat:0.60,watch:0.85,accuse:0.20,loadout:3,betNoise:0,react:[0.08,0.14],dwell:[0.02,0.06],hot:0.90,trackSpd:1.0,click:[0.08,0.14],cheatSpeed:420,safe:[0.14,0.06],startExtra:0.10,reward:200,perCoin:3}
 };
 let OPP=OPPS.normal;
 function aiLoadout(opp){const inv={};ITEM_KEYS.forEach(k=>inv[k]=0);shuffle(ITEM_KEYS.slice()).slice(0,opp.loadout).forEach(k=>inv[k]=1);return inv;}
@@ -1009,7 +1013,8 @@ function runMinigame({cheater,skill,armed,decoy=false,auto=false}){
       }
       const z=ac.tz;stepTo(obj,z.x,z.y,aiSpeed,dt);
       const inZ=Math.hypot(z.x-obj.x,z.y-obj.y)<R*0.7;
-      const safe=tc(obj.x,obj.y)>(ac.vs<25?OPP.safe[1]:OPP.safe[0]);   // 시야가 멈춰 있으면 더 가까워도 누른다(움직이기 시작하면 반응 지연 후 뗌)
+      const need=pressing?0:OPP.startExtra*Math.max(0,S.holdSec-z.hold)/S.holdSec*(ac.vs<25?0.25:1);   // 끊기면 처음부터 → 새로 시작할 때는 여유 시간을 더 요구
+      const safe=tc(obj.x,obj.y)>(ac.vs<25?OPP.safe[1]:OPP.safe[0])+need;   // 시야가 멈춰 있으면 더 가까워도 누른다(움직이기 시작하면 반응 지연 후 뗌)
       ac.unsafeT=safe?0:ac.unsafeT+dt;
       pressing=inZ&&(safe||(pressing&&ac.unsafeT<0.13));
     }
@@ -1048,7 +1053,12 @@ function runMinigame({cheater,skill,armed,decoy=false,auto=false}){
       }
       if(pressing&&!decoy)pressedAny=true;
       grow=clamp(grow+(pressing?1:-1)*dt/0.2,0,1);
-      if(pressing&&!decoy)zones.forEach(z=>{if(Math.hypot(z.x-obj.x,z.y-obj.y)<R)z.hold=Math.min(S.holdSec,z.hold+dt);});
+      if(!decoy)zones.forEach(z=>{
+        const on=pressing&&Math.hypot(z.x-obj.x,z.y-obj.y)<R;
+        if(on)z.hold=Math.min(S.holdSec,z.hold+dt);
+        else if(S.resetOnStop&&z.hold>0&&z.hold<S.holdSec){   // 누르기를 멈추거나 영역을 벗어나면 그 영역의 진행도만 초기화(완료된 영역은 유지)
+          log('DEBUG','MINI-RESET',{who:NAME[cheater],zone:zones.indexOf(z),lost:+z.hold.toFixed(2),t:t.toFixed(2)},cheater===1);z.hold=0;}
+      });
       const seen=armed&&!decoy&&grow>0.1&&isVis(viewR);
       if(seen&&t-lastSight>=1){lastSight=t;sightings++;G.gauge[cheater]=Math.min(5,G.gauge[cheater]+1);
         log('WARN','GAUGE',{who:NAME[cheater],change:+1,now:G.gauge[cheater],reason:'sighted'});render();}
