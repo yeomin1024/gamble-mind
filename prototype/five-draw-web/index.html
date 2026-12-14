@@ -6,10 +6,17 @@
 <title>Gamble Mind — 파이브 카드 드로우 (테스트)</title>
 <meta name="claude:search" content="A single-player five-card draw poker game against an AI, with a cheating minigame: secretly peek at or swap cards by holding the mouse inside circles while the opponent moves a field of view with arrow keys to catch you. Dark green felt table, card game, bluffing and cheating mechanics. Test prototype.">
 <!--
-VERSION: v0.7.0 — 2026-12-14 — AI 난이도 전반 상향, 속임수 동작이 멈추면 그 영역 진행도 초기화
+VERSION: v0.8.0 — 2026-12-14 — 미니게임 개편: 5영역·의심행동/속임수 선택·지목, 게이지는 '표시 확률'만 올림, 시작 게이지 2
 NOTE: 연구/테스트용 프로토타입. 실제 도박/금융 조언이 아님.
 
 CHANGELOG
+- v0.8.0 | 2026-12-14 | 미니게임 전면 개편(사용자 요청)
+    · newMatch : 양쪽 의심게이지 2에서 시작
+    · runMinigame : 원 영역 5개(정사각형 안 주사위 5점 배치). 동작 완수=의심행동 → 완수한 동작 중 속임수를 선택(감시자가 끝까지 본 동작은 선택 불가) → 선택한 개수 N이 카드 개수
+    · runMinigame : 감시자는 '일부만 본' 동작 중 속임수를 지목(여러 곳 가능)하거나 통과. 하나라도 맞히면 발각. 오지목마다 속임수 쪽 게이지 −2(S.wrongPenalty)
+    · runMinigame : 의심행동/속임수를 한 쪽은 미니게임당 게이지 최대 +1. 게이지는 시야·속도를 키우지 않고 '속임수 표시(⚠)' 확률(tellBase+tellK×게이지)만 올림. 클릭 발각·십자가 조준 폐지(십자가는 시야 중심 표시로 유지)
+    · applySkill/orderPlan/drawFor : 엿보기 N장, 바꿔치기 N장, 순서조작 유리한 카드 N장, 교환조작 유리한 카드 N장(교환 장수 한도)
+    · OPPS : AI 동작 횟수(acts)·속임수 개수(wantN)·위험 감수(risk)·표시 신뢰(trust)·찍기(guess) 추가
 - v0.7.0 | 2026-12-14 | 사용자 피드백 반영
     · runMinigame(frame) : 누르기를 멈추거나 영역 밖으로 나가면 "그 영역"의 진행도만 0으로 초기화(이미 완료한 영역은 유지). 설정 S.resetOnStop(1=켜짐)
     · OPPS : 세 난이도 모두 상향(속임수·감시·탐지 확률, 반응·클릭·머무름 시간 단축, 이동 속도, 베팅 오차 감소, 시작 아이템 +1) + 보상 상향
@@ -172,6 +179,7 @@ select,input[type=number]{font:inherit;background:#101a14;color:var(--ink);borde
   <div id="mgtitle"></div>
   <canvas id="mgcanvas" width="720" height="440"></canvas>
   <div id="mghelp"></div>
+  <div class="btns" id="mgbtns" style="margin-top:6px"></div>
 </div></div>
 
 <div id="set"><div id="setbox"><h3 style="margin-top:0">설정 (즉시 저장, 일부는 새 매치부터 적용)</h3><div id="setfields"></div>
@@ -180,21 +188,19 @@ select,input[type=number]{font:inherit;background:#101a14;color:var(--ink);borde
 
 <script>
 'use strict';
-const VERSION='v0.7.0';
+const VERSION='v0.8.0';
 
 /* ====================== 설정 ====================== */
 const DEFAULTS={
-  zones:3,zoneR:45,objR:8,objGrow:3,viewR:40,viewSpeed:300,areaSize:320,decoySec:4,holdSec:1.5,timeLimit:12,needZones:2,clickCooldown:0.8,
+  zoneR:45,objR:8,objGrow:3,viewR:40,viewSpeed:300,areaSize:320,decoySec:4,holdSec:1.5,timeLimit:15,fullSeen:0.9,tellBase:0.10,tellK:0.15,falseTell:0.10,wrongPenalty:2,
   liquorSlow:0.6,magView:1.35,idleSec:5,resetOnStop:1,
-  viewScaleK:0.15,speedScaleK:0.20,
   decoyProb:0.25,
   startCoins:20,ante:1,maxRaises:3,seed:0
 };
 const LABELS={
-  zones:'원 영역 개수',zoneR:'원 영역 반지름(px)',objR:'작은 물체 반지름(px)',objGrow:'누를 때 물체 확대 배율',areaSize:'정사각형 영역 한 변(px)',decoySec:'가짜(가만히) 미니게임 시간(초)',viewR:'시야 반지름(px)',viewSpeed:'시야 이동속도(px/s)',
-  holdSec:'영역당 필요 누름(초)',timeLimit:'미니게임 제한시간(초)',needZones:'속임수 성공에 필요한 영역 수',clickCooldown:'오클릭 후 재클릭 대기(초)',
+  zoneR:'원 영역 반지름(px)',objR:'작은 물체 반지름(px)',objGrow:'누를 때 물체 확대 배율',areaSize:'정사각형 영역 한 변(px)',decoySec:'가짜(가만히) 미니게임 시간(초)',viewR:'시야 반지름(px)',viewSpeed:'시야 이동속도(px/s)',
+  holdSec:'영역당 필요 누름(초)',timeLimit:'미니게임 제한시간(초)',fullSeen:'끝까지 봤다고 보는 노출 비율(0~1)',tellBase:'속임수 표시 기본 확률',tellK:'게이지 1칸당 표시 확률 증가',falseTell:'미끼 동작의 거짓 표시 확률',wrongPenalty:'오지목 1회당 상대 게이지 감소',
   liquorSlow:'술: 상대 시야속도 배율',magView:'안경: 시야 반지름 배율',idleSec:'자동 미니게임에서 안 누르면 넘어가는 시간(초)',resetOnStop:'멈추면 그 영역 진행도 초기화(1/0)',
-  viewScaleK:'게이지 1칸당 시야 크기 증가율',speedScaleK:'게이지 1칸당 시야 속도 증가율',
   decoyProb:'가짜 미니게임 확률(베팅 페이즈만)',
   startCoins:'시작 코인(새 매치)',ante:'앤티',maxRaises:'라운드당 레이즈 상한',seed:'시드(0=랜덤, 새 매치)'
 };
@@ -310,10 +316,10 @@ function sampleK(pool,k){const idx=new Set();while(idx.size<k)idx.add(Math.floor
 let G=null;
 const NAME=['나','AI'];
 function newMatch(opp){
-  G={stacks:[S.startCoins,S.startCoins],gauge:[0,0],dealer:0,pot:0,hands:[[],[]],deck:[],
+  G={stacks:[S.startCoins,S.startCoins],gauge:[2,2],dealer:0,pot:0,hands:[[],[]],deck:[],
      disabled:[new Set(),new Set()],detectOff:[false,false],gameNo:0,used:[false,false],tried:[false,false],flash:'',inv:[PROFILE.inv,aiLoadout(opp)],opp:opp.id,
      phaseCheats:[[],[]],known:[new Set(),new Set()],showdown:false,phase:'',over:false,bets:[0,0],
-     orderOk:false,explain:'',verdict:'',verdictColor:'',peekLog:[],items:[new Set(),new Set()],fakeView:[new Map(),new Map()],fooled:false,exchFav:[false,false],decide:[new Set(),new Set()],sel:new Set(),exchanging:false,seed:0,result:''};
+     orderOk:false,explain:'',verdict:'',verdictColor:'',peekLog:[],items:[new Set(),new Set()],fakeView:[new Map(),new Map()],fooled:false,exchFav:[false,false],exchN:[0,0],orderN:0,decide:[new Set(),new Set()],sel:new Set(),exchanging:false,seed:0,result:''};
 }
 
 /* ====================== UI 헬퍼 ====================== */
@@ -417,11 +423,11 @@ const ITEM_KEYS=Object.keys(ITEMS);
 /* 상대(난이도) 설정: 보상 = reward + 내 남은 코인 × perCoin */
 const OPPS={
   novice:{id:'novice',name:'초보 도박꾼',stars:1,desc:'(v0.7.0 상향) 이전 보통에 가까운 수준. 시작 아이템 1개.',
-    cheat:0.25,watch:0.45,accuse:0.06,loadout:1,betNoise:0.20,react:[0.30,0.50],dwell:[0.12,0.25],hot:0.50,trackSpd:0.90,click:[0.28,0.42],cheatSpeed:300,safe:[0.30,0.12],startExtra:0.20,reward:50,perCoin:1},
+    cheat:0.25,watch:0.45,accuse:0.06,loadout:1,betNoise:0.20,react:[0.30,0.50],dwell:[0.12,0.25],hot:0.50,trackSpd:0.90,click:[0.28,0.42],cheatSpeed:300,safe:[0.30,0.12],startExtra:0.20,acts:[2,3],wantN:[1,2],risk:0.6,trust:0.6,guess:0.12,reward:50,perCoin:1},
   normal:{id:'normal',name:'노련한 딜러',stars:2,desc:'(v0.7.0 상향) 이전 사기꾼에 가까운 수준. 시작 아이템 2개.',
-    cheat:0.45,watch:0.65,accuse:0.14,loadout:2,betNoise:0.06,react:[0.14,0.24],dwell:[0.03,0.10],hot:0.75,trackSpd:0.98,click:[0.14,0.24],cheatSpeed:360,safe:[0.20,0.08],startExtra:0.12,reward:100,perCoin:2},
+    cheat:0.45,watch:0.65,accuse:0.14,loadout:2,betNoise:0.06,react:[0.14,0.24],dwell:[0.03,0.10],hot:0.75,trackSpd:0.98,click:[0.14,0.24],cheatSpeed:360,safe:[0.20,0.08],startExtra:0.12,acts:[3,4],wantN:[1,3],risk:0.4,trust:0.8,guess:0.08,reward:100,perCoin:2},
   expert:{id:'expert',name:'카드 사기꾼',stars:3,desc:'(v0.7.0 상향) 속임수를 자주 쓰고 감시가 매우 빠르고 정확함. 시작 아이템 3개.',
-    cheat:0.60,watch:0.85,accuse:0.20,loadout:3,betNoise:0,react:[0.08,0.14],dwell:[0.02,0.06],hot:0.90,trackSpd:1.0,click:[0.08,0.14],cheatSpeed:420,safe:[0.14,0.06],startExtra:0.10,reward:200,perCoin:3}
+    cheat:0.60,watch:0.85,accuse:0.20,loadout:3,betNoise:0,react:[0.08,0.14],dwell:[0.02,0.06],hot:0.90,trackSpd:1.0,click:[0.08,0.14],cheatSpeed:420,safe:[0.14,0.06],startExtra:0.10,acts:[3,5],wantN:[2,4],risk:0.25,trust:0.95,guess:0.05,reward:200,perCoin:3}
 };
 let OPP=OPPS.normal;
 function aiLoadout(opp){const inv={};ITEM_KEYS.forEach(k=>inv[k]=0);shuffle(ITEM_KEYS.slice()).slice(0,opp.loadout).forEach(k=>inv[k]=1);return inv;}
@@ -474,7 +480,7 @@ function skillPicker(phaseKey){
     const sel=new Set(),isel=new Set();let watch=false;
     const rows=keys.map(k=>{
       const a=avail(0,k,phaseKey);
-      const label=k==='peek'?`엿보기 (${phaseKey==='bet1'?'상대 패 5장 전부':'상대 패 랜덤 2장'})`:k==='swap'?'바꿔치기 (내 패 1장을 덱의 최적 카드로)':'순서조작 (유리한 패 분배, 딜러 전용)';
+      const label=k==='peek'?'엿보기 (속임수로 고른 동작 수 = 엿볼 상대 카드 수, 최대 5)':k==='swap'?'바꿔치기 (속임수 동작 수만큼 내 카드를 덱의 최적 카드로 교체)':'순서조작 (속임수 동작 수 = 유리한 카드 수, 딜러 전용)';
       const b=el('button',{class:'tog',disabled:!a.ok,title:a.ok?'':a.why},label+(a.ok?'':` (${a.why})`));
       b.onclick=()=>{sel.has(k)?sel.delete(k):sel.add(k);b.classList.toggle('on',sel.has(k));};
       return b;
@@ -509,7 +515,7 @@ function aiSkillPick(phaseKey){
 }
 
 /* ====================== 스킬 효과 ====================== */
-function orderPlan(d){
+function orderPlan(d,kMax=2){
   const type=pick(['twopair','trips','straight','flush']);const want=[];
   const suits=()=>shuffle([0,1,2,3]);
   const ranks=n=>shuffle([...Array(13)].map((_,i)=>i+2)).slice(0,n);
@@ -517,14 +523,14 @@ function orderPlan(d){
   else if(type==='trips'){const r=ri(2,14);suits().slice(0,3).forEach(s=>want.push([r,s]));}
   else if(type==='straight'){const lo=ri(1,10);for(let k=0;k<5;k++){let r=lo+k;if(r===1)r=14;want.push([r,ri(0,3)]);}}
   else{const s=ri(0,3);ranks(5).forEach(r=>want.push([r,s]));}
-  const k=Math.min(want.length,2);
+  const k=Math.min(want.length,kMax);
   const cards=shuffle(want.slice()).slice(0,k).map(([r,s])=>{const i=d.findIndex(c=>c.r===r&&c.s===s);return d.splice(i,1)[0];});
   return{type,k,combo:want.map(([r,s])=>rl(r)+SUIT[s]).join(' '),cards};
 }
 function dealHands(){
   const d=G.deck,dl=G.dealer,nd=1-dl;const h=[[],[]];
   if(G.orderOk){
-    const pl=orderPlan(d);h[dl]=pl.cards.slice();
+    const pl=orderPlan(d,G.orderN||2);h[dl]=pl.cards.slice();
     while(h[dl].length<5)h[dl].push(d.pop());
     for(let i=0;i<5;i++)h[nd].push(d.pop());
     log('INFO','ORDER',{dealer:NAME[dl],combo_type:pl.type,combo:pl.combo,given_k:pl.k,given:csl(pl.cards)},dl===1);
@@ -580,14 +586,14 @@ function doSwap(c,tag){
   if(c===0)G.flash=`🔄 바꿔치기: ${cs(old)} → ${cs(nw)} · 내 최강 조합: ${comboText(hand)}`;
   log('INFO','SKILL',{who:NAME[c],skill:tag,out:cs(old),in:cs(nw),rank_before:before.name,rank_after:evalHand(hand).name,best_combo:comboText(hand)},c===1);
 }
-function applySkill(c,sk,key){
+function applySkill(c,sk,key,n=1){
   const o=1-c;
-  if(sk==='order'){G.orderOk=true;log('INFO','SKILL',{who:NAME[c],skill:sk,result:'applied(on deal)'},c===1);}
-  else if(sk==='exch'){G.exchFav[c]=true;log('INFO','SKILL',{who:NAME[c],skill:sk,result:'applied(on draw, 최대 2장)'},c===1);}
+  if(sk==='order'){G.orderOk=true;G.orderN=n;log('INFO','SKILL',{who:NAME[c],skill:sk,n,result:'applied(on deal, 유리한 카드 '+n+'장까지)'},c===1);}
+  else if(sk==='exch'){G.exchFav[c]=true;G.exchN[c]=n;log('INFO','SKILL',{who:NAME[c],skill:sk,n,result:'applied(on draw, 유리한 카드 '+n+'장까지)'},c===1);}
   else if(sk==='peek'){
-    const hand=G.hands[o];const t=key==='bet1'?hand.slice():shuffle(hand.slice()).slice(0,2);
-    doPeek(c,t,key==='bet1'?'1차 베팅 엿보기':'2차 베팅 엿보기','peek');
-  }else if(sk==='swap')doSwap(c,'swap');
+    const hand=G.hands[o];const t=shuffle(hand.slice()).slice(0,Math.min(5,n));
+    doPeek(c,t,`${key==='bet1'?'1차':'2차'} 베팅 엿보기 (${t.length}장)`,'peek');
+  }else if(sk==='swap'){for(let i=0;i<Math.min(5,n);i++)doSwap(c,'swap');}
   render();
 }
 function activateItem(c,k,key){
@@ -632,11 +638,11 @@ async function skillStep(key){
       let kind,res={};
       if(c===0){res=await runMinigame({cheater:0,skill:sk,armed:op.watch,auto});kind=res.kind;}
       else if(mine.watch){res=await runMinigame({cheater:1,skill:sk,armed:true});kind=res.kind;}
-      else{kind='success';log('DEBUG','MINI',{cheater:'AI',skill:sk,result:'auto-success(unwatched)'},true);}
+      else{kind='success';res={n:ri(1,3),pressed:true};G.gauge[1]=Math.min(5,G.gauge[1]+1);log('DEBUG','MINI',{cheater:'AI',skill:sk,result:'auto-success(unwatched)'},true);}
       if(res.pressed||kind==='success'||kind==='caught')G.tried[c]=true;   // 속임수 시도 여부(미사용 시 판 종료 때 게이지 −1)
       if(kind==='caught'){log('WARN','CAUGHT',{who:NAME[c],skill:sk,via:'minigame',phase:key});return{caught:{cheater:c,skill:sk}};}
-      if(kind==='success'){applySkill(c,sk,key);G.used[c]=true;G.phaseCheats[c].push(sk);}
-      else log('INFO','SKILL',{who:NAME[c],skill:sk,result:kind==='idle'?'속임수 안 함':'timeout→자동 완료'},c===1&&!mine.watch);
+      if(kind==='success'){applySkill(c,sk,key,res.n||1);G.used[c]=true;G.phaseCheats[c].push(sk);}
+      else log('INFO','SKILL',{who:NAME[c],skill:sk,result:kind==='idle'?'속임수 안 함':kind==='none'?'의심행동만(속임수 선택 없음)':'timeout→동작 없음'},c===1&&!mine.watch);
     }
   }
   // 상대가 속임수를 안 써도(또는 못 써도) 감시 쪽은 항상 미니게임을 본다(가만히 있는 상대) — 셔플/교환은 항상, 베팅은 확률
@@ -745,7 +751,7 @@ function aiChooseDiscard(){
 function drawFor(p,idx){
   // 교환 속임수 성공 시: 교환하는 카드 중 최대 2장(1장 교환이면 1장)을 '유리한 카드'(덱에서 족보 점수가 가장 오르는 카드)로 받는다.
   const hand=G.hands[p];let rest=idx.slice();
-  const fav=G.exchFav[p]?Math.min(2,idx.length):0;const picked=[];
+  const fav=Math.min(G.exchN[p]||0,idx.length);const picked=[];
   for(let n=0;n<fav;n++){
     let best=null;
     rest.forEach(i=>G.deck.forEach((c,j)=>{const h=hand.slice();h[i]=c;const sc=evalHand(h).score;if(!best||sc>best.s||(sc===best.s&&rng()<0.3))best={i,j,s:sc};}));
@@ -755,7 +761,7 @@ function drawFor(p,idx){
   if(fav)log('INFO','EXCH-CHEAT',{who:NAME[p],exchanged:idx.length,favorable:fav,cards:picked.join(' ')},p===1);
 }
 async function exchangePhase(){
-  G.phase='exchange';G.exchFav=[false,false];G.sel=new Set();G.flash='';render();
+  G.phase='exchange';G.exchFav=[false,false];G.exchN=[0,0];G.sel=new Set();G.flash='';render();
   // 1) 교환할 카드를 먼저 확정  2) 확정 후 교환 속임수 미니게임  3) 카드 지급
   G.exchanging=true;render();
   const aiIdx=aiChooseDiscard();
@@ -805,11 +811,11 @@ function foulOutcome(c,sk){const sealed=!ITEMS[sk];if(sealed)G.disabled[c].add(s
 
 /* ====================== 한 판 ====================== */
 async function playGame(){
-  G.gameNo++;G.explain='';G.verdict='';G.peekLog=[];G.exchFav=[false,false];G.decide=[new Set(),new Set()];G.used=[false,false];G.hands=[[],[]];G.pot=0;G.known=[new Set(),new Set()];G.showdown=false;G.bets=[0,0];G.orderOk=false;G.items=[new Set(),new Set()];G.fakeView=[new Map(),new Map()];G.fooled=false;G.tried=[false,false];G.flash='';
+  G.gameNo++;G.explain='';G.verdict='';G.peekLog=[];G.exchFav=[false,false];G.exchN=[0,0];G.decide=[new Set(),new Set()];G.used=[false,false];G.hands=[[],[]];G.pot=0;G.known=[new Set(),new Set()];G.showdown=false;G.bets=[0,0];G.orderOk=false;G.items=[new Set(),new Set()];G.fakeView=[new Map(),new Map()];G.fooled=false;G.tried=[false,false];G.flash='';
   log('INFO','GAME',{no:G.gameNo,dealer:NAME[G.dealer],stack_me:G.stacks[0],stack_ai:G.stacks[1],gauge_me:G.gauge[0],gauge_ai:G.gauge[1]});
   // 1. 셔플
   for(;;){
-    G.phase='shuffle';G.orderOk=false;G.deck=newDeck();render();
+    G.phase='shuffle';G.orderOk=false;G.orderN=0;G.deck=newDeck();render();
     log('INFO','SHUFFLE',{dealer:NAME[G.dealer],deck:G.deck.length});
     const r=await skillStep('shuffle');
     let v=r.caught;
@@ -887,54 +893,56 @@ const MOUSE={x:360,y:220,down:false};let MG=null;
   const cv=$('#mgcanvas');
   const pos=e=>{const r=cv.getBoundingClientRect();MOUSE.x=(e.clientX-r.left)*cv.width/r.width;MOUSE.y=(e.clientY-r.top)*cv.height/r.height;};
   cv.addEventListener('pointermove',pos);
-  cv.addEventListener('pointerdown',e=>{pos(e);MOUSE.down=true;MOUSE.clicked=true;cv.setPointerCapture(e.pointerId);});
+  cv.addEventListener('pointerdown',e=>{pos(e);MOUSE.down=true;cv.setPointerCapture(e.pointerId);});
   cv.addEventListener('pointerup',()=>{MOUSE.down=false;});
   cv.addEventListener('pointercancel',()=>{MOUSE.down=false;});
+  cv.addEventListener('click',e=>{if(MG&&MG.onClick){const r=cv.getBoundingClientRect();MG.onClick((e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height);}});
   addEventListener('blur',()=>{MOUSE.down=false;});
 })();
 
+/* 5개 원 영역: 정사각형 안에 주사위 5점 모양(네 모서리 + 중앙)으로 균등 배치 */
+const ZPOS=[[0.2,0.2],[0.8,0.2],[0.5,0.5],[0.2,0.8],[0.8,0.8]];
+/* 속임수 동작이 감시자 화면에 "속임수 표시"로 나타날 확률 — 속임수 쪽 의심게이지가 높을수록 커진다(시야/속도 강화는 없음) */
+const tellProb=g=>clamp(S.tellBase+S.tellK*g,0,0.95);
+
+/* 미니게임 결과: {kind:'success'|'none'|'caught'|'timeout'|'idle'|'decoy', n:고른 속임수 개수, pressed, done:완수 동작 수, wrong:오지목 수} */
 function runMinigame({cheater,skill,armed,decoy=false,auto=false}){
   return new Promise(resolve=>{
     const W=720,H=440,cv=$('#mgcanvas'),ctx=cv.getContext('2d');
     const humanCheats=cheater===0;
     const R=S.zoneR;
-    // 모든 원 영역을 포함하는 정사각형(sq). 원 영역은 그 안에 배치된다. 감시자에게는 이 사각형만 보인다.
     const SZ=Math.min(S.areaSize,H-95);
     const sq={x:ri(30,W-30-SZ),y:ri(50,Math.max(50,H-45-SZ)),s:SZ};
-    const zones=[];let tries=0,minSep=R*2.6;
-    while(zones.length<S.zones){
-      const z={x:ri(sq.x+R,sq.x+SZ-R),y:ri(sq.y+R,sq.y+SZ-R),hold:0};tries++;
-      if(zones.every(q=>Math.hypot(q.x-z.x,q.y-z.y)>=minSep)){zones.push(z);tries=0;}
-      else if(tries>300){minSep*=0.9;tries=0;}
-    }
+    const zones=ZPOS.map(([fx,fy],i)=>({i,x:sq.x+fx*SZ,y:sq.y+fy*SZ,hold:0,done:false,seen:0,seenFrac:0,cheat:false,pick:false,tell:false}));
     const cx=sq.x+SZ/2,cy=sq.y+SZ/2;
     const obj={x:cx,y:cy},view={x:cx,y:cy};
     if(humanCheats){MOUSE.x=obj.x;MOUSE.y=obj.y;}else{MOUSE.x=view.x;MOUSE.y=view.y;obj.x=ri(sq.x+10,sq.x+SZ-10);obj.y=ri(sq.y+10,sq.y+SZ-10);}
-    let pressing=false,grow=0,t=0,lastSight=-9,done=false,sightings=0,banner='',clickCd=0,missT=-9,clicks=0,pressedAny=false;MOUSE.clicked=false;
+    let drawMode='act',stage='act',pressing=false,grow=0,t=0,done=false,banner='',pressedAny=false,endRequested=false,g0=G.gauge[cheater],nCheat=0,wrong=0;
     const objRad=()=>S.objR*(1+(S.objGrow-1)*grow);
     const limit=decoy?S.decoySec:S.timeLimit;
-    const need=Math.min(S.needZones,S.zones);
     const watcher=1-cheater;
     const magOn=G.items[watcher].has('magnifier'),liqOn=G.items[cheater].has('liquor');
-    const viewRad=()=>S.viewR*(1+S.viewScaleK*G.gauge[cheater])*(magOn?S.magView:1);
-    const viewSpd=()=>S.viewSpeed*(1+S.speedScaleK*G.gauge[cheater])*(liqOn?S.liquorSlow:1);
-    const doneZones=()=>zones.filter(z=>z.hold>=S.holdSec).length;
+    const viewRad=()=>S.viewR*(magOn?S.magView:1);
+    const viewSpd=()=>S.viewSpeed*(liqOn?S.liquorSlow:1);
+    const doneCount=()=>zones.filter(z=>z.done).length;
+    const fully=z=>z.seenFrac>=S.fullSeen;               // 감시자가 동작을 끝까지(거의 전부) 본 영역
+    const partial=z=>z.done&&z.seenFrac>0.02&&!fully(z);  // 일부만 본 영역 = 감시자가 지목할 수 있는 후보
     const stepTo=(p,x,y,sp,dt)=>{const dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy);if(d<0.5)return d;const m=Math.min(d,sp*dt);p.x+=dx/d*m;p.y+=dy/d*m;return d-m;};
     const inZone=(x,y)=>zones.some(z=>Math.hypot(z.x-x,z.y-y)<R);
     const isVis=viewR=>inZone(obj.x,obj.y)&&Math.hypot(view.x-obj.x,view.y-obj.y)<viewR+objRad();
     const cheaterName=humanCheats?'당신':'AI';
-    $('#mgtitle').textContent=humanCheats?`속임수 미니게임 — 당신(속임수: ${SKILL_NAME[skill]||skill}) vs AI(감시)`:`속임수 미니게임 — 당신(감시) · 상대가 무언가 할 수도, 가만히 있을 수도 있습니다`;
-    $('#mghelp').textContent=humanCheats
-      ?'마우스 위치의 작은 빨간 원을 원 영역 위로 옮기고 버튼을 누르고 있으면(누르면 빨간 원이 커짐) 영역마다 누적 '+S.holdSec+'초가 채워집니다. '+need+'곳(전체 '+S.zones+'곳 중)을 채우면 성공. 붉은 테두리 원은 상대 시야, 그 중앙의 십자가를 커진 빨간 원 위에 올리고 클릭하면 발각 — 커진 원이 시야에 걸치기만 해도 게이지가 오릅니다.'+(auto?' 속임수를 안 쓸 거면 누르지 말고 기다리세요('+S.idleSec+'초간 안 누르면 넘어갑니다).':'')
-      :'점선 정사각형 안에 원 영역이 있지만, 시야(노란 원) 안에 들어온 부분만 보입니다. 마우스 커서로 시야를 움직이세요(정해진 속도로 따라옵니다). 시야 중앙의 십자가(+)가 실제 조준점입니다. 빨간 원(상대 커서)은 영역 안에서, 시야 안에 있을 때만 보입니다. 커진(동작 중인) 빨간 원 위에 십자가를 올리고 클릭하면 발각! 빗나가면 '+S.clickCooldown+'초간 클릭 불가. 커진 원이 시야에 걸치기만 해도 상대 게이지는 오릅니다.';
-    $('#mg').classList.add('on');
-    log('INFO','MINI-START',{cheater:cheaterName,skill,armed,decoy,zones:S.zones,need_zones:need,view_r:Math.round(viewRad()),view_speed:Math.round(viewSpd()),magnifier:magOn,liquor:liqOn,square:`${Math.round(sq.x)},${Math.round(sq.y)},${SZ}`,time_limit:limit,gauge_cheater:G.gauge[cheater]});
+    const btns=$('#mgbtns');const setBtns=(...b)=>btns.replaceChildren(...b);
+    const setHelp=(title,help)=>{$('#mgtitle').textContent=title;$('#mghelp').textContent=help;};
+    setHelp(humanCheats?`속임수 미니게임 — 당신(속임수: ${SKILL_NAME[skill]||skill}) vs AI(감시)`:`속임수 미니게임 — 당신(감시) · 상대가 무언가 할 수도, 가만히 있을 수도 있습니다`,
+      humanCheats
+        ?`마우스 위치의 빨간 원을 원 영역 위로 옮겨 ${S.holdSec}초간 누르고 있으면 그 영역의 "의심행동"이 완수됩니다(중간에 떼거나 벗어나면 그 영역은 처음부터). 동작을 마치면 완수한 동작 중 진짜 "속임수"로 쓸 것을 고릅니다 — 고른 개수만큼 카드에 적용되지만, 상대가 끝까지 지켜본 동작은 고를 수 없습니다. 의심행동을 하면 게이지 +1(미니게임당 최대 1).`+(auto?` 속임수를 안 쓸 거면 누르지 말고 기다리세요(${S.idleSec}초간 안 누르면 넘어갑니다).`:'')
+        :`정사각형 안에 원 영역 5개가 있지만 시야(노란 원) 안에 들어온 부분만 보입니다. 마우스로 시야를 움직여 상대의 동작을 지켜보세요(시야는 정해진 속도로 따라옵니다). 동작이 끝나면 "일부만 본" 동작 중 진짜 속임수라고 생각하는 곳을 고르거나 통과할 수 있습니다. 하나라도 맞히면 발각, 틀린 지목마다 상대 게이지 −${S.wrongPenalty}.`);
+    $('#mg').classList.add('on');setBtns();
+    log('INFO','MINI-START',{cheater:cheaterName,skill,armed,decoy,zones:zones.length,view_r:Math.round(viewRad()),view_speed:Math.round(viewSpd()),magnifier:magOn,liquor:liqOn,square:`${Math.round(sq.x)},${Math.round(sq.y)},${SZ}`,time_limit:limit,gauge_cheater:G.gauge[cheater],tell_prob:+tellProb(G.gauge[cheater]).toFixed(2)});
 
-    /* ---------- AI 감시자 (사람 수준) ----------
-       영역 위치를 모른다(정사각형만 안다). 격자 스팟을 대충 훑고(머무름 0.08~0.2초) 바로 다음으로 이동,
-       빨간 원을 본 곳(hot)은 기억해 우선 재확인. 발견→반응지연→추적, 놓치면 마지막 이동 방향 쪽 hot/지점을 탐색. */
+    /* ---------- AI 감시자 (동작 단계) ---------- */
     const spots=[];{const sp=(S.viewR+R*0.5)*1.7,n=Math.max(1,Math.round(SZ/sp));for(let i=0;i<n;i++)for(let j=0;j<n;j++)spots.push({x:sq.x+(i+0.5)*SZ/n,y:sq.y+(j+0.5)*SZ/n});}
-    const aw={mode:'scan',vis:new Set(),hot:[],hv:new Set(),cur:null,tx:0,ty:0,has:false,dwell:0,react:0,seen:false,prev:null,vel:{x:0,y:0},last:null,lostT:0,nx:0,ny:0,nT:0,started:false,clickT:0,clickNeed:(OPP.click[0]+OPP.click[1])/2,clicked:false};
+    const aw={mode:'scan',vis:new Set(),hot:[],hv:new Set(),cur:null,tx:0,ty:0,has:false,dwell:0,react:0,seen:false,prev:null,vel:{x:0,y:0},last:null,lostT:0,nx:0,ny:0,nT:0,started:false};
     const pickTarget=()=>{
       let hots=aw.hot.filter(h=>!aw.hv.has(h));
       if(aw.hot.length&&!hots.length){aw.hv.clear();hots=aw.hot.slice();}
@@ -948,11 +956,7 @@ function runMinigame({cheater,skill,armed,decoy=false,auto=false}){
       aw.has=true;
     };
     function aiWatcherStep(dt,vSpeed,vis){
-      // 십자가(시야 중앙)가 커진 빨간 원 위에 올라가 있으면 0.2~0.35초 후 클릭 → 발각
-      if(armed&&!decoy&&grow>0.1&&inZone(obj.x,obj.y)&&Math.hypot(view.x-obj.x,view.y-obj.y)<=objRad()+2){
-        aw.clickT+=dt;if(aw.clickT>=aw.clickNeed)aw.clicked=true;
-      }else{aw.clickT=0;aw.clickNeed=OPP.click[0]+rng()*(OPP.click[1]-OPP.click[0]);}
-      // 시야 안에 들어온 원 영역은 사람처럼 알아챈다 → hot spot으로 기억(상대가 가만히 있어도 영역 위치는 학습)
+      // 시야 안에 들어온 원 영역은 사람처럼 알아챈다 → hot spot으로 기억
       zones.forEach(z=>{if(Math.hypot(z.x-view.x,z.y-view.y)<S.viewR+R*0.6&&!aw.hot.some(h=>Math.hypot(h.x-z.x,h.y-z.y)<R*1.3))aw.hot.push({x:z.x+ri(-8,8),y:z.y+ri(-8,8)});});
       if(vis){
         if(!aw.seen){aw.seen=true;aw.react=OPP.react[0]+rng()*(OPP.react[1]-OPP.react[0]);}
@@ -993,113 +997,205 @@ function runMinigame({cheater,skill,armed,decoy=false,auto=false}){
       }
     }
 
-    /* ---------- AI 속임수 쪽 (상향) ----------
-       상대 시야는 다 보인다. 시야가 이 위치에 닿기까지 걸리는 최소 시간 tc(최악: 시야가 곧장 달려옴)로 안전을 판단:
-       tc>0.25s(시야가 멈춰 있으면 0.12s) 일 때만 누르고, 위험해지면 반응 지연(0.13초) 후 떼며, 가장 안전한 미완료 영역으로 빠르게 이동(영역 밖에서는 안 보임). */
-    const ac={tz:pick(zones),think:0,unsafeT:0,pv:{x:view.x,y:view.y},vs:0};const aiSpeed=OPP.cheatSpeed;
+    /* ---------- AI 속임수 쪽 (동작 단계) ---------- 상대 시야가 닿기까지의 시간 tc로 안전할 때만 누르고, 목표 개수(target)만큼 완수하면 동작 종료 */
+    const ac={tz:pick(zones),think:0,unsafeT:0,pv:{x:view.x,y:view.y},vs:0,target:ri(OPP.acts[0],OPP.acts[1])};const aiSpeed=OPP.cheatSpeed;
     function aiCheaterStep(dt,viewR,vSpeed){
-      if(decoy){ // 가만히 있는 상대: 영역 하나에 앉아서 누르지 않는다
-        stepTo(obj,ac.tz.x,ac.tz.y,120,dt);pressing=false;return;
-      }
+      if(decoy){stepTo(obj,ac.tz.x,ac.tz.y,120,dt);pressing=false;return;}
       const rad=S.objR*S.objGrow;
-      ac.vs=ac.vs*0.8+Math.hypot(view.x-ac.pv.x,view.y-ac.pv.y)/Math.max(dt,0.001)*0.2;ac.pv.x=view.x;ac.pv.y=view.y;   // 상대 시야의 실제 이동 속도
+      ac.vs=ac.vs*0.8+Math.hypot(view.x-ac.pv.x,view.y-ac.pv.y)/Math.max(dt,0.001)*0.2;ac.pv.x=view.x;ac.pv.y=view.y;
       const tc=(x,y)=>Math.max(0,Math.hypot(view.x-x,view.y-y)-viewR-rad-4)/vSpeed;
-      ac.think-=dt;
+      ac.think-=dt;if(ac.tz.done)ac.think=0;
       if(ac.think<=0){
         ac.think=0.12+rng()*0.08;
-        const un=zones.filter(z=>z.hold<S.holdSec),cand=un.length?un:zones;let best=null,bs=-1e9;
+        const un=zones.filter(z=>!z.done),cand=un.length?un:zones;let best=null,bs=-1e9;
         cand.forEach(z=>{const travel=Math.hypot(z.x-obj.x,z.y-obj.y)/aiSpeed;const sc=Math.min(tc(z.x,z.y),1.2)-0.25*travel+(z===ac.tz?0.2:0)+0.5*(z.hold/S.holdSec);if(sc>bs){bs=sc;best=z;}});
         ac.tz=best;
       }
       const z=ac.tz;stepTo(obj,z.x,z.y,aiSpeed,dt);
       const inZ=Math.hypot(z.x-obj.x,z.y-obj.y)<R*0.7;
-      const need=pressing?0:OPP.startExtra*Math.max(0,S.holdSec-z.hold)/S.holdSec*(ac.vs<25?0.25:1);   // 끊기면 처음부터 → 새로 시작할 때는 여유 시간을 더 요구
-      const safe=tc(obj.x,obj.y)>(ac.vs<25?OPP.safe[1]:OPP.safe[0])+need;   // 시야가 멈춰 있으면 더 가까워도 누른다(움직이기 시작하면 반응 지연 후 뗌)
+      const need=pressing?0:OPP.startExtra*Math.max(0,S.holdSec-z.hold)/S.holdSec*(ac.vs<25?0.25:1);
+      const safe=tc(obj.x,obj.y)>(ac.vs<25?OPP.safe[1]:OPP.safe[0])+need;
       ac.unsafeT=safe?0:ac.unsafeT+dt;
-      pressing=inZ&&(safe||(pressing&&ac.unsafeT<0.13));
+      pressing=inZ&&!z.done&&(safe||(pressing&&ac.unsafeT<0.13));
     }
 
+    /* ---------- 종료 / 단계 전환 ---------- */
     function finish(kind,text){
-      if(done)return;done=true;banner=text;draw();
-      log(kind==='caught'?'WARN':'INFO','MINI-END',{cheater:cheaterName,result:kind,time:t.toFixed(2),sightings,holds:zones.map(z=>+z.hold.toFixed(2)),done_zones:doneZones(),clicks,gauge_cheater:G.gauge[cheater]});
+      if(done)return;done=true;stage='end';banner=text;MG&&(MG.onClick=null);setBtns();drawAny();
+      const detail={done_actions:doneCount(),cheat_n:nCheat,wrong_picks:wrong,seen:zones.map(z=>z.done?+z.seenFrac.toFixed(2):'-').join('/'),cheat_zones:zones.filter(z=>z.cheat).map(z=>z.i).join(',')||'-'};
+      if(cheater===0)log(kind==='caught'?'WARN':'INFO','MINI-END',{cheater:cheaterName,result:kind,time:t.toFixed(2),...detail,gauge_cheater:G.gauge[cheater]});
+      else{log(kind==='caught'?'WARN':'INFO','MINI-END',{cheater:cheaterName,result:kind==='caught'?'caught':'ended',time:t.toFixed(2),gauge_cheater:G.gauge[cheater]});log('DEBUG','MINI-END',{result:kind,...detail},true);}
       render();
-      setTimeout(()=>{$('#mg').classList.remove('on');MG=null;resolve({kind,sightings,pressed:pressedAny});},1100);
+      setTimeout(()=>{$('#mg').classList.remove('on');MG=null;setBtns();resolve({kind,n:nCheat,pressed:pressedAny,done:doneCount(),wrong});},1100);
     }
-    MG={zones,obj,view,aw,sq,get grow(){return grow;},get clickCd(){return clickCd;}};   // 디버그/시험용 노출
+    function endAct(){
+      if(stage!=='act')return;
+      pressing=false;
+      if(decoy){finish('decoy','(종료)');return;}
+      if(doneCount()===0){finish('timeout',humanCheats?'동작 없음 — 자동 완료':'종료');return;}
+      // 의심행동을 한 쪽: 미니게임당 게이지 최대 +1 (표시 확률은 +1 이전 게이지 기준)
+      g0=G.gauge[cheater];G.gauge[cheater]=Math.min(5,g0+1);
+      log('WARN','GAUGE',{who:NAME[cheater],change:G.gauge[cheater]-g0,now:G.gauge[cheater],reason:'의심행동(미니게임당 최대 +1)'});
+      render();
+      if(humanCheats)beginCheatSelect();else{aiSelectCheat();afterCheat();}
+    }
+    function aiSelectCheat(){
+      const cand=zones.filter(z=>z.done&&!fully(z)).sort((a,b)=>a.seenFrac-b.seenFrac);
+      const want=ri(OPP.wantN[0],OPP.wantN[1]);let k=0;
+      for(const z of cand){if(k>=want)break;if(z.seenFrac<=0.02||rng()<OPP.risk){z.cheat=true;k++;}}
+      log('DEBUG','AI-SELECT',{done:doneCount(),eligible:cand.length,want,chosen:zones.filter(z=>z.cheat).map(z=>z.i).join(',')||'-'},true);
+    }
+    function beginCheatSelect(){
+      stage='selCheat';drawMode='cheat';
+      const elig=z=>z.done&&!fully(z);
+      const lbl=()=>`속임수 확정 (${zones.filter(z=>z.cheat).length}개 → 카드 ${zones.filter(z=>z.cheat).length}장)`;
+      const ok=el('button',{class:'pri'},lbl());
+      ok.onclick=()=>{afterCheat();};
+      setBtns(ok);
+      setHelp('속임수 선택 — 완수한 동작 중 진짜 속임수를 고르세요',
+        `완수한 동작(초록 ✔)을 클릭해 속임수로 지정/해제하세요. 지정한 개수만큼 카드에 적용됩니다. 상대가 끝까지 지켜본 동작(회색 👁)은 고를 수 없고, 지정하지 않은 완수 동작은 "의심행동"(미끼)으로 남습니다. 아무것도 안 고르면 속임수 없음.`);
+      MG.onClick=(x,y)=>{const z=zones.find(q=>Math.hypot(q.x-x,q.y-y)<R+8);if(z&&elig(z)){z.cheat=!z.cheat;ok.textContent=lbl();drawAny();}};
+      if(!zones.some(elig)){log('INFO','MINI-SELECT',{who:'나',note:'고를 수 있는 동작 없음(모두 끝까지 노출)'});}
+      drawAny();
+    }
+    function afterCheat(){
+      nCheat=zones.filter(z=>z.cheat).length;MG&&(MG.onClick=null);setBtns();
+      log('INFO','MINI-SELECT',{who:NAME[cheater],cheat_n:nCheat,done:doneCount()},cheater===1);
+      if(!armed){finish(nCheat?'success':'none',humanCheats?(nCheat?`성공! 속임수 ${nCheat}개`:'속임수 없음(의심행동만)'):'종료');return;}
+      // 표시(tell): 일부만 본 동작에 한해, 진짜 속임수는 게이지에 비례한 확률로 / 미끼는 낮은 고정 확률로 "속임수 표시"가 뜬다
+      zones.filter(partial).forEach(z=>{z.tell=rng()<(z.cheat?tellProb(g0):S.falseTell);});
+      log('DEBUG','MINI-TELL',{partial:zones.filter(partial).map(z=>`${z.i}${z.cheat?'*':''}:${z.tell?'T':'-'}:${z.seenFrac.toFixed(2)}`).join(' ')||'-',p:+tellProb(g0).toFixed(2)},true);
+      if(humanCheats){aiAccuse();resolveAccuse();}
+      else if(zones.some(partial))beginAccuse();
+      else resolveAccuse();
+    }
+    function aiAccuse(){
+      zones.filter(partial).forEach(z=>{z.pick=rng()<(z.tell?OPP.trust:OPP.guess);});
+      log('DEBUG','AI-ACCUSE',{picks:zones.filter(z=>z.pick).map(z=>z.i).join(',')||'-'},true);
+    }
+    function beginAccuse(){
+      stage='selAccuse';drawMode='accuse';
+      const lbl=()=>`선택 확정 (${zones.filter(z=>z.pick).length}곳 지목)`;
+      const ok=el('button',{class:'pri'},lbl()),pass=el('button',{},'통과 (지목 안 함)');
+      ok.onclick=()=>resolveAccuse();pass.onclick=()=>{zones.forEach(z=>z.pick=false);resolveAccuse();};
+      setBtns(ok,pass);
+      setHelp('지목 — 일부만 본 동작 중 속임수를 고르세요',
+        `일부만 본 동작(원)을 클릭해 지목하세요. 하나라도 진짜 속임수면 발각! 틀린 지목마다 상대 게이지 −${S.wrongPenalty}. ⚠는 "속임수 표시"가 보였다는 뜻(상대 게이지가 높을수록 진짜에 더 자주 뜹니다. 미끼에도 가끔 뜹니다). 그냥 통과해도 됩니다.`);
+      MG.onClick=(x,y)=>{const z=zones.find(q=>Math.hypot(q.x-x,q.y-y)<R+8);if(z&&partial(z)){z.pick=!z.pick;ok.textContent=lbl();drawAny();}};
+      drawAny();
+    }
+    function resolveAccuse(){
+      const picks=zones.filter(z=>z.pick&&partial(z));
+      const hit=picks.some(z=>z.cheat);wrong=picks.filter(z=>!z.cheat).length;
+      log('INFO','ACCUSE',{by:humanCheats?'AI':'나',picks:picks.map(z=>z.i).join(',')||'-',hit,wrong});
+      if(wrong){const b=G.gauge[cheater];G.gauge[cheater]=Math.max(0,b-S.wrongPenalty*wrong);
+        log('WARN','GAUGE',{who:NAME[cheater],change:G.gauge[cheater]-b,now:G.gauge[cheater],reason:`오지목 ${wrong}회 × −${S.wrongPenalty}`});render();}
+      if(hit){finish('caught','발각!');return;}
+      if(humanCheats)finish(nCheat?'success':'none',nCheat?`성공! 속임수 ${nCheat}개`:'속임수 없음(의심행동만)');
+      else finish(nCheat?'success':'none',wrong?`빗나감 (상대 게이지 −${S.wrongPenalty*wrong})`:'종료');
+    }
+    MG={zones,obj,view,aw,sq,onClick:null,get grow(){return grow;},get stage(){return stage;},endAct:()=>{endRequested=true;}};
     let last=performance.now();
     function frame(now){
-      if(done)return;
+      if(done||stage!=='act')return;
       const dt=Math.min(0.05,(now-last)/1000);last=now;t+=dt;
-      const g=G.gauge[cheater];
       const viewR=viewRad(),vSpeed=viewSpd();
       if(humanCheats){
         obj.x=clamp(MOUSE.x,0,W);obj.y=clamp(MOUSE.y,0,H);pressing=MOUSE.down;
         aiWatcherStep(dt,vSpeed,isVis(viewR));
-        if(aw.clicked){clicks++;log('INFO','CLICK',{by:'AI',result:'hit',t:t.toFixed(2)},true);finish('caught','발각! (AI가 클릭)');return;}
       }else{
         stepTo(view,clamp(MOUSE.x,0,W),clamp(MOUSE.y,0,H),vSpeed,dt);
         aiCheaterStep(dt,viewR,vSpeed);
-        clickCd=Math.max(0,clickCd-dt);
-        if(MOUSE.clicked){
-          MOUSE.clicked=false;
-          if(clickCd<=0){
-            clicks++;
-            const hit=!decoy&&grow>0.1&&inZone(obj.x,obj.y)&&Math.hypot(view.x-obj.x,view.y-obj.y)<=objRad()+2;
-            log('INFO','CLICK',{by:'me',result:hit?'hit':'miss',t:t.toFixed(2),grow:grow.toFixed(2),dist:Math.round(Math.hypot(view.x-obj.x,view.y-obj.y)),obj_r:Math.round(objRad())});
-            if(hit){finish('caught','발각! (클릭 적중)');return;}
-            clickCd=S.clickCooldown;missT=t;
-          }
-        }
       }
       if(pressing&&!decoy)pressedAny=true;
       grow=clamp(grow+(pressing?1:-1)*dt/0.2,0,1);
+      const visNow=armed&&!decoy&&isVis(viewR);
       if(!decoy)zones.forEach(z=>{
+        if(z.done)return;
         const on=pressing&&Math.hypot(z.x-obj.x,z.y-obj.y)<R;
-        if(on)z.hold=Math.min(S.holdSec,z.hold+dt);
-        else if(S.resetOnStop&&z.hold>0&&z.hold<S.holdSec){   // 누르기를 멈추거나 영역을 벗어나면 그 영역의 진행도만 초기화(완료된 영역은 유지)
-          log('DEBUG','MINI-RESET',{who:NAME[cheater],zone:zones.indexOf(z),lost:+z.hold.toFixed(2),t:t.toFixed(2)},cheater===1);z.hold=0;}
+        if(on){
+          z.hold=Math.min(S.holdSec,z.hold+dt);
+          if(visNow)z.seen+=dt;   // 이 동작을 감시자가 본 시간
+          if(z.hold>=S.holdSec){z.done=true;z.seenFrac=clamp(z.seen/S.holdSec,0,1);
+            log('DEBUG','MINI-ACTION',{who:NAME[cheater],zone:z.i,seen:+z.seenFrac.toFixed(2),fully:fully(z),t:t.toFixed(2)},cheater===1);}
+        }else if(S.resetOnStop&&z.hold>0){   // 멈추거나 영역을 벗어나면 그 영역의 진행도(와 노출 기록)만 초기화
+          log('DEBUG','MINI-RESET',{who:NAME[cheater],zone:z.i,lost:+z.hold.toFixed(2),t:t.toFixed(2)},cheater===1);z.hold=0;z.seen=0;}
       });
-      const seen=armed&&!decoy&&grow>0.1&&isVis(viewR);
-      if(seen&&t-lastSight>=1){lastSight=t;sightings++;G.gauge[cheater]=Math.min(5,G.gauge[cheater]+1);
-        log('WARN','GAUGE',{who:NAME[cheater],change:+1,now:G.gauge[cheater],reason:'sighted'});render();}
-      if(!decoy&&doneZones()>=need){finish('success','성공!');return;}
+      if(!decoy&&(doneCount()>=zones.length||(!humanCheats&&doneCount()>=ac.target)||endRequested)){endAct();return;}
       if(humanCheats&&auto&&!decoy&&!pressedAny&&t>=S.idleSec){finish('idle','속임수 안 함');return;}
-      if(t>=limit){finish(decoy?'decoy':'timeout',decoy?'(종료)':'시간 초과 — 자동 완료');return;}
+      if(t>=limit){endAct();return;}
       draw(viewR);requestAnimationFrame(frame);
+    }
+    if(humanCheats&&!decoy){const b=el('button',{},'동작 완료 (선택 단계로)');b.onclick=()=>{endRequested=true;};setBtns(b);}
+
+    /* ---------- 그리기 ---------- */
+    const circle=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);};
+    const cross=(x,y,col)=>{ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-8,y);ctx.lineTo(x+8,y);ctx.moveTo(x,y-8);ctx.lineTo(x,y+8);ctx.stroke();};
+    const txt=(s,x,y,col='#e8efe9',font='13px system-ui,sans-serif',al='center')=>{ctx.fillStyle=col;ctx.font=font;ctx.textAlign=al;ctx.textBaseline='middle';ctx.fillText(s,x,y);ctx.textAlign='left';};
+    const base=()=>{ctx.clearRect(0,0,W,H);ctx.fillStyle='#0b1210';ctx.fillRect(0,0,W,H);ctx.setLineDash([6,5]);ctx.lineWidth=2;ctx.strokeStyle='#4f7d65';ctx.strokeRect(sq.x,sq.y,sq.s,sq.s);ctx.setLineDash([]);};
+    const banner_=()=>{if(banner){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,H/2-40,W,80);txt(banner,W/2,H/2,'#e0b84c','bold 32px system-ui');}};
+    function drawAny(){
+      if(drawMode==='cheat')return drawSelCheat();
+      if(drawMode==='accuse')return drawSelAccuse();
+      draw();
+    }
+    function drawSelCheat(){
+      base();
+      zones.forEach(z=>{
+        const elig=z.done&&!fully(z);
+        circle(z.x,z.y,R);ctx.fillStyle=z.cheat?'rgba(224,184,76,.35)':z.done?'rgba(107,220,122,.18)':'rgba(88,166,255,.08)';ctx.fill();
+        ctx.strokeStyle=z.cheat?'#e0b84c':!z.done?'#3b5a74':fully(z)?'#777':'#6bdc7a';ctx.lineWidth=z.cheat?4:2;ctx.stroke();
+        txt(String(z.i+1),z.x,z.y-12,'#fff','bold 16px system-ui');
+        txt(z.cheat?'속임수':z.done?(fully(z)?'👁 끝까지 노출':'✔ 의심행동'):'미완수',z.x,z.y+8,z.cheat?'#ffd54a':fully(z)?'#999':'#9fe3aa');
+        if(z.done)txt(`노출 ${Math.round(z.seenFrac*100)}%`,z.x,z.y+24,fully(z)?'#ff8a80':'#9bb7a6','11px system-ui');
+      });
+      txt(`내 의심게이지 ${G.gauge[0]}/5 · 속임수 표시 확률 ${Math.round(tellProb(g0)*100)}%`,10,16,'#e8efe9','14px system-ui','left');
+      banner_();
+    }
+    function drawSelAccuse(){
+      base();
+      zones.forEach(z=>{
+        if(!z.done)return;
+        if(fully(z)){circle(z.x,z.y,R);ctx.strokeStyle='#666';ctx.setLineDash([4,4]);ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);txt('전부 봄',z.x,z.y,'#888');return;}
+        if(!partial(z))return;
+        circle(z.x,z.y,R);ctx.fillStyle=z.pick?'rgba(229,83,75,.3)':'rgba(88,166,255,.16)';ctx.fill();
+        ctx.strokeStyle=z.pick?'#ff4040':'#58a6ff';ctx.lineWidth=z.pick?4:2;ctx.stroke();
+        txt(String(z.i+1),z.x,z.y-14,'#fff','bold 16px system-ui');
+        txt(`본 정도 ${Math.round(z.seenFrac*100)}%`,z.x,z.y+6,'#bcd','12px system-ui');
+        txt(z.pick?'✕ 지목':z.tell?'⚠ 속임수 표시':'표시 없음',z.x,z.y+22,z.pick?'#ff8a80':z.tell?'#ffb86b':'#789','12px system-ui');
+      });
+      txt(`상대 의심게이지 ${G.gauge[cheater]}/5`,10,16,'#e8efe9','14px system-ui','left');
+      banner_();
     }
     function draw(viewRIn){
       const viewR=viewRIn||viewRad();
-      ctx.clearRect(0,0,W,H);ctx.fillStyle='#0b1210';ctx.fillRect(0,0,W,H);
-      const circle=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);};
-      const cross=(x,y,col)=>{ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-8,y);ctx.lineTo(x+8,y);ctx.moveTo(x,y-8);ctx.lineTo(x,y+8);ctx.stroke();};
+      base();
       const drawObj=()=>{circle(obj.x,obj.y,objRad());ctx.fillStyle='rgba(229,83,75,.92)';ctx.fill();ctx.strokeStyle=pressing?'#fff':'#7a2a26';ctx.lineWidth=2;ctx.stroke();};
-      // 정사각형 영역(양쪽 모두 보임)
-      ctx.setLineDash([6,5]);ctx.lineWidth=2;ctx.strokeStyle='#4f7d65';ctx.strokeRect(sq.x,sq.y,sq.s,sq.s);ctx.setLineDash([]);
       if(humanCheats){
         zones.forEach(z=>{
-          circle(z.x,z.y,R);ctx.fillStyle='rgba(88,166,255,.14)';ctx.fill();ctx.strokeStyle='#58a6ff';ctx.lineWidth=2;ctx.stroke();
-          ctx.beginPath();ctx.arc(z.x,z.y,R+7,-Math.PI/2,-Math.PI/2+Math.PI*2*z.hold/S.holdSec);ctx.strokeStyle=z.hold>=S.holdSec?'#6bdc7a':'#e0b84c';ctx.lineWidth=4;ctx.stroke();
+          circle(z.x,z.y,R);ctx.fillStyle=z.done?'rgba(107,220,122,.18)':'rgba(88,166,255,.14)';ctx.fill();ctx.strokeStyle=z.done?'#6bdc7a':'#58a6ff';ctx.lineWidth=2;ctx.stroke();
+          ctx.beginPath();ctx.arc(z.x,z.y,R+7,-Math.PI/2,-Math.PI/2+Math.PI*2*z.hold/S.holdSec);ctx.strokeStyle=z.done?'#6bdc7a':'#e0b84c';ctx.lineWidth=4;ctx.stroke();
+          txt(String(z.i+1),z.x,z.y-R-16,'#9bb7a6','12px system-ui');
+          if(z.done)txt(`✔ 노출 ${Math.round(z.seenFrac*100)}%`,z.x,z.y,fully(z)?'#ff8a80':'#9fe3aa','12px system-ui');
         });
-        circle(view.x,view.y,viewR);ctx.fillStyle='rgba(229,83,75,.12)';ctx.fill();ctx.strokeStyle='rgba(229,83,75,.85)';ctx.lineWidth=2;ctx.stroke();
-        cross(view.x,view.y,'rgba(229,83,75,.95)');
+        if(armed&&!decoy){circle(view.x,view.y,viewR);ctx.fillStyle='rgba(229,83,75,.12)';ctx.fill();ctx.strokeStyle='rgba(229,83,75,.85)';ctx.lineWidth=2;ctx.stroke();cross(view.x,view.y,'rgba(229,83,75,.95)');}
         drawObj();
       }else{
-        // 감시자: 원 영역과 빨간 원은 시야 안에 들어올 때만 보인다(시야 밖은 숨김). 빨간 원은 영역 안에 있을 때만 보인다.
         ctx.save();circle(view.x,view.y,viewR);ctx.clip();ctx.fillStyle='#17271f';ctx.fillRect(0,0,W,H);
         zones.forEach(z=>{circle(z.x,z.y,R);ctx.fillStyle='rgba(88,166,255,.22)';ctx.fill();ctx.strokeStyle='#58a6ff';ctx.lineWidth=2;ctx.stroke();});
         ctx.save();ctx.beginPath();zones.forEach(z=>{ctx.moveTo(z.x+R,z.y);ctx.arc(z.x,z.y,R,0,Math.PI*2);});ctx.clip();drawObj();ctx.restore();
         ctx.restore();
         ctx.strokeStyle='rgba(224,184,76,.45)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(view.x,view.y);ctx.lineTo(MOUSE.x,MOUSE.y);ctx.stroke();
         circle(MOUSE.x,MOUSE.y,5);ctx.stroke();
-        circle(view.x,view.y,viewR);ctx.strokeStyle=(t-missT<0.25)?'#ff4040':'#e0b84c';ctx.lineWidth=3;ctx.stroke();
-        cross(view.x,view.y,clickCd>0?'#ff7b72':'#ffffff');
+        circle(view.x,view.y,viewR);ctx.strokeStyle='#e0b84c';ctx.lineWidth=3;ctx.stroke();
+        cross(view.x,view.y,'#ffffff');
       }
-      ctx.fillStyle='#e8efe9';ctx.font='14px system-ui,sans-serif';ctx.textBaseline='top';
+      ctx.fillStyle='#e8efe9';ctx.font='14px system-ui,sans-serif';ctx.textBaseline='top';ctx.textAlign='left';
       ctx.fillText(`남은 시간 ${Math.max(0,limit-t).toFixed(1)}s`,10,8);
-      ctx.fillText(`${cheaterName}의 의심게이지 ${G.gauge[cheater]}/5 · 시야 ${Math.round(viewR)}px`+(magOn?' · 안경':'')+(liqOn?' · 술(시야 느림)':''),10,26);
+      ctx.fillText(`${cheaterName}의 의심게이지 ${G.gauge[cheater]}/5 · 속임수 표시 확률 ${Math.round(tellProb(G.gauge[cheater])*100)}%`+(magOn?' · 안경':'')+(liqOn?' · 술(시야 느림)':''),10,26);
       ctx.fillStyle='#8fa597';ctx.font='12px system-ui';
-      ctx.fillText(humanCheats?`완료 영역 ${doneZones()}/${need} (성공 조건)`:(clickCd>0?`클릭 대기 ${clickCd.toFixed(1)}s`:'클릭 가능 — 십자가를 커진 빨간 원 위에'),10,H-24);
-      if(banner){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,H/2-40,W,80);ctx.fillStyle='#e0b84c';ctx.font='bold 32px system-ui';ctx.textAlign='center';ctx.fillText(banner,W/2,H/2-16);ctx.textAlign='left';}
+      ctx.fillText(humanCheats?`완수한 동작 ${doneCount()}/${zones.length} · 끝나면 [동작 완료]`:'동작이 끝나면 일부만 본 동작 중에서 지목할 수 있습니다',10,H-24);
+      banner_();
     }
     requestAnimationFrame(t0=>{last=t0;frame(t0);});
   });
