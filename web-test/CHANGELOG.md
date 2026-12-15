@@ -1,5 +1,8 @@
 # CHANGELOG — web-test (테스트용 카드 대결 웹게임)
 
+## v0.1.1 — 2026-12-16
+- `index.html`: 아티팩트 게시용 `claude:search` 메타 추가 (동작 변경 없음).
+
 ## v0.1.0 — 2026-12-15 (최초)
 - `core.js`: Logger(`[STAGE] [TS] k=v`, DEBUG/INFO/WARN, `?log=debug`), 시드 RNG(로그에 seed 기록), CHEATS 테이블 6종,
   매치 상태머신(`createMatch/startGame/doShuffle/exchange/pick/reveal/nextRound`), 속임수(`useCheat/fakeAction`), 탐지(`accuse`), AI.
