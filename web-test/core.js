@@ -1,8 +1,8 @@
-// VERSION: v0.3.0 — 2026-12-17 — 숫자패 5장(설정 가능), 교환패 엿보기 추가, 특기 고정+전체 2종 제한, 게임 피드(m.feed), 발각률=의심게이지/5·게이지 1부터 시작(매치 중 초기화 없음) (이전: v0.2.0). 연구/교육용 테스트 게임, 투자 조언 아님
+// VERSION: v0.3.1 — 2026-12-17 — 스킬 한도 수정: 특기(별도, 고정) + 그 외 스킬 최대 2종 (이전 v0.3.0: 숫자패 5장(설정 가능), 교환패 엿보기 추가, 특기 고정+전체 2종 제한, 게임 피드(m.feed), 발각률=의심게이지/5·게이지 1부터 시작(매치 중 초기화 없음) (이전: v0.2.0). 연구/교육용 테스트 게임, 투자 조언 아님
 // 구조: Logger / RNG / CHEATS 테이블 / 매치 상태머신 / AI. 룩어헤드 방지: AI는 자기 패와 '엿본 정보'(g.known)만 사용한다.
 (function (root) {
   'use strict';
-  const VERSION = 'v0.3.0';
+  const VERSION = 'v0.3.1';
 
   // ---------- Logger: [STAGE] [TIMESTAMP] key=value ----------
   const LEVELS = { DEBUG: 0, INFO: 1, WARN: 2, OFF: 3 };
@@ -64,10 +64,10 @@
     const m = {
       seed, rng, goal: opts.goal || 3, wins: [0, 0], gameNo: 0, gauge: [GAUGE_START, GAUGE_START], detectsLeft: [DETECTS_PER_MATCH, DETECTS_PER_MATCH],
       blindUsed: [false, false], banned: [new Set(), new Set()], loadout: opts.loadouts, handSize: opts.handSize || HAND_DEFAULT, feed: [],
-      skills: opts.loadouts.map((l) => new Set([l.specialty])), over: false, winner: null, g: null,
+      skills: opts.loadouts.map(() => new Set()), // 특기를 제외하고 사용한 일반 스킬(최대 MAX_SKILLS종) over: false, winner: null, g: null,
       firstAdv: opts.firstAdv ?? (rng() < 0.5 ? 0 : 1),
     };
-    L('MATCH', { event: 'create', version: VERSION, seed, goal: m.goal, firstAdv: m.firstAdv, handSize: m.handSize, maxSkills: MAX_SKILLS, gaugeMax: GAUGE_MAX, gaugeStart: GAUGE_START, gaugeMin: GAUGE_MIN, detects: DETECTS_PER_MATCH, blind: BLIND_PER_MATCH, specialty0: m.loadout[0].specialty, specialty1: m.loadout[1].specialty });
+    L('MATCH', { event: 'create', version: VERSION, seed, goal: m.goal, firstAdv: m.firstAdv, handSize: m.handSize, maxExtraSkills: MAX_SKILLS, gaugeMax: GAUGE_MAX, gaugeStart: GAUGE_START, gaugeMin: GAUGE_MIN, detects: DETECTS_PER_MATCH, blind: BLIND_PER_MATCH, specialty0: m.loadout[0].specialty, specialty1: m.loadout[1].specialty });
     return m;
   }
   function shuffleArr(arr, rng) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
@@ -121,7 +121,7 @@
   function checkCheat(m, side, id, arg) {
     const g = m.g, c = CHEATS[id], foe = 1 - side;
     if (!c || !g) return 'unknown';
-    if (!m.skills[side].has(id) && m.skills[side].size >= MAX_SKILLS) return 'skill_limit';
+    if (!isSpecialty(m, side, id) && !m.skills[side].has(id) && m.skills[side].size >= MAX_SKILLS) return 'skill_limit';
     if (m.banned[side].has(id)) return 'banned';
     if (!isSpecialty(m, side, id) && m.gauge[side] >= GAUGE_MAX) return 'gauge_full';
     if (g.usedRound[side].has(id)) return 'used_this_round';
@@ -147,7 +147,7 @@
     const visP = spec ? 0 : clamp(gBefore / VIS_DIV, 0, 1); // 사용 시점의 게이지 기준 (비용 가산 전)
     const visible = spec ? false : m.rng() < visP;
     if (!spec) m.gauge[side] = Math.min(GAUGE_MAX, gBefore + c.cost);
-    g.usedRound[side].add(id); m.skills[side].add(id);
+    g.usedRound[side].add(id); if (!spec) m.skills[side].add(id);
     let info = null;
     switch (id) {
       case 'bias_self': g.biasUp[side] = true; break;
@@ -250,7 +250,7 @@
 
   // ================= AI (자기 패 + 엿본 정보만 사용) =================
   const pr = (m, arr) => arr[Math.floor(m.rng() * arr.length)];
-  const has = (m, s, id) => !m.banned[s].has(id) && (m.skills[s].has(id) || m.skills[s].size < MAX_SKILLS);
+  const has = (m, s, id) => !m.banned[s].has(id) && (m.loadout[s].specialty === id || m.skills[s].has(id) || m.skills[s].size < MAX_SKILLS);
   function scoreOutcome(my, foe) {
     const r = beats(my, foe);
     if (r === 1) return ctype(foe) !== 'N' ? 3 : 2;

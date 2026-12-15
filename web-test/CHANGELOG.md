@@ -1,5 +1,8 @@
 # CHANGELOG — web-test (테스트용 카드 대결 웹게임)
 
+## v0.3.1 — 2026-12-17
+- ⚠ 규칙 정정: 스킬 한도를 '특기 포함 2종'에서 **특기(별도) + 그 외 최대 2종**으로 수정. `core.js` `createMatch`(`m.skills`는 특기 제외), `checkCheat/useCheat/AI.has`. `ui.js` 표기·설정 문구, `RULES.md`, `test.js` 갱신.
+
 ## v0.3.0 — 2026-12-17
 - `core.js` `createMatch/doShuffle`: 숫자패 5장(`handSize`, 설정 가능 3~8). 기본값 변경: 8→5.
 - `core.js` `CHEATS/checkCheat/useCheat`: 교환패 엿보기(`peek_exch`) 추가(2~3장, 상대가 교환한 뒤에만). 속임수 3개 선택 제거 → 특기 1개 선택, 매치 중 전체 스킬 2종 한도(`m.skills`, `MAX_SKILLS`). AI 로드아웃도 특기만.

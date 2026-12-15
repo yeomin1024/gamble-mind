@@ -61,7 +61,7 @@ ok(!GM.CHEATS.peek_pick && GM.CHEAT_IDS.length === 6, 'peek_pick removed, peek_e
   ok(GM.checkCheat(m, 1, 'peek_exch') === 'phase' || GM.checkCheat(m, 1, 'peek_exch') === 'nothing_to_peek', 'peek_exch needs foe exchange');
   ok(GM.exchange(m, 0, [g.hand[0][0].id, g.hand[0][1].id]).ok, 'exchange 2 cards'); GM.pick(m, 0, g.hand[0][2].id);
   const r = GM.useCheat(m, 1, 'peek_exch'); ok(r.ok && r.info.length === 2 && g.known[1].size === 2, 'peek_exch shows 2~3 of foe exchanged cards (here 2 available)');
-  ok(m.skills[1].size === 2 && GM.checkCheat(m, 1, 'peek_hand') === 'skill_limit', 'third distinct skill blocked (max 2)');
+  ok(m.skills[1].size === 1, 'extra skill slot used (specialty excluded)'); m.skills[1].add('bias_self'); ok(GM.checkCheat(m, 1, 'peek_hand') === 'skill_limit', 'third extra skill blocked (max 2 extra)'); ok(GM.checkCheat(m, 1, 'bias_foe') !== 'skill_limit', 'specialty always allowed');
   GM.pick(m, 1, g.hand[1][0].id);
   ok(m.feed.filter((e) => /카드 제출/.test(e.pub || '')).every((e) => !/[♠♥♦♣]/.test(e.pub)), 'feed pub hides submitted card');
   ok(m.feed.some((e) => e.side === 0 && /패교환: .*→/.test(e.priv)), 'feed priv shows own exchange detail'); }

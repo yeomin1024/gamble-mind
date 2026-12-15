@@ -1,4 +1,4 @@
-// VERSION: v0.3.0 — 2026-12-17 — 단계식 행동 메뉴(카드/속임수/의심행동/탐지), 화면 게임 로그, 설정(특기·숫자패 수) (이전: v0.2.0). 플레이어=0(나), AI=1(상대). 연구/교육용 테스트 게임.
+// VERSION: v0.3.1 — 2026-12-17 — 스킬 한도 표기 수정(특기 별도 + 추가 2종). 이전 v0.3.0: 단계식 행동 메뉴(카드/속임수/의심행동/탐지), 화면 게임 로그, 설정(특기·숫자패 수) (이전: v0.2.0). 플레이어=0(나), AI=1(상대). 연구/교육용 테스트 게임.
 (function () {
   'use strict';
   const GM = window.GM, { CHEATS, CHEAT_IDS, CAT } = GM;
@@ -8,7 +8,7 @@
   const logLines = [];
   GM.Logger.sinks.push((lv, line) => { logLines.push((lv === 'WARN' ? '⚠ ' : '') + line); if (logLines.length > 200) logLines.shift(); });
 
-  const REASON = { skill_limit: `전체 스킬 ${GM.MAX_SKILLS}종 한도 초과`, gauge_full: '의심 게이지 가득', banned: '탐지당해 금지됨', used_this_round: '이번 라운드에 이미 사용', phase: '지금은 사용 불가', nothing_to_peek: '상대가 아직 패교환을 안 함', select_card: '카드 선택 필요', bad_card: '선택할 수 없는 카드' };
+  const REASON = { skill_limit: `추가 스킬 ${GM.MAX_SKILLS}종 한도 초과`, gauge_full: '의심 게이지 가득', banned: '탐지당해 금지됨', used_this_round: '이번 라운드에 이미 사용', phase: '지금은 사용 불가', nothing_to_peek: '상대가 아직 패교환을 안 함', select_card: '카드 선택 필요', bad_card: '선택할 수 없는 카드' };
   let m = null, setup = { specialty: null, hand: Math.min(8, Math.max(3, +qs.get('hand') || GM.HAND_DEFAULT)) };
   let sel = new Set(), mode = 'menu', notice = '', timer = null;
   const rl = (r) => (r === 0 ? '셔플 전' : `R${r}`);
@@ -64,14 +64,14 @@
         <button class="main" data-act="swap-do" ${sel.size === 1 ? '' : 'disabled'}>이 카드로 바꿔치기 확정</button> ${back}`;
     }
     if (mode === 'cheat') {
-      const used = [...m.skills[0]].map((i) => CHEATS[i].name).join(', ');
+      const used = [...m.skills[0]].map((i) => CHEATS[i].name).join(', ') || '없음';
       const tiles = CHEAT_IDS.map((id) => {
         const c = CHEATS[id], spec = m.loadout[0].specialty === id;
         let why = GM.checkCheat(m, 0, id, id === 'swap' ? undefined : undefined);
         const cost = spec ? '★특기 · 의심행동 없음 · 게이지 0' : `게이지 +${c.cost} · 발각률=현재 게이지/5 (지금 ${Math.round(m.gauge[0] / GM.GAUGE_MAX * 100)}%)`;
         return tile('cheat', `${spec ? '★ ' : ''}${c.name}`, `${CAT[c.cat].name} · ${cost}<br>${c.desc}`, { id, off: !!why, why: REASON[why] || why, cls: spec ? 'spec' : '' });
       }).join('');
-      return `<div class="step"><b>속임수 사용</b> — 사용 중인 스킬 <b>${used}</b> (${m.skills[0].size}/${GM.MAX_SKILLS}종). 새 스킬을 처음 쓰면 한도를 차지합니다.</div><div class="tiles">${tiles}</div>${back}`;
+      return `<div class="step"><b>속임수 사용</b> — ★특기는 항상 사용 가능. 그 외 사용한 스킬: <b>${used}</b> (${m.skills[0].size}/${GM.MAX_SKILLS}종) — 새 스킬을 처음 쓰면 한도를 차지합니다.</div><div class="tiles">${tiles}</div>${back}`;
     }
     if (mode === 'accuse') {
       const tiles = CHEAT_IDS.map((id) => tile('accuse', CHEATS[id].name, CAT[CHEATS[id].cat].name, { id })).join('');
@@ -129,8 +129,8 @@
     <div class="bar">
       <span>매치 <b>${m.wins[0]} : ${m.wins[1]}</b> (선취 ${m.goal})</span><span>게임 ${g.no} · 라운드 ${Math.max(g.round, 1)}</span>
       <span>나: ${role(0)}</span><span>상대: ${role(1)}</span>
-      <span class="crt me">나 의심 ${pips(m.gauge[0], GM.GAUGE_MAX)} · 탐지 ${m.detectsLeft[0]}/2 · 스킬 ${m.skills[0].size}/${GM.MAX_SKILLS} (${stat(0)})</span>
-      <span class="crt foe">상대 의심 ${pips(m.gauge[1], GM.GAUGE_MAX)} · 탐지 ${m.detectsLeft[1]}/2 · 스킬 ${m.skills[1].size}/${GM.MAX_SKILLS}</span>
+      <span class="crt me">나 의심 ${pips(m.gauge[0], GM.GAUGE_MAX)} · 탐지 ${m.detectsLeft[0]}/2 · 특기 ${CHEATS[m.loadout[0].specialty].name} + 추가 ${m.skills[0].size}/${GM.MAX_SKILLS}${m.skills[0].size ? ' (' + stat(0) + ')' : ''}</span>
+      <span class="crt foe">상대 의심 ${pips(m.gauge[1], GM.GAUGE_MAX)} · 탐지 ${m.detectsLeft[1]}/2 · 추가스킬 ${m.skills[1].size}/${GM.MAX_SKILLS}</span>
     </div>
     <div class="cols">
       <div class="main-col">
@@ -155,7 +155,7 @@
 
   function renderSetup() {
     $app.innerHTML = `<h1>GAMBLE MIND <small>카드 대결 테스트 ${GM.VERSION} · 연구/교육용</small></h1>
-    <div class="panel"><b>특기 스킬 1개 선택</b> — 매치 내내 고정으로 쓸 수 있고, 의심행동이 표시되지 않으며 의심 게이지와 무관합니다. 매치 중에는 <b>전체 스킬 중 ${GM.MAX_SKILLS}종까지만</b> 사용할 수 있습니다(특기 포함, 나머지 1종은 처음 쓸 때 정해짐).</div>
+    <div class="panel"><b>특기 스킬 1개 선택</b> — 매치 내내 고정으로 쓸 수 있고, 의심행동이 표시되지 않으며 의심 게이지와 무관합니다. 그 외에 매치 중 사용할 수 있는 스킬은 <b>전체 스킬 중 ${GM.MAX_SKILLS}종까지만</b>입니다(특기와 별도, 처음 쓰는 순간 정해짐).</div>
     <div class="ld">${CHEAT_IDS.map((id) => { const c = CHEATS[id], on = setup.specialty === id; return `<div class="ldc ${on ? 'on' : ''}" data-act="set-spec" data-id="${id}"><b>${on ? '★ ' : ''}${c.name}</b> <span class="tag">${CAT[c.cat].name}</span><br><small>게이지 +${c.cost} · 발각률=의심게이지÷5<br>${c.desc}</small></div>`; }).join('')}</div>
     <p>숫자패 장수 <input id="handsize" type="number" min="3" max="8" value="${setup.hand}" style="width:56px"> <small>(기본 5, 3~8)</small></p>
     <p><button class="main" data-act="start-match" ${setup.specialty ? '' : 'disabled'}>매치 시작</button></p>
