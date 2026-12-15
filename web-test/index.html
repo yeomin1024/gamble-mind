@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gamble Mind — 카드 대결 테스트</title>
 <meta name="claude:search" content="A single-player card duel test game against an AI. Pick three cheat skills (peeking, deck rigging, card swapping), bluff with suspicious gestures, and try to detect the opponent's cheats. Dark gambling-room look with green felt; similar to a bluffing card game prototype.">
-<!-- VERSION: v0.2.0 — 2026-12-16 — 탐지 팝업/버튼 UI (이전 v0.1.1: claude:search 메타 추가). v0.1.0: 테스트용 웹 UI (연구/교육용, 실제 도박·투자 조언 아님) -->
+<!-- VERSION: v0.3.0 — 2026-12-17 — 행동 타일·게임 로그 패널 스타일 (이전 v0.2.0: 탐지 팝업/버튼 UI; v0.1.1: claude:search 메타 추가). v0.1.0: 테스트용 웹 UI (연구/교육용, 실제 도박·투자 조언 아님) -->
 <style>
 :root{--bg:#0d0b09;--felt:#17321f;--felt2:#10261a;--line:#e8e4d8;--amber:#d98a3d;--red:#c0483c;--green:#4fae6a;--mut:#8b8577}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0%,#2a1a0c 0,var(--bg) 60%);color:var(--line);font:14px/1.45 "Malgun Gothic",system-ui,sans-serif;min-height:100vh}
@@ -27,5 +27,13 @@ button.main{background:#6d3f15;border-color:var(--amber)}button.spec{border-colo
 #log{height:170px;overflow:auto;background:#050505;border:1px solid #2a2a2a;padding:6px;font:11px/1.35 monospace;color:#9c9;white-space:pre-wrap}
 .pick-list label{display:block;margin:2px 0}.ld{display:flex;gap:8px;flex-wrap:wrap}.ldc{border:1px solid #5b4a33;border-radius:6px;padding:8px;width:210px;cursor:pointer;background:#221c15}.ldc.on{border-color:var(--amber);background:#33261a}
 .ban{color:#e66;text-decoration:line-through;margin-right:6px}
+
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:10px;align-items:start}@media(max-width:860px){.cols{grid-template-columns:1fr}}
+.step{margin-bottom:8px}.tiles{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:190px;min-height:64px;padding:8px 10px;gap:2px}.tile b{font-size:14px}.tile small{color:var(--mut);font-size:11px}.tile.main{border-color:var(--amber);background:#4a2c12}.tile.spec{border-color:#7fb}
+.side-col{position:sticky;top:8px}#feed{height:560px;overflow:auto;background:#0b0a08;border:1px solid #3a3228;border-radius:6px;padding:6px;font-size:12.5px}
+.fl{padding:2px 6px;margin:2px 0;border-left:3px solid #555}.fl.me{border-color:var(--green);color:#cfe9d4}.fl.foe{border-color:var(--red);color:#efc9c4}.fl.sys{border-color:var(--amber);color:#e6c9a0;font-weight:bold;margin-top:6px}
+.ov{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:9}
+details{margin-top:8px}summary{cursor:pointer}
 </style></head><body><div id="app"></div>
 <script src="core.js"></script><script src="ui.js"></script></body></html>
