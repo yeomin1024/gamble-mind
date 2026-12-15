@@ -1,4 +1,4 @@
-// VERSION: v0.1.0 — 2026-12-15 — 코어 규칙/AI 자기대전 검증 (node test.js)
+// VERSION: v0.2.0 — 2026-12-16 — 코어 규칙/AI 자기대전 검증 (node test.js). 선택 엿보기 삭제·편향 2~3장·일부 패 엿보기 테스트 반영
 const GM = require('./core.js');
 GM.Logger.setLevel('WARN');
 let fail = 0; const ok = (c, msg) => { if (!c) { fail++; console.error('FAIL:', msg); } };
@@ -34,21 +34,26 @@ for (let seed = 1; seed <= N; seed++) {
 }
 console.log(`SIM matches=${N} games=${stats.games} rounds=${stats.rounds} avgRounds/game=${(stats.rounds / stats.games).toFixed(2)} advWinRate=${(stats.advWins / stats.games).toFixed(3)} cheatsUsed=${stats.cheats} visible=${stats.visible} ms=${Date.now() - t0}`);
 // 3) 편향 드로우 효과 (행운 셔플 on/off 평균 숫자)
-function avgHand(bias) { let s = 0, n = 0; for (let seed = 1; seed <= 300; seed++) { const m = GM.createMatch({ seed, loadouts: [{ ids: ['bias_self', 'swap', 'peek_pick'], specialty: 'swap' }, { ids: ['swap', 'peek_hand', 'peek_pick'], specialty: 'swap' }], firstAdv: 0 }); const g = GM.startGame(m); if (bias) GM.useCheat(m, 0, 'bias_self'); GM.doShuffle(m); g.hand[0].forEach((c) => { s += c.r; n++; }); } return s / n; }
-const a0 = avgHand(false), a1 = avgHand(true); console.log(`BIAS avgRank off=${a0.toFixed(2)} on=${a1.toFixed(2)}`); ok(a1 > a0 + 0.3, 'bias raises average');
+function avgHand(bias) { let s = 0, n = 0; for (let seed = 1; seed <= 300; seed++) { const m = GM.createMatch({ seed, loadouts: [{ ids: ['bias_self', 'swap', 'peek_hand'], specialty: 'swap' }, { ids: ['swap', 'peek_hand', 'bias_foe'], specialty: 'swap' }], firstAdv: 0 }); const g = GM.startGame(m); if (bias) GM.useCheat(m, 0, 'bias_self'); GM.doShuffle(m); g.hand[0].forEach((c) => { s += c.r; n++; }); } return s / n; }
+const a0 = avgHand(false), a1 = avgHand(true); console.log(`BIAS avgRank off=${a0.toFixed(2)} on=${a1.toFixed(2)}`); ok(a1 > a0 + 0.2, 'bias raises average (2~3 cards only)');
 // 4) 탐지 규칙 시나리오
 (function () {
-  const m = GM.createMatch({ seed: 7, loadouts: [{ ids: ['peek_pick', 'swap', 'bias_foe'], specialty: 'swap' }, { ids: ['peek_pick', 'peek_hand', 'extra_exchange'], specialty: 'extra_exchange' }], firstAdv: 0 });
+  const m = GM.createMatch({ seed: 7, loadouts: [{ ids: ['peek_hand', 'swap', 'bias_foe'], specialty: 'swap' }, { ids: ['peek_hand', 'bias_self', 'extra_exchange'], specialty: 'extra_exchange' }], firstAdv: 0 });
   const g = GM.startGame(m); GM.doShuffle(m);
   // 상대(1)가 가짜 의심행동 → 내(0)가 헛탐지 → 상대 게이지 -2
   m.gauge[1] = 2; ok(GM.fakeAction(m, 1).ok, 'fake ok at gauge2'); m.gauge[1] = 3; g.fakeRound[1] = false; ok(!GM.fakeAction(m, 1).ok, 'fake disappears at gauge>=3');
-  m.gauge[1] = 2; const before = m.detectsLeft[0]; const r = GM.accuse(m, 0, 'peek_pick'); ok(!r.hit && m.detectsLeft[0] === before - 1 && m.gauge[1] === 0, 'miss on fake: detects-1, foe gauge-2 (clamped 0)');
+  m.gauge[1] = 2; const before = m.detectsLeft[0]; const r = GM.accuse(m, 0, 'peek_hand'); ok(!r.hit && m.detectsLeft[0] === before - 1 && m.gauge[1] === 0, 'miss on fake: detects-1, foe gauge-2 (clamped 0)');
   // 특기는 의심행동 없음 + 게이지 불변, 무관 탐지(blind)로만 적중, 매치당 1회
   GM.pick(m, 0, g.hand[0][0].id); GM.pick(m, 1, g.hand[1][0].id);
-  m.loadout[1].specialty = 'peek_pick'; const u = GM.useCheat(m, 1, 'peek_pick'); ok(u.ok && !u.visible && m.gauge[1] === 0, 'specialty: no visible, no gauge');
-  const h = GM.accuse(m, 0, 'peek_pick'); ok(h.hit && h.blind && m.banned[1].has('peek_pick') && m.blindUsed[0], 'blind hit bans cheat');
+  m.loadout[1].specialty = 'peek_hand'; const u = GM.useCheat(m, 1, 'peek_hand'); ok(u.ok && !u.visible && m.gauge[1] === 0, 'specialty: no visible, no gauge'); ok(u.info.length === 3 && g.known[1].size === 3, 'peek shows exactly 3 cards, remembered');
+  const h = GM.accuse(m, 0, 'peek_hand'); ok(h.hit && h.blind && m.banned[1].has('peek_hand') && m.blindUsed[0], 'blind hit bans cheat');
   ok(GM.canAccuse(m, 0) === 'blind_used', 'blind only once per match');
   // 게이지 가득 → 일반 속임수 불가
   m.gauge[0] = 5; ok(GM.checkCheat(m, 0, 'bias_foe') !== null || m.g.phase !== 'shuffle', 'gauge full blocks (phase or gauge)'); ok(GM.checkCheat(m, 0, 'bias_foe') === 'gauge_full' && GM.checkCheat(m, 0, 'swap') !== 'gauge_full', 'gauge_full blocks normal cheat');
 })();
+// 5) 편향 적용 장수 (2~3장) 및 peek_pick 삭제 확인
+ok(!GM.CHEATS.peek_pick && GM.CHEAT_IDS.length === 5, 'peek_pick removed, 5 cheats');
+{ const seen = new Set(); const logs = []; GM.Logger.sinks.push((l, line) => { const mm = /biasedCards=(\d)/.exec(line); if (mm && +mm[1] > 0) seen.add(+mm[1]); }); GM.Logger.setLevel('INFO'); const sink = GM.Logger.sinks.length;
+  for (let seed = 1; seed <= 40; seed++) { const m = GM.createMatch({ seed, loadouts: [{ ids: ['bias_self', 'swap', 'peek_hand'], specialty: 'swap' }, { ids: ['swap', 'peek_hand', 'bias_foe'], specialty: 'swap' }], firstAdv: 0 }); GM.startGame(m); GM.useCheat(m, 0, 'bias_self'); GM.doShuffle(m); }
+  GM.Logger.setLevel('WARN'); console.log('BIASED_CARDS seen=' + [...seen].sort().join(',')); ok([...seen].every((x) => x === 2 || x === 3) && seen.size === 2, 'biased cards are 2 or 3'); }
 console.log(fail ? `FAILED ${fail}` : 'ALL TESTS PASSED'); process.exit(fail ? 1 : 0);

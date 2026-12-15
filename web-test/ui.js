@@ -1,4 +1,4 @@
-// VERSION: v0.1.0 — 2026-12-15 — 테스트 UI. 플레이어=0(나), AI=1(상대). 연구/교육용 테스트 게임.
+// VERSION: v0.2.0 — 2026-12-16 — 탐지 버튼 의심행동 시에만 활성화 + 탐지 여부 팝업, 일부 패 엿보기 표시 (이전: v0.1.0). 플레이어=0(나), AI=1(상대). 연구/교육용 테스트 게임.
 (function () {
   'use strict';
   const GM = window.GM, { CHEATS, CHEAT_IDS, CAT } = GM;
@@ -9,6 +9,7 @@
   GM.Logger.sinks.push((lv, line) => { logLines.push((lv === 'WARN' ? '⚠ ' : '') + line); if (logLines.length > 200) logLines.shift(); });
 
   let m = null, setup = { ids: [], specialty: null }, sel = new Set(), accuseOpen = false, notice = '', timer = null;
+  const rl = (r) => (r === 0 ? '셔플 전' : `R${r}`);
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
   // ---------- 흐름 ----------
@@ -46,11 +47,12 @@
     const foeVisible = GM.visibleFoeActs(m, 0);
     // 상대 슬롯 / 내 슬롯
     const showFoePick = ph === 'result' || ph === 'gameover';
-    let foeSlot = g.picks[1] ? (showFoePick ? cardEl(g.picks[1]) : g.peek[0] ? cardEl(g.picks[1], { peeked: true }) : cardEl(null)) : '';
+    let foeSlot = g.picks[1] ? (showFoePick ? cardEl(g.picks[1]) : cardEl(null)) : '';
     let mySlot = g.picks[0] ? cardEl(g.picks[0]) : '';
     const foeRemain = Math.max(0, foeN - (g.picks[1] && !showFoePick ? 1 : 0));
     const handHtml = mine.map((c) => cardEl(c, { btn: (myTurn || (ph === 'tamper')), sel: sel.has(c.id), picked: g.picks[0] && g.picks[0].id === c.id && ph === 'tamper' })).join('');
-    const peekHandHtml = g.peekHand[0] ? `<div class="lbl">엿본 상대 패 (선택 제외)</div><div class="row">${g.peekHand[0].map((c) => cardEl(c, { peeked: true })).join('')}</div>` : '';
+    const seen = GM.allCards(g, 1).filter((c) => g.known[0].has(c.id));
+    const peekHandHtml = seen.length ? `<div class="lbl">엿본 상대 패 (일부 · 이번 게임 기억 · 이번에 낸 카드가 섞여 있을 수 있음)</div><div class="row">${seen.map((c) => cardEl(c, { peeked: true })).join('')}</div>` : '';
     // 속임수 버튼
     const ld = m.loadout[0];
     const cheatBtns = ld.ids.map((id) => {
@@ -63,6 +65,7 @@
     const canF = GM.canFake(m, 0);
     const acc = GM.canAccuse(m, 0);
     const blindMode = foeVisible.length === 0;
+    const pending = acc === null && ['shuffle', 'pick', 'tamper'].includes(ph) ? foeVisible.filter((a) => !a.prompted) : [];
     // 컨트롤
     let ctrl = '';
     if (ph === 'shuffle') ctrl = `<button class="main" data-act="shuffle">셔플 &amp; 8장 뽑기 (유리한 쪽 먼저)</button>`;
@@ -73,10 +76,12 @@
     else if (ph === 'pick') ctrl = '<span class="alert">상대가 선택 중…</span>';
     else if (ph === 'result') ctrl = `<button class="main" data-act="next">다음 라운드</button>`;
     else if (ph === 'gameover') ctrl = m.over ? `<b class="${m.winner === 0 ? 'good' : 'bad'}">매치 종료 — ${m.winner === 0 ? '승리' : '패배'}</b> <button class="main" data-act="restart">새 매치</button>` : `<button class="main" data-act="nextgame">다음 게임</button>`;
-    const accBtn = ['shuffle', 'pick', 'tamper'].includes(ph) ? `<button data-act="accuse-open" ${acc ? 'disabled' : ''}>탐지 ${blindMode ? '(무관 탐지)' : '(의심행동 연동)'}</button>` : '';
-    const accPanel = accuseOpen && !acc ? `<div class="panel"><b>어떤 속임수인가?</b> ${blindMode ? '<span class="alert">— 의심행동이 없습니다: 매치당 1번뿐인 무관 탐지입니다. 특기 속임수도 적중할 수 있습니다.</span>' : ''}<br>${CHEAT_IDS.map((id) => `<button data-act="accuse" data-id="${id}">${CHEATS[id].name} <small>(${CAT[CHEATS[id].cat].name})</small></button>`).join(' ')} <button data-act="accuse-close">취소</button></div>` : '';
+    const inPlay = ['shuffle', 'pick', 'tamper'].includes(ph);
+    const accBtn = inPlay ? `<button data-act="accuse-open" ${!acc && !blindMode ? '' : 'disabled'}>탐지 (상대 의심행동 시에만)</button> <button data-act="accuse-open" ${!acc && blindMode ? '' : 'disabled'} title="매치당 1번, 탐지 횟수 2에 포함">무관 탐지 (매치 1회${m.blindUsed[0] ? ' · 사용함' : ''})</button>` : '';
+    const accPanel = accuseOpen && !acc ? `<div class="panel"><b>어떤 속임수인가?</b> ${blindMode ? '<span class="alert">— 무관 탐지(매치당 1번): 특기 속임수도 적중할 수 있습니다.</span>' : ''}<br>${CHEAT_IDS.map((id) => `<button data-act="accuse" data-id="${id}">${CHEATS[id].name} <small>(${CAT[CHEATS[id].cat].name})</small></button>`).join(' ')} <button data-act="accuse-close">취소</button></div>` : '';
+    const modal = pending.length ? `<div style="position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:9"><div class="panel" style="max-width:420px;border-color:var(--amber)"><b class="alert">⚠ 상대가 의심스러운 행동을 했습니다</b><br>${pending.map((a) => `${rl(a.round)} — ${CAT[a.cat].action}`).join('<br>')}<br><br>속임수를 탐지하시겠습니까? <small>(탐지 ${m.detectsLeft[0]}회 남음 · 빗나가면 −1)</small><br><br><button class="main" data-act="ask-yes">탐지한다</button> <button data-act="ask-no">넘어간다</button></div></div>` : '';
     const res = g.result && (ph === 'result' || ph === 'gameover') ? resultText(g.result) : '';
-    const suspicious = foeVisible.length ? `<div class="alert">⚠ 상대의 의심행동: ${foeVisible.map((a) => `R${a.round} ${CAT[a.cat].action}`).join(' / ')}</div>` : '';
+    const suspicious = foeVisible.length ? `<div class="alert">⚠ 상대의 의심행동: ${foeVisible.map((a) => `${rl(a.round)} ${CAT[a.cat].action}`).join(' / ')}</div>` : '';
     const bannedMe = [...m.banned[0]].map((i) => `<span class="ban">${CHEATS[i].name}</span>`).join('');
     const bannedFoe = [...m.banned[1]].map((i) => `<span class="ban">${CHEATS[i].name}</span>`).join('');
 
@@ -98,7 +103,7 @@
     </div>
     ${suspicious}${res ? `<div class="panel">${res}</div>` : ''}
     <div class="panel">${ctrl} ${accBtn} ${canF ? '<button data-act="fake">의심행동만 하기(연막)</button>' : ''} <span class="alert">${esc(notice)}</span></div>
-    ${accPanel}
+    ${accPanel}${modal}
     <div class="panel"><div class="lbl">내 속임수 (최대 3개, ★=특기: 의심행동 없음·게이지 무관) — 금지: ${bannedMe || '없음'} | 상대 금지: ${bannedFoe || '없음'}</div>${cheatBtns}</div>
     <div id="log">${esc(logLines.slice(-80).join('\n'))}</div>`;
     const lg = document.getElementById('log'); lg.scrollTop = lg.scrollHeight;
@@ -145,6 +150,8 @@
       const arg = id === 'swap' ? [...sel][0] : undefined; const r = GM.useCheat(m, 0, id, arg);
       if (r.ok) { notice = `${CHEATS[id].name} 사용${r.visible ? ' — ⚠ 의심행동이 상대에게 노출됨' : ''}`; sel.clear(); } else notice = '사용 불가: ' + r.reason;
     } else if (act === 'fake') { const r = GM.fakeAction(m, 0); notice = r.ok ? `의심행동 연기: ${CAT[r.cat].action}` : '불가'; }
+    else if (act === 'ask-yes') { GM.visibleFoeActs(m, 0).forEach((a) => (a.prompted = true)); accuseOpen = true; }
+    else if (act === 'ask-no') GM.visibleFoeActs(m, 0).forEach((a) => (a.prompted = true));
     else if (act === 'accuse-open') accuseOpen = true;
     else if (act === 'accuse-close') accuseOpen = false;
     else if (act === 'accuse') {

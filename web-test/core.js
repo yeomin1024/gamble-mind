@@ -1,8 +1,8 @@
-// VERSION: v0.1.0 — 2026-12-15 — 최초 작성: 카드 대결 규칙 + 속임수/의심/탐지 코어 (연구/교육용 테스트 게임, 투자 조언 아님)
-// 구조: Logger / RNG / CHEATS 테이블 / 매치 상태머신 / AI. 룩어헤드 방지: AI는 자기 패와 '엿본 정보'(g.peek, g.peekHand)만 사용한다.
+// VERSION: v0.2.0 — 2026-12-16 — 편향 셔플을 2~3장에만 적용, 선택 엿보기 삭제·패 엿보기를 일부(3장)로 변경 (이전: v0.1.1). 연구/교육용 테스트 게임, 투자 조언 아님
+// 구조: Logger / RNG / CHEATS 테이블 / 매치 상태머신 / AI. 룩어헤드 방지: AI는 자기 패와 '엿본 정보'(g.known)만 사용한다.
 (function (root) {
   'use strict';
-  const VERSION = 'v0.1.0';
+  const VERSION = 'v0.2.0';
 
   // ---------- Logger: [STAGE] [TIMESTAMP] key=value ----------
   const LEVELS = { DEBUG: 0, INFO: 1, WARN: 2, OFF: 3 };
@@ -24,14 +24,13 @@
   function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
   // ---------- 상수 / 속임수 테이블 ----------
-  const GAUGE_MAX = 5, FAKE_MAX_GAUGE = 2, DETECTS_PER_MATCH = 2, BLIND_PER_MATCH = 1, BIAS_K = 0.35, VIS_GAUGE_STEP = 0.08;
+  const GAUGE_MAX = 5, FAKE_MAX_GAUGE = 2, DETECTS_PER_MATCH = 2, BLIND_PER_MATCH = 1, BIAS_K = 0.6, BIAS_CARDS = [2, 3], PEEK_COUNT = 3, VIS_GAUGE_STEP = 0.08;
   const CAT = { order: { name: '순서조작', action: '덱을 만지작거린다' }, peek: { name: '엿보기', action: '시선이 흔들린다' }, swap: { name: '바꿔치기', action: '소매 쪽으로 손이 간다' } };
   // detect = 기본 발각률(의심행동이 표시될 확률). 실제 확률 = detect + 0.08*내 게이지 (최대 0.95)
   const CHEATS = {
-    bias_self: { id: 'bias_self', name: '행운 셔플', cat: 'order', cost: 1, detect: 0.30, desc: '이번 게임의 뽑기·교환에서 내가 높은 숫자를 뽑을 확률 상승 (셔플 전에 사용)' },
-    bias_foe: { id: 'bias_foe', name: '덱 오염', cat: 'order', cost: 1, detect: 0.30, desc: '이번 게임에서 상대가 낮은 숫자를 뽑을 확률 상승 (셔플 전에 사용)' },
-    peek_pick: { id: 'peek_pick', name: '선택 엿보기', cat: 'peek', cost: 1, detect: 0.30, desc: '상대가 선택한 카드를 본다 (상대 선택 후)' },
-    peek_hand: { id: 'peek_hand', name: '패 엿보기', cat: 'peek', cost: 2, detect: 0.40, desc: '상대 선택 후 상대의 남은 패를 본다' },
+    bias_self: { id: 'bias_self', name: '행운 셔플', cat: 'order', cost: 1, detect: 0.30, desc: '첫 8장 중 2~3장에서 내가 높은 숫자를 뽑을 확률 상승 (셔플 전에 사용)' },
+    bias_foe: { id: 'bias_foe', name: '덱 오염', cat: 'order', cost: 1, detect: 0.30, desc: '상대의 첫 8장 중 2~3장에서 낮은 숫자를 뽑을 확률 상승 (셔플 전에 사용)' },
+    peek_hand: { id: 'peek_hand', name: '일부 패 엿보기', cat: 'peek', cost: 2, detect: 0.40, desc: '상대 선택 후 상대 패(선택한 카드 포함) 중 3장을 본다. 엿본 카드는 이번 게임 동안 기억' },
     swap: { id: 'swap', name: '바꿔치기', cat: 'swap', cost: 2, detect: 0.50, desc: '공개 직전, 내가 선택한 카드를 패의 다른 카드로 바꾼다' },
     extra_exchange: { id: 'extra_exchange', name: '재교환', cat: 'swap', cost: 1, detect: 0.35, desc: '내 차례에 패교환 1회 추가' },
   };
@@ -73,7 +72,7 @@
     const g = {
       no: m.gameNo, adv, phase: 'shuffle', deck: [shuffleArr(buildDeck(), m.rng), shuffleArr(buildDeck(), m.rng)], hand: [[], []],
       special: [null, null], biasUp: [false, false], biasDown: [false, false], exchangeLeft: [1, 1], picks: [null, null], turn: adv, round: 0,
-      acts: [], usedRound: [new Set(), new Set()], peek: [null, null], peekHand: [null, null], swapRec: [null, null], result: null, aiTamperDone: false, fakeRound: [false, false],
+      acts: [], usedRound: [new Set(), new Set()], known: [new Set(), new Set()], swapRec: [null, null], result: null, aiTamperDone: false, fakeRound: [false, false],
     };
     g.special[adv] = { id: 'K', r: 'K' }; g.special[1 - adv] = { id: 'A', r: 'A' };
     m.g = g;
@@ -82,10 +81,12 @@
   }
 
   // 편향 드로우: 가중치 exp(BIAS_K * k * (r-5.5)), k = +1(내 행운) -1(상대 오염), 둘 다면 상쇄. 비복원 추출.
-  function drawCards(m, side, n) {
+  // nBias: 앞의 nBias장만 편향 적용(첫 8장 중 2~3장). 교환 드로우에는 편향 없음.
+  function drawCards(m, side, n, nBias = 0) {
     const g = m.g, deck = g.deck[side], k = (g.biasUp[side] ? 1 : 0) - (g.biasDown[side] ? 1 : 0), out = [];
     for (let i = 0; i < n && deck.length; i++) {
-      const w = deck.map((c) => Math.exp(BIAS_K * k * (c.r - 5.5)));
+      const kk = i < nBias ? k : 0;
+      const w = deck.map((c) => Math.exp(BIAS_K * kk * (c.r - 5.5)));
       let t = m.rng() * w.reduce((a, b) => a + b, 0), idx = 0;
       for (; idx < w.length - 1; idx++) { t -= w[idx]; if (t <= 0) break; }
       out.push(deck.splice(idx, 1)[0]);
@@ -98,13 +99,14 @@
   function doShuffle(m) {
     const g = m.g; if (g.phase !== 'shuffle') return false;
     for (const s of [g.adv, 1 - g.adv]) {
-      g.hand[s] = drawCards(m, s, 8);
-      L('SHUFFLE', { game: g.no, side: s, bias: g.biasUp[s] - g.biasDown[s], avgRank: avg(g.hand[s]), hand: g.hand[s].map((c) => c.r).sort((a, b) => a - b).join('') });
+      const net = g.biasUp[s] - g.biasDown[s], nb = net !== 0 ? BIAS_CARDS[Math.floor(m.rng() * BIAS_CARDS.length)] : 0;
+      g.hand[s] = drawCards(m, s, 8, nb);
+      L('SHUFFLE', { game: g.no, side: s, bias: net, biasedCards: nb, avgRank: avg(g.hand[s]), hand: g.hand[s].map((c) => c.r).sort((a, b) => a - b).join('') });
     }
     g.phase = 'pick'; g.round = 1; g.turn = g.adv; resetRound(g);
     return true;
   }
-  function resetRound(g) { g.picks = [null, null]; g.usedRound = [new Set(), new Set()]; g.peek = [null, null]; g.peekHand = [null, null]; g.swapRec = [null, null]; g.fakeRound = [false, false]; g.aiTamperDone = false; }
+  function resetRound(g) { g.picks = [null, null]; g.usedRound = [new Set(), new Set()]; g.swapRec = [null, null]; g.fakeRound = [false, false]; g.aiTamperDone = false; }
 
   // ---------- 속임수 ----------
   const isSpecialty = (m, s, id) => m.loadout[s].specialty === id;
@@ -117,7 +119,7 @@
     if (g.usedRound[side].has(id)) return 'used_this_round';
     switch (id) {
       case 'bias_self': case 'bias_foe': if (g.phase !== 'shuffle') return 'phase'; break;
-      case 'peek_pick': case 'peek_hand':
+      case 'peek_hand':
         if (!((g.phase === 'pick' && g.turn === side && g.picks[foe] !== null) || g.phase === 'tamper')) return 'phase'; break;
       case 'swap':
         if (g.phase !== 'tamper' || g.picks[side] === null) return 'phase';
@@ -141,13 +143,12 @@
     switch (id) {
       case 'bias_self': g.biasUp[side] = true; break;
       case 'bias_foe': g.biasDown[foe] = true; break;
-      case 'peek_pick': g.peek[side] = g.picks[foe]; info = g.picks[foe]; break;
-      case 'peek_hand': g.peekHand[side] = allCards(g, foe).filter((x) => x.id !== g.picks[foe].id); info = g.peekHand[side]; break;
+      case 'peek_hand': { const pool = shuffleArr(allCards(g, foe), m.rng).slice(0, PEEK_COUNT); pool.forEach((x) => g.known[side].add(x.id)); info = pool; break; }
       case 'swap': { const orig = g.picks[side], nc = allCards(g, side).find((x) => x.id === arg); g.picks[side] = nc; g.swapRec[side] = { orig, nc }; break; }
       case 'extra_exchange': g.exchangeLeft[side]++; break;
     }
     g.acts.push({ side, cheat: id, cat: c.cat, visible, round: g.round, exposed: false });
-    L('CHEAT', { game: g.no, round: g.round, side, cheat: id, specialty: spec, gauge: `${gBefore}->${m.gauge[side]}`, visProb: +visP.toFixed(2), visible, arg: arg ?? '-' });
+    L('CHEAT', { game: g.no, round: g.round, side, cheat: id, specialty: spec, gauge: `${gBefore}->${m.gauge[side]}`, visProb: +visP.toFixed(2), visible, arg: arg ?? '-', ...(id === 'peek_hand' ? { seen: info.map(cname) } : {}) });
     return { ok: true, visible, info };
   }
   // 의심행동만 하기(속임수 없음). 내 게이지가 FAKE_MAX_GAUGE 이하일 때만 (게이지가 오르면 발각률↑ → 가짜 의심행동 소멸)
@@ -256,11 +257,9 @@
         const low = nums.filter((c) => c.r <= 3).sort((a, b) => a.r - b.r).slice(0, 3);
         if (low.length >= 2 && m.rng() < 0.7) exchange(m, s, low.map((c) => c.id));
       }
-      if (g.picks[foe] !== null) { if (has(m, s, 'peek_pick') && m.rng() < 0.6) useCheat(m, s, 'peek_pick'); if (has(m, s, 'peek_hand') && m.rng() < 0.3) useCheat(m, s, 'peek_hand'); }
-      const cards = allCards(g, s), known = g.peek[s];
+      if (g.picks[foe] !== null && has(m, s, 'peek_hand') && m.rng() < 0.4) useCheat(m, s, 'peek_hand');
       let card;
-      if (known) card = bestAgainst(cards, known);
-      else {
+      {
         const n2 = g.hand[s].filter((c) => typeof c.r === 'number');
         if (!n2.length) card = g.special[s];
         else if (m.rng() < (s === g.adv ? 0.08 : 0.04)) card = g.special[s];
@@ -271,12 +270,11 @@
     },
     tamper(m, s) { // 양쪽 선택 후, 공개 전
       const g = m.g, foe = 1 - s; if (g.aiTamperDone) return; g.aiTamperDone = true;
-      if (!g.peek[s] && has(m, s, 'peek_pick') && m.rng() < 0.5) useCheat(m, s, 'peek_pick');
       if (has(m, s, 'peek_hand') && m.rng() < 0.25) useCheat(m, s, 'peek_hand');
-      const known = g.peek[s];
-      if (known && has(m, s, 'swap')) {
-        const best = bestAgainst(allCards(g, s), known);
-        if (best.id !== g.picks[s].id && scoreOutcome(best, known) > scoreOutcome(g.picks[s], known)) useCheat(m, s, 'swap', best.id);
+      // 상대 선택을 모르므로, 위험한 특별 카드(에이스)를 낸 경우에만 숫자로 바꿔치기 (자기 패 정보만 사용)
+      if (has(m, s, 'swap') && g.picks[s].r === 'A' && m.rng() < 0.8) {
+        const nums = g.hand[s].filter((c) => typeof c.r === 'number').sort((a, b) => a.r - b.r);
+        if (nums.length) useCheat(m, s, 'swap', nums[Math.floor(nums.length / 2)].id);
       }
     },
     accuse(m, s) { // 공개 직전, 보이는 의심행동에 대해 같은 류 안에서 추측
