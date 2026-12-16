@@ -1,10 +1,11 @@
-// VERSION: v0.1.0 — 2026-12-16 — 정령 레이스 코어 로직(카드/강화/합성/경제/던전/AI) 초기 작성
+// VERSION: v0.2.0 — 2026-12-16 — 파티(최대3, 파티당 카드3) 편성/파티 단위 토벌, 플레이어 상점(타 유저 판매 카드 구매) 추가
+// v0.1.0 — 코어 로직(카드/강화/합성/경제/던전/AI) 초기 작성
 // 연구/교육용 게임 프로토타입이며 실제 도박·금융 조언이 아닙니다.
 // 이 파일은 DOM 에 의존하지 않으므로 브라우저와 Node(시뮬레이터) 모두에서 동작합니다.
 (function () {
   'use strict';
   const SR = (globalThis.SR = globalThis.SR || {});
-  SR.VERSION = 'v0.1.0';
+  SR.VERSION = 'v0.2.0';
 
   // ─────────────────────────────────────────────────────────────
   // 상수
@@ -18,8 +19,8 @@
   // 상성(전투 전용): 물 > 불 > 풀 > 물
   const BEATS = { water: 'fire', fire: 'grass', grass: 'water' };
   const PERSONALITY = {
-    safe: { label: '안정형', icon: '🛡️', risk: 0.12, synth: 0.68 },
-    econ: { label: '경제형', icon: '💰', risk: 0.2, synth: 0.58 },
+    safe: { label: '안정형', icon: '🛡️', risk: 0.15, synth: 0.6 },
+    econ: { label: '경제형', icon: '💰', risk: 0.2, synth: 0.52 },
     aggro: { label: '공격형', icon: '⚔️', risk: 0.2, synth: 0.45 },
   };
   const AI_NAMES = ['루나', '아르카', '벨라', '카이로', '세이지', '미라', '도윤', '하랑', '오리온', '리나', '칼릭스', '소피', '다온', '제로', '유나'];
@@ -33,10 +34,10 @@
     seed: 0, // 0 이면 새 게임마다 무작위 시드 생성 후 로그에 기록
     playerCount: 10, // 플레이어 포함
     maxRounds: 30,
-    targetPower: 3000, // 이 전투력 이상이면 승리 (밸런스 시뮬레이터로 조정)
+    targetPower: 2500, // 이 전투력 이상이면 승리 (밸런스 시뮬레이터로 조정)
     startPacks: 2,
     packSize: 3,
-    packPrice: 120,
+    packPrice: 160,
     packPriceGrowth: 0.03, // 지금까지 구매한 팩 1개당 가격 상승률
     packLimit: 4, // 사이클당 구매 가능한 팩 수
     packWeights: { 1: 78, 2: 15, 3: 5, 4: 2 }, // 팩 속 카드 한 장의 스택 분포(가중치)
@@ -60,6 +61,8 @@
       attr: { monsters: [50, 70], reward: [34, 42], powerBonus: 0.3 },
       neutral: { monsters: [24, 48], reward: [28, 36] },
     },
+    party: { count: 3, size: 3, autoFill: true, rankCountsBench: false }, // 순위/승리 전투력에 파티 미소속 카드를 포함할지
+    shop: { markup: 1.5, ttl: 3, maxListings: 24 }, // 진열대 구매가 = 판매가 × markup, ttl 사이클 후 소멸
     ai: { incomeMult: 1.0, perfMean: 1.0, perfSd: 0.06 },
     logLevel: 'INFO',
   };
@@ -149,6 +152,8 @@
     cfg.maxRounds = clamp(Math.round(cfg.maxRounds), 1, 200);
     cfg.packSize = clamp(Math.round(cfg.packSize), 1, 8);
     cfg.packLimit = clamp(Math.round(cfg.packLimit), 0, 20);
+    cfg.party.count = clamp(Math.round(cfg.party.count), 1, 4); cfg.party.size = clamp(Math.round(cfg.party.size), 1, 3); // 전투 유닛은 최대 3기
+    cfg.shop.ttl = Math.max(1, Math.round(cfg.shop.ttl)); cfg.shop.maxListings = Math.max(1, Math.round(cfg.shop.maxListings)); cfg.shop.markup = Math.max(1, cfg.shop.markup);
     cfg.dungeon.neutralCount = clamp(Math.round(cfg.dungeon.neutralCount), 0, 8);
     cfg.dungeon.monsterPower = Math.max(1, cfg.dungeon.monsterPower);
     cfg.targetPower = Math.max(1, cfg.targetPower);
@@ -176,9 +181,19 @@
     if (dungeonAttr && card.attrs.includes(dungeonAttr)) p *= 1 + cfg.dungeon.attr.powerBonus;
     return p;
   }
+  const partyOf = (p, cardId) => p.parties.findIndex((pt) => pt.includes(cardId));
+  const partyCards = (p, i) => p.parties[i].map((id) => p.cards.find((c) => c.id === id)).filter(Boolean);
+  // 파티 1개의 전투력(속성 특화 던전이면 해당 속성 보너스 적용)
+  function partyPower(cfg, p, i, dungeonAttr) {
+    let t = 0;
+    for (const c of partyCards(p, i)) t += cardPower(cfg, c, dungeonAttr);
+    return Math.round(t);
+  }
+  // 순위/승리 판정용 총 전투력: 기본은 파티에 소속된 카드만 합산 (설정으로 전체 카드 합산 가능)
   function playerPower(cfg, p, dungeonAttr) {
     let t = 0;
-    for (const c of p.cards) t += cardPower(cfg, c, dungeonAttr);
+    const set = cfg.party.rankCountsBench ? p.cards : p.parties.flatMap((_, i) => partyCards(p, i));
+    for (const c of set) t += cardPower(cfg, c, dungeonAttr);
     return Math.round(t);
   }
   // 속성별 전투력(전투 유닛 능력치 용). 혼합 카드는 속성에 반씩 기여.
@@ -230,7 +245,7 @@
     L.setLevel(cfg.logLevel);
     const S = {
       version: SR.VERSION, cfg, rng: cfg.seed | 0, round: 0, nextId: 1,
-      players: [], market: null, dungeons: [], lastRanking: null, over: null,
+      players: [], market: null, dungeons: [], lastRanking: null, over: null, shop: { listings: [], nextId: 1 },
     };
     const names = shuffle(S, AI_NAMES);
     const pers = Object.keys(PERSONALITY);
@@ -238,7 +253,7 @@
       S.players.push({
         id: i, name: i === 0 ? '나' : names[(i - 1) % names.length], isHuman: i === 0,
         personality: i === 0 ? null : pers[Math.floor(rnd(S) * pers.length)],
-        money: 0, cards: [], packs: cfg.startPacks, packsBought: 0, packsBoughtCycle: 0,
+        money: 0, cards: [], parties: Array.from({ length: cfg.party.count }, () => []), packs: cfg.startPacks, packsBought: 0, packsBoughtCycle: 0,
         stats: { gold: 0, kills: 0 },
       });
     }
@@ -274,20 +289,75 @@
     if (p.packs <= 0) return fail(p, 'openPack', 'no_pack');
     p.packs--;
     const cards = rollPack(S);
-    p.cards.push(...cards);
+    for (const c of cards) { p.cards.push(c); autoPlace(S, p, c); }
     L.debug('PACK', { who: p.name, op: 'open', cards: cards.map((c) => c.attrs[0] + c.stack).join(',') });
     return { ok: true, cards };
   }
   const findCard = (p, id) => p.cards.find((c) => c.id === id);
-  const removeCard = (p, id) => { const i = p.cards.findIndex((c) => c.id === id); if (i >= 0) p.cards.splice(i, 1); };
+  const removeCard = (p, id) => {
+    const i = p.cards.findIndex((c) => c.id === id); if (i >= 0) p.cards.splice(i, 1);
+    for (const pt of p.parties) { const j = pt.indexOf(id); if (j >= 0) pt.splice(j, 1); }
+  };
 
   function sellCard(S, p, id) {
     const c = findCard(p, id);
     if (!c) return fail(p, 'sell', 'no_card', { id });
     const price = sellPrice(S, c);
     p.money += price; removeCard(p, id);
-    L.debug('SELL', { who: p.name, card: attrKey(c.attrs) + c.stack, price, money: p.money });
+    // 판매한 카드는 상점 진열대에 올라가 다른 참가자가 구매할 수 있다 (판매자는 즉시 정산)
+    const sh = S.shop;
+    sh.listings.push({ id: sh.nextId++, card: c, sellerId: p.id, sellerName: p.name, round: S.round });
+    while (sh.listings.length > S.cfg.shop.maxListings) sh.listings.shift();
+    L.debug('SELL', { who: p.name, card: attrKey(c.attrs) + c.stack, price, money: p.money, listed: shopPrice(S, c) });
     return { ok: true, price, card: c };
+  }
+  const shopPrice = (S, card) => Math.max(1, Math.round(sellPrice(S, card) * S.cfg.shop.markup));
+  function buyListing(S, p, lid) {
+    const sh = S.shop, i = sh.listings.findIndex((l) => l.id === lid);
+    if (i < 0) return fail(p, 'buyListing', 'gone', { lid });
+    const l = sh.listings[i], price = shopPrice(S, l.card);
+    if (l.sellerId === p.id) return fail(p, 'buyListing', 'own_listing', { lid });
+    if (p.money < price) return fail(p, 'buyListing', 'money', { money: p.money, price });
+    p.money -= price; sh.listings.splice(i, 1); p.cards.push(l.card); autoPlace(S, p, l.card);
+    L.debug('SHOP', { who: p.name, op: 'buy', card: attrKey(l.card.attrs) + l.card.stack, from: l.sellerName, price, money: p.money });
+    return { ok: true, price, card: l.card, listing: l };
+  }
+
+  // ─ 파티 편성 ─
+  function autoPlace(S, p, card) { // 빈 파티 칸이 있으면 앞 파티부터 채움
+    if (!S.cfg.party.autoFill || partyOf(p, card.id) >= 0) return false;
+    for (const pt of p.parties) if (pt.length < S.cfg.party.size) { pt.push(card.id); return true; }
+    return false;
+  }
+  // 카드를 파티 i 에 배치. 가득 찼으면 swapWith(해당 파티의 카드 id)와 교체
+  function assignParty(S, p, cardId, i, swapWith) {
+    if (!findCard(p, cardId)) return fail(p, 'assign', 'no_card', { cardId });
+    if (i < 0 || i >= p.parties.length) return fail(p, 'assign', 'bad_party', { i });
+    const pt = p.parties[i], from = partyOf(p, cardId);
+    if (from === i) return { ok: true };
+    if (pt.length >= S.cfg.party.size) {
+      if (swapWith == null || !pt.includes(swapWith)) return fail(p, 'assign', 'party_full', { i });
+      pt.splice(pt.indexOf(swapWith), 1);
+      if (from >= 0) p.parties[from].push(swapWith);
+    }
+    if (from >= 0) p.parties[from].splice(p.parties[from].indexOf(cardId), 1);
+    pt.push(cardId);
+    L.debug('PARTY', { who: p.name, op: 'assign', card: cardId, party: i, parties: p.parties.map((x) => x.length).join('/') });
+    return { ok: true };
+  }
+  function unassign(S, p, cardId) {
+    const f = partyOf(p, cardId); if (f < 0) return { ok: true };
+    p.parties[f].splice(p.parties[f].indexOf(cardId), 1); return { ok: true };
+  }
+  // 전투력 상위 카드로 자동 편성: 상위 (파티수×크기)장을 파티 수만큼 뱀(snake) 분배해 파티 전투력을 균등하게
+  function autoForm(S, p) {
+    const cfg = S.cfg, size = cfg.party.size, maxCards = cfg.party.count * size;
+    const top = p.cards.slice().sort((a, b) => cardPower(cfg, b) - cardPower(cfg, a) || a.id - b.id).slice(0, maxCards);
+    const k = Math.min(cfg.party.count, Math.max(1, Math.ceil(top.length / size)));
+    p.parties = Array.from({ length: cfg.party.count }, () => []);
+    top.forEach((c, i) => { const r = Math.floor(i / k), pos = r % 2 === 0 ? i % k : k - 1 - (i % k); p.parties[pos].push(c.id); });
+    L.debug('PARTY', { who: p.name, op: 'autoForm', sizes: p.parties.map((x) => x.length).join('/'), power: p.parties.map((_, i) => partyPower(cfg, p, i)).join('/') });
+    return { ok: true };
   }
 
   // 강화: 같은 속성(키) 카드 하나를 재료로 소모해 대상 +1 시도
@@ -326,9 +396,11 @@
     let hi = a.stack > b.stack ? a : b.stack > a.stack ? b : (rnd(S) < 0.5 ? a : b);
     let res = { ok: true, outcome, odds: o, a, b, hi };
     if (outcome === 'success') {
+      const pa = partyOf(p, a.id), pb = partyOf(p, b.id), want = pa >= 0 ? pa : pb;
       removeCard(p, a.id); removeCard(p, b.id);
       const h = newCard(S, [a.attrs[0], b.attrs[0]], a.stack + b.stack);
       p.cards.push(h); res.hybrid = h;
+      if (want >= 0 && p.parties[want].length < S.cfg.party.size) p.parties[want].push(h.id); else autoPlace(S, p, h);
     } else if (outcome === 'down' && hi.stack >= 2) hi.stack--;
     else if (outcome === 'destroy') removeCard(p, hi.id);
     L.debug('SYNTH', { who: p.name, a: a.attrs[0] + a.stack, b: b.attrs[0] + b.stack, outcome, roll: r, odds: o });
@@ -365,6 +437,9 @@
     S.market = rollMarket(S);
     S.dungeons = rollDungeons(S, S.market.special);
     for (const p of S.players) p.packsBoughtCycle = 0;
+    const before = S.shop.listings.length;
+    S.shop.listings = S.shop.listings.filter((l) => S.round - l.round < S.cfg.shop.ttl);
+    if (before !== S.shop.listings.length) L.debug('SHOP', { op: 'expire', removed: before - S.shop.listings.length, left: S.shop.listings.length });
     L.info('DUNGEON', { round: S.round, special: S.market.special, demand: S.market.demand, dungeons: S.dungeons.map((d) => `${d.id}:${d.attr || '-'}:${d.monsters}x${d.reward}`).join(',') });
     // AI 정비 (플레이어와 동시에 진행되는 것으로 간주, 결과는 비공개)
     for (const p of S.players) if (!p.isHuman) aiMaintain(S, p);
@@ -399,6 +474,15 @@
       if (tot >= need) { let got = 0; for (const c of cand) { if (got >= need) break; got += sellCard(S, p, c.id).price; } }
     } else if (p.personality === 'econ') {
       for (const c of sellables()) if (S.market.demand[c.attrs[0]] > 1.2) sellCard(S, p, c.id);
+    }
+    // 1.5) 상점 진열대: 주력 속성 카드가 팩보다 스택당 저렴하면 구매
+    let shopBuys = 0;
+    if (fk) {
+      const ws = cfg.packWeights, wt = Object.values(ws).reduce((a, b) => a + b, 0);
+      const meanStack = Object.keys(ws).reduce((a, k) => a + (+k) * ws[k], 0) / wt;
+      const packCps = packPrice(S, p) / (cfg.packSize * meanStack) * 3; // 팩은 3속성 중 무작위라 주력 속성 스택당 비용은 약 3배
+      const cand = S.shop.listings.filter((l) => l.sellerId !== p.id && attrKey(l.card.attrs) === fk).sort((a, b) => shopPrice(S, a.card) / a.card.stack - shopPrice(S, b.card) / b.card.stack);
+      for (const l of cand) { const pr = shopPrice(S, l.card); if (pr <= p.money && pr / l.card.stack <= packCps) { if (buyListing(S, p, l.id).ok) shopBuys++; } }
     }
     // 2) 팩 구매 & 개봉
     let bought = 0;
@@ -441,78 +525,93 @@
       if (!best) break;
       synthesize(S, p, best[0].id, best[1].id); syn++;
     }
-    L.debug('AI', { who: p.name, type: p.personality, bought, opened, upgrades: ups, synths: syn, money: `${money0}->${p.money}`, power: `${pw0}->${playerPower(cfg, p)}` });
+    autoForm(S, p);
+    // 파티에 못 들어간 비주력 카드(벤치)는 상점에 팔아 자금 확보 → 진열대에 올라가 다른 참가자가 구매 가능
+    const fk2 = focusKey(cfg, p); let benchSold = 0;
+    for (const c of p.cards.slice()) if (partyOf(p, c.id) < 0 && attrKey(c.attrs) !== fk2) { sellCard(S, p, c.id); benchSold++; }
+    L.debug('AI', { who: p.name, type: p.personality, bought, opened, shopBuys, benchSold, upgrades: ups, synths: syn, money: `${money0}->${p.money}`, power: `${pw0}->${playerPower(cfg, p)}` });
   }
-  // 던전 선택(공개 정보만 사용: 직전 사이클 순위의 타인 전투력). 현재 라운드의 타인 선택은 알 수 없음.
-  function aiChooseDungeon(S, p) {
-    const cfg = S.cfg, N = S.players.length;
+  // 파티별 던전 선택(공개 정보만 사용: 직전 사이클 순위의 타인 전투력). 현재 라운드의 타인 선택은 알 수 없음.
+  // 같은 사람이 앞서 보낸 파티는 해당 던전의 경쟁자로 계산한다.
+  function aiAssign(S, p) {
+    const cfg = S.cfg, N = S.players.length, mp = cfg.dungeon.monsterPower;
     const prev = S.lastRanking ? S.lastRanking.filter((r) => r.pid !== p.id).map((r) => r.power) : null;
-    const myBase = playerPower(cfg, p);
-    const avgOther = prev && prev.length ? prev.reduce((a, b) => a + b, 0) / prev.length * 1.1 : myBase;
+    const myTot = playerPower(cfg, p);
+    const avgOther = prev && prev.length ? prev.reduce((a, b) => a + b, 0) / prev.length * 1.1 : myTot;
+    const perParty = Math.max(1, cfg.party.count) * 0.6 + 0.4; // 타인이 보내는 파티 수의 대략적 기대치
+    const capO = (avgOther / Math.max(1, cfg.party.count)) / mp; // 타인 파티 1개의 평균 토벌 능력
     const tot = S.dungeons.reduce((s, d) => s + d.monsters * d.reward, 0);
-    let best = null, bv = -1; const scores = {};
-    for (const d of S.dungeons) {
-      const w = (d.monsters * d.reward) / tot;
-      const k = (N - 1) * w;
-      const cap = playerPower(cfg, p, d.attr) / cfg.dungeon.monsterPower;
-      const capO = avgOther / cfg.dungeon.monsterPower;
-      const kills = Math.floor(cap * Math.min(1, d.monsters / (cap + k * capO)));
-      const v = kills * d.reward * (1 + 0.15 * gauss(S));
-      scores[d.id] = Math.round(v);
-      if (v > bv) { bv = v; best = d.id; }
+    const mine = {}; const out = [];
+    const order = p.parties.map((_, i) => i).filter((i) => p.parties[i].length).sort((a, b) => partyPower(cfg, p, b) - partyPower(cfg, p, a));
+    for (const i of order) {
+      let best = null, bv = -1; const scores = {};
+      for (const d of S.dungeons) {
+        const w = (d.monsters * d.reward) / tot, k = (N - 1) * perParty * w;
+        const cap = partyPower(cfg, p, i, d.attr) / mp, mc = mine[d.id] || 0;
+        const kills = Math.floor(cap * Math.min(1, d.monsters / (cap + mc + k * capO)));
+        const v = kills * d.reward * (1 + 0.15 * gauss(S));
+        scores[d.id] = Math.round(v);
+        if (v > bv) { bv = v; best = d.id; }
+      }
+      const dd = S.dungeons.find((d) => d.id === best);
+      mine[best] = (mine[best] || 0) + partyPower(cfg, p, i, dd.attr) / mp;
+      out.push({ party: i, dungeon: best });
+      L.debug('AI', { who: p.name, op: 'dungeon', party: i, pick: best, scores });
     }
-    L.debug('AI', { who: p.name, op: 'dungeon', pick: best, scores });
-    return best;
+    return out;
   }
 
   // ─────────────────────────────────────────────────────────────
-  // 토벌 정산
-  // humanChoice: 던전 id, humanPerf: 전투 성과 배율(자동 전투 시 1.0 근처)
+  // 토벌 정산 (파티 단위)
+  // humanAssign: [{party, dungeon, perf}] — 사람 플레이어의 출정 파티. AI 는 aiAssign 으로 자동 결정.
   // ─────────────────────────────────────────────────────────────
-  function resolveRound(S, humanChoice, humanPerf) {
-    const cfg = S.cfg, mp = cfg.dungeon.monsterPower, per = {};
+  function resolveRound(S, humanAssign) {
+    const cfg = S.cfg, mp = cfg.dungeon.monsterPower, entries = [];
     for (const p of S.players) {
-      const did = p.isHuman ? humanChoice : aiChooseDungeon(S, p);
-      const d = S.dungeons.find((x) => x.id === did) || S.dungeons[0];
-      const power = playerPower(cfg, p, d.attr);
-      const perf = p.isHuman && humanPerf != null ? humanPerf : clamp(cfg.ai.perfMean + cfg.ai.perfSd * gauss(S), 0.7, 1.3);
-      per[p.id] = { pid: p.id, dungeon: d.id, power, perf, cap: (power / mp) * perf, kills: 0, gold: 0 };
+      const asg = p.isHuman ? (humanAssign || []) : aiAssign(S, p);
+      for (const a of asg) {
+        const d = S.dungeons.find((x) => x.id === a.dungeon); if (!d || !p.parties[a.party] || !p.parties[a.party].length) continue;
+        const power = partyPower(cfg, p, a.party, d.attr);
+        const perf = p.isHuman && a.perf != null ? a.perf : clamp(cfg.ai.perfMean + cfg.ai.perfSd * gauss(S), 0.7, 1.3);
+        entries.push({ pid: p.id, party: a.party, dungeon: d.id, power, perf, cap: (power / mp) * perf, kills: 0, gold: 0, shared: false });
+      }
     }
     const out = [];
     for (const d of S.dungeons) {
-      const ps = S.players.filter((p) => per[p.id].dungeon === d.id);
-      const sumCap = ps.reduce((s, p) => s + per[p.id].cap, 0);
-      const shared = sumCap > d.monsters;
-      for (const p of ps) {
-        const r = per[p.id];
-        r.kills = Math.floor(shared ? (d.monsters * r.cap) / sumCap : r.cap);
-        let gold = r.kills * d.reward;
-        if (!p.isHuman) gold = Math.round(gold * cfg.ai.incomeMult);
-        r.gold = gold; r.shared = shared;
-        p.money += gold; p.stats.gold += gold; p.stats.kills += r.kills;
+      const es = entries.filter((e) => e.dungeon === d.id);
+      const sumCap = es.reduce((s, e) => s + e.cap, 0), shared = sumCap > d.monsters;
+      for (const e of es) {
+        const p = S.players[e.pid];
+        e.kills = Math.floor(shared ? (d.monsters * e.cap) / sumCap : e.cap);
+        let gold = e.kills * d.reward; if (!p.isHuman) gold = Math.round(gold * cfg.ai.incomeMult);
+        e.gold = gold; e.shared = shared; p.money += gold; p.stats.gold += gold; p.stats.kills += e.kills;
       }
-      out.push({ id: d.id, participants: ps.length, sumCap, shared, monsters: d.monsters, players: ps.map((p) => per[p.id]).sort((a, b) => b.kills - a.kills) });
-      L.info('DUNGEON', { round: S.round, id: d.id, participants: ps.length, monsters: d.monsters, sumCap: Math.round(sumCap * 10) / 10, shared, kills: ps.map((p) => per[p.id].kills).join('/') });
+      const people = new Set(es.map((e) => e.pid)).size;
+      out.push({ id: d.id, participants: es.length, people, sumCap, shared, monsters: d.monsters, players: es.slice().sort((a, b) => b.kills - a.kills) });
+      L.info('DUNGEON', { round: S.round, id: d.id, parties: es.length, people, monsters: d.monsters, sumCap: Math.round(sumCap * 10) / 10, shared, kills: es.map((e) => e.kills).join('/') });
     }
+    const per = {};
+    for (const p of S.players) { const es = entries.filter((e) => e.pid === p.id); per[p.id] = { pid: p.id, entries: es, kills: es.reduce((s, e) => s + e.kills, 0), gold: es.reduce((s, e) => s + e.gold, 0) }; }
     const h = per[0];
-    if (h) L.info('EXEC', { round: S.round, who: 'human', dungeon: h.dungeon, power: h.power, perf: h.perf, kills: h.kills, gold: h.gold, money: S.players[0].money });
+    if (h) L.info('EXEC', { round: S.round, who: 'human', parties: h.entries.map((e) => `P${e.party + 1}>${e.dungeon}:${e.power}x${e.perf.toFixed(2)}=${e.kills}`).join(','), gold: h.gold, money: S.players[0].money });
     const ranking = computeRanking(S);
     S.lastRanking = ranking;
     S.over = checkEnd(S, ranking);
     L.info('RANK', { round: S.round, top: ranking.slice(0, 3).map((r) => r.name + ':' + r.power).join(','), humanRank: ranking.findIndex((r) => r.pid === 0) + 1, over: S.over ? S.over.reason : 'no' });
-    return { round: S.round, dungeons: out, per, ranking, over: S.over };
+    return { round: S.round, dungeons: out, per, entries, ranking, over: S.over };
   }
 
   function computeRanking(S) {
     const cfg = S.cfg;
     const rows = S.players.map((p) => {
       const stacks = { water: 0, fire: 0, grass: 0 }, hybrids = [];
-      for (const c of p.cards) {
+      const counted = cfg.party.rankCountsBench ? p.cards : p.parties.flatMap((_, i) => partyCards(p, i));
+      for (const c of counted) {
         if (isHybrid(c)) hybrids.push({ attrs: c.attrs, stack: c.stack }); else stacks[c.attrs[0]] += c.stack;
       }
       return {
         pid: p.id, name: p.name, isHuman: p.isHuman, personality: p.personality,
-        power: playerPower(cfg, p), money: p.money, stacks, hybrids, cards: p.cards.length,
+        power: playerPower(cfg, p), money: p.money, stacks, hybrids, cards: p.cards.length, partyPowers: p.parties.map((_, i) => partyPower(cfg, p, i)),
       };
     });
     rows.sort((a, b) => b.power - a.power || b.money - a.money || a.pid - b.pid);
@@ -531,6 +630,6 @@
     clamp, rnd, randInt, gauss, validateConfig, deepCopy,
     attrKey, isHybrid, cardPower, playerPower, attrPowers, upgradeOdds, synthOdds, sellPrice, packPrice,
     newGame, buyPack, openPack, sellCard, upgrade, synthesize, beginRound, resolveRound, computeRanking, checkEnd,
-    aiMaintain, aiChooseDungeon, findCard, groupByKey,
+    aiMaintain, aiAssign, findCard, groupByKey, partyOf, partyCards, partyPower, autoPlace, assignParty, unassign, autoForm, shopPrice, buyListing,
   });
 })();

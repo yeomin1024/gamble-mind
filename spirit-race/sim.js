@@ -1,4 +1,4 @@
-// VERSION: v0.1.0 — 2026-12-16 — AI 10명 자동 대전 밸런스 시뮬레이터 (브라우저/Node 공용)
+// VERSION: v0.2.0 — 2026-12-16 — (파티 규칙 반영) AI 10명 자동 대전 밸런스 시뮬레이터 (브라우저/Node 공용)
 // 사용: node sim.js [게임수=200] [목표전투력] [seed]
 (function () {
   'use strict';
@@ -12,7 +12,7 @@
     const curve = [];
     while (!S.over) {
       SR.beginRound(S);
-      SR.resolveRound(S, null, null);
+      SR.resolveRound(S, []);
       curve.push(S.lastRanking.map((r) => r.power));
     }
     return { S, curve };

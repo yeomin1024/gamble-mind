@@ -1,4 +1,5 @@
-// VERSION: v0.1.0 — 2026-12-16 — 정령 레이스 UI: 정비/던전선택/5x5전투/결과/랭킹 연출 (1/2: 공통·설정·정비)
+// VERSION: v0.2.0 — 2026-12-16 — 파티 편성 패널, 상점 진열대(타 유저 판매 카드 구매), 설정 항목 추가 (1/2: 공통·설정·정비)
+// v0.1.0 — 정령 레이스 UI: 정비/던전선택/5x5전투/결과/랭킹 연출
 (function () {
   'use strict';
   const SR = globalThis.SR, L = SR.Logger, A = SR.ATTR_INFO, ATTRS = SR.ATTRS;
@@ -137,7 +138,7 @@
   // ─── 타이틀 / 규칙 ──────────────────────────────────────
   function renderTitle() {
     G.S = null; updateHud(false);
-    const hasSave = !!store.get('sr_save', null);
+    const sv = store.get('sr_save', null), hasSave = !!sv && sv.version === SR.VERSION;
     const n = h(`<div class="title">
       <div class="deco"><span>💧</span><span>🔥</span><span>🌿</span></div>
       <h1>정령 레이스</h1>
@@ -153,13 +154,15 @@
   function showRules() {
     const b = h(`<div class="mbox" style="width:760px"><h2>게임 방법</h2><div class="body" style="line-height:1.75;font-size:14px">
       <b>🎯 목표</b> — 내 총 전투력이 목표치 이상이 되면 승리! AI가 먼저 달성하거나 최대 라운드까지 못 채우면 패배. 같은 라운드에 동시 달성하면 모두 승리.<br>
-      <b>🔁 한 사이클</b> — ① 정비(팩 구매·개봉, 강화, 합성, 판매) → ② 던전 토벌 → ③ 순위 발표.<br>
+      <b>🔁 한 사이클</b> — ① 정비(팩 구매·개봉, 강화, 합성, 판매, 파티 편성) → ② 던전 토벌 → ③ 순위 발표.<br>
+      <b>👥 파티</b> — 파티는 최대 3개, 파티당 카드 3장까지. <b>파티에 소속된 카드만</b> 전투력(순위/승리)에 합산되고 전투에도 나갑니다(카드 1장 = 유닛 1기). 파티마다 다른 던전에 보낼 수 있고, 전투력은 파티별로 나뉩니다.<br>
+      <b>🏪 상점</b> — 카드를 팔면 즉시 돈을 받고, 그 카드는 진열대에 올라가 <b>다른 참가자(AI 포함)가 구매</b>할 수 있습니다. 진열대에서 내가 살 수도 있어요(판매가의 1.5배, 3사이클 후 사라짐).<br>
       <b>🃏 카드</b> — 팩에서 물/불/풀 스택 카드를 뽑습니다(드물게 2~4스택 카드). 전투력 = 카드별 10×스택<sup>1.5</sup> 의 합.<br>
       <b>⬆ 강화</b> — 같은 속성 카드 2장을 골라 한 장을 재료로 소모, 다른 한 장을 +1 시도. 스택이 높을수록 성공률↓, 일정 스택부터 하락·파괴 확률 발생.<br>
       <b>✦ 합성</b> — 서로 다른 속성 순수 카드 2장 → 혼합 속성 카드(스택 합, 전투력 시너지 ×1.2). 실패하면 스택이 높은 쪽이 하락/파괴될 수 있고 높은 스택끼리일수록 위험. (혼합 카드는 같은 혼합끼리만 강화)<br>
       <b>💰 돈</b> — 던전 토벌 또는 카드 판매. 속성 특화 던전이 열리면 그 속성의 시세가 오르고 나머지는 내립니다.<br>
-      <b>🏰 던전</b> — 매 사이클 속성 특화 1개 + 일반 여러 개. 몇 명이 왔는지는 <b>토벌이 끝나야</b> 공개! 몬스터 총량은 고정이라 사람이 몰리면 전투력 비율대로 나눠 가집니다.<br>
-      <b>⚔ 전투(5×5)</b> — 속성 정령 3기를 왼쪽 두 열에 배치. 한 기를 직접 조종(빈 칸 클릭=이동, 몬스터 클릭=집중 공격, Space/버튼=스킬)하고 나머지는 자동. 잘 싸우면 수익 배율↑(×0.85~1.15). 상성: 💧>🔥>🌿>💧
+      <b>🏰 던전</b> — 매 사이클 속성 특화 1개 + 일반 여러 개. 몇 파티가 왔는지는 <b>토벌이 끝나야</b> 공개! 몬스터 총량은 고정이라 몰리면 전투력 비율대로 나눠 가집니다.<br>
+      <b>⚔ 전투(5×5)</b> — 보낸 파티마다 한 판씩. 파티 카드 = 유닛을 왼쪽 두 열에 배치. 한 기를 직접 조종(빈 칸 클릭=이동, 몬스터 클릭=집중 공격, Space/버튼=스킬)하고 나머지는 자동. 잘 싸우면 수익 배율↑(×0.85~1.15). 상성: 💧>🔥>🌿>💧
     </div><div style="text-align:right"><button class="btn" id="mClose">닫기</button></div></div>`);
     showModal(b); $('#mClose').onclick = closeModal;
   }
@@ -174,6 +177,7 @@
     ['강화 확률', [['up.successBase', '1→2 성공률', 0, 1, 0.01], ['up.successStep', '스택당 성공률 감소', 0, 0.5, 0.01], ['up.successMin', '성공률 하한', 0, 1, 0.01], ['up.downStart', '하락 시작 스택', 1, 30, 1], ['up.downBase', '하락 기본 확률', 0, 1, 0.01], ['up.downStep', '하락 스택당 증가', 0, 0.5, 0.01], ['up.destroyStart', '파괴 시작 스택', 1, 30, 1], ['up.destroyBase', '파괴 기본 확률', 0, 1, 0.01], ['up.destroyStep', '파괴 스택당 증가', 0, 0.5, 0.01]]],
     ['합성', [['synth.successBase', '(1+1) 성공률', 0, 1, 0.01], ['synth.successStep', '스택합당 성공률 감소', 0, 0.5, 0.01], ['synth.successMin', '성공률 하한', 0, 1, 0.01], ['synth.synergy', '혼합 시너지 배율', 1, 5, 0.05], ['synth.downStartSum', '하락 시작 스택합', 2, 40, 1], ['synth.downShare', '실패시 하락 비율', 0, 1, 0.05], ['synth.destroyStartSum', '파괴 시작 스택합', 2, 40, 1], ['synth.destroyPerSum', '스택합당 파괴비율 증가', 0, 1, 0.01], ['synth.destroyMax', '파괴비율 상한', 0, 1, 0.05]]],
     ['전투력·판매·시장', [['power.perCard', '카드 전투력 계수', 1, 100, 1], ['power.exp', '스택 지수', 1, 3, 0.05], ['sell.base', '판매 기본가', 1, 500, 1], ['sell.exp', '판매가 스택 지수', 1, 3, 0.05], ['sell.hybridMult', '혼합 판매 배율', 0.5, 5, 0.1], ['market.demandUp', '특화 속성 수요배율', 0.5, 5, 0.05], ['market.demandDown', '나머지 수요배율', 0.1, 2, 0.05]]],
+    ['파티·상점', [['party.count', '파티 수', 1, 4, 1], ['party.size', '파티당 카드 수', 1, 3, 1], ['shop.markup', '진열대 구매가 배율', 1, 5, 0.05], ['shop.ttl', '진열 유지 사이클', 1, 20, 1], ['shop.maxListings', '진열대 최대 수', 1, 100, 1]]],
     ['던전', [['dungeon.neutralCount', '일반 던전 수', 0, 8, 1], ['dungeon.monsterPower', '몬스터 1마리당 필요 전투력', 1, 1000, 1], ['dungeon.attr.powerBonus', '특화 던전 속성 보너스', 0, 3, 0.05],
       ['dungeon.attr.monsters.0', '특화 몬스터 수(최소)', 1, 500, 1], ['dungeon.attr.monsters.1', '특화 몬스터 수(최대)', 1, 500, 1], ['dungeon.attr.reward.0', '특화 마리당 보상(최소)', 1, 1000, 1], ['dungeon.attr.reward.1', '특화 마리당 보상(최대)', 1, 1000, 1],
       ['dungeon.neutral.monsters.0', '일반 몬스터 수(최소)', 1, 500, 1], ['dungeon.neutral.monsters.1', '일반 몬스터 수(최대)', 1, 500, 1], ['dungeon.neutral.reward.0', '일반 마리당 보상(최소)', 1, 1000, 1], ['dungeon.neutral.reward.1', '일반 마리당 보상(최대)', 1, 1000, 1]]],
@@ -183,7 +187,7 @@
     const { cfg } = SR.validateConfig(loadCfg());
     const groups = FIELDS.map(([t, fs]) => `<div class="sgrp"><h4>${t}</h4>${fs.map(([k, lb, mn, mx, st]) => `<div class="sf"><label>${lb}</label><input type="number" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${getPath(cfg, k)}"></div>`).join('')}</div>`).join('');
     const extra = `<div class="sgrp"><h4>기타</h4><div class="sf"><label>로그 레벨</label><select data-k="logLevel">${['DEBUG', 'INFO', 'WARNING'].map((x) => `<option ${cfg.logLevel === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-      <div class="sf"><label>CRT 효과</label><input type="checkbox" id="sCrt" ${G.ui.crt ? 'checked' : ''}></div><div class="sf"><label>효과음</label><input type="checkbox" id="sSnd" ${G.ui.sound ? 'checked' : ''}></div>
+      <div class="sf"><label>파티 미소속 카드도 순위 전투력에 합산</label><input type="checkbox" data-b="party.rankCountsBench" ${cfg.party.rankCountsBench ? 'checked' : ''}></div><div class="sf"><label>새 카드 파티 자동 배치</label><input type="checkbox" data-b="party.autoFill" ${cfg.party.autoFill ? 'checked' : ''}></div><div class="sf"><label>CRT 효과</label><input type="checkbox" id="sCrt" ${G.ui.crt ? 'checked' : ''}></div><div class="sf"><label>효과음</label><input type="checkbox" id="sSnd" ${G.ui.sound ? 'checked' : ''}></div>
       <h4 style="margin-top:8px">난이도 프리셋 (AI 수입)</h4><div style="display:flex;gap:6px"><button class="btn gray" style="font-size:12px;padding:4px 10px" data-p="0.8">쉬움</button><button class="btn gray" style="font-size:12px;padding:4px 10px" data-p="1">보통</button><button class="btn gray" style="font-size:12px;padding:4px 10px" data-p="1.25">어려움</button></div></div>`;
     const b = h(`<div class="mbox"><h2>설정 <small class="dim" style="font-size:12px">저장 후 새 게임부터 적용 · 모든 수치는 이 화면에서 조정</small></h2>
       <div class="body"><div class="sgrid">${groups}${extra}</div><div id="simOut" class="tip" style="margin-top:8px;white-space:pre-wrap;user-select:text"></div></div>
@@ -192,6 +196,7 @@
     const collect = () => {
       const o = SR.deepCopy(SR.DEFAULT_CONFIG);
       b.querySelectorAll('input[data-k]').forEach((i) => { const v = parseFloat(i.value); if (Number.isFinite(v)) setPath(o, i.dataset.k, v); });
+      b.querySelectorAll('input[data-b]').forEach((i) => setPath(o, i.dataset.b, i.checked));
       o.logLevel = b.querySelector('select[data-k]').value; return o;
     };
     b.querySelectorAll('[data-p]').forEach((x) => { x.onclick = () => { b.querySelector('[data-k="ai.incomeMult"]').value = x.dataset.p; Snd.play('click'); }; });
@@ -235,7 +240,7 @@
   }
   function resumeGame() {
     const S = store.get('sr_save', null);
-    if (!S) return startNewGame();
+    if (!S || S.version !== SR.VERSION) { store.del('sr_save'); return startNewGame(); }
     G.S = S; G.sel = []; G.prevRanking = S.lastRanking; G.hudMoney = 0; G.hudPower = 0;
     L.setLevel(S.cfg.logLevel); L.info('DATA', { op: 'resume', round: S.round, seed: S.cfg.seed, ver: S.version });
     updateHud(); renderCamp(false);
@@ -254,12 +259,13 @@
   // ─── 정비 화면 ──────────────────────────────────────────
   const cardById = (id) => $(`.hand .card[data-id="${id}"]`);
   function renderCamp(announce) {
-    const S = G.S;
     const n = h(`<div class="camp">
-      <section class="hand-wrap"><div class="hand-title"><span>🃏 내 정령 카드 <span class="dim" id="cCount"></span></span><span class="dim" style="font-size:12px">카드를 눌러 선택 (최대 2장)</span></div><div class="hand" id="hand"></div></section>
+      <section class="hand-wrap"><div class="hand-title"><span>🃏 내 정령 카드 <span class="dim" id="cCount"></span></span><span class="dim" style="font-size:12px">카드를 눌러 선택 (최대 2장) · P1~P3 = 소속 파티</span></div><div class="hand" id="hand"></div>
+        <div class="parties-title"><span>👥 파티 편성 <span class="dim" style="font-size:11px">카드 1장 선택 → 빈 칸 클릭으로 배치</span></span><button class="btn gray" id="autoForm" style="font-size:12px;padding:3px 10px;box-shadow:0 3px 0 #000">자동 편성</button></div><div class="parties" id="parties"></div></section>
       <aside class="side"><div class="panel" id="packPanel"></div><div class="panel action" id="action"></div><div class="panel market" id="market"></div><button class="btn big gold" id="cGo">던전으로 출정 ▶</button></aside></div>`);
     setScreen(n);
     $('#cGo').onclick = () => { if (G.busy) return; Snd.play('click'); renderDungeons(); };
+    $('#autoForm').onclick = () => { if (G.busy) return; SR.autoForm(G.S, G.S.players[0]); Snd.play('whoosh'); saveGame(); updateHud(); refreshAll(); };
     $('#hand').addEventListener('click', (ev) => { const c = ev.target.closest('.card'); if (c && !G.busy) toggleSel(+c.dataset.id); });
     refreshAll(); updateHud(false);
     if (announce) { const m = $('#market'); m.animate([{ transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 500 }); }
@@ -269,7 +275,7 @@
     if (i >= 0) G.sel.splice(i, 1); else { G.sel.push(id); if (G.sel.length > 2) G.sel.shift(); }
     Snd.play('click'); refreshHand(); refreshAction();
   }
-  const refreshAll = () => { refreshHand(); refreshPack(); refreshAction(); refreshMarket(); };
+  const refreshAll = () => { refreshHand(); refreshParties(); refreshPack(); refreshAction(); refreshMarket(); const g = $('#cGo'); if (g) g.disabled = !G.S.players[0].parties.some((pt) => pt.length); };
   const cardOrder = (c) => (c.attrs.length > 1 ? 10 : 0) + ATTRS.indexOf(c.attrs[0]);
   function refreshHand() {
     const p = G.S.players[0], hand = $('#hand'); if (!hand) return;
@@ -287,11 +293,14 @@
           e.dataset.tag = SR.attrKey(a.attrs) === SR.attrKey(b.attrs) ? (si === 0 ? '대상' : '재료') : (a.attrs.length === 1 && b.attrs.length === 1 ? '합성' : '✕');
         }
       }
+      const pi = SR.partyOf(p, c.id);
+      if (pi >= 0) e.insertAdjacentHTML('beforeend', `<div class="ptag p${pi}">P${pi + 1}</div>`); else e.classList.add('bench');
       if (G.newIds.has(c.id)) e.classList.add('new');
       hand.appendChild(e);
     }
     G.newIds = new Set();
-    $('#cCount').textContent = `(${p.cards.length}장 · 총 스택 ${p.cards.reduce((s, c) => s + c.stack, 0)})`;
+    const benchN = p.cards.filter((c) => SR.partyOf(p, c.id) < 0).length;
+    $('#cCount').textContent = `(${p.cards.length}장 · 총 스택 ${p.cards.reduce((s, c) => s + c.stack, 0)}${benchN ? ` · 벤치 ${benchN}장은 전투력 미반영` : ''})`;
   }
   function refreshPack() {
     const S = G.S, p = S.players[0], price = SR.packPrice(S, p), box = $('#packPanel'); if (!box) return;
@@ -303,14 +312,56 @@
     $('#pOpen').onclick = () => !G.busy && openPackFlow();
     $('#pBuy').onclick = () => !G.busy && buyPackFlow();
   }
+  const miniCard = (c) => { const w = document.createElement('div'); w.className = 'mini'; const e = cardEl(c); e.removeAttribute('data-id'); w.appendChild(e); return w; };
+  function refreshParties() {
+    const S = G.S, p = S.players[0], box = $('#parties'); if (!box) return;
+    box.innerHTML = '';
+    p.parties.forEach((pt, i) => {
+      const cs = SR.partyCards(p, i), pw = SR.partyPower(S.cfg, p, i);
+      const b = h(`<div class="pbox p${i}"><div class="phead"><b>파티 ${i + 1}</b><span class="dim">⚔ <span class="pwv">${pw}</span></span></div><div class="slots"></div></div>`);
+      const slots = b.querySelector('.slots');
+      for (let k = 0; k < S.cfg.party.size; k++) {
+        const c = cs[k], sl = h(`<div class="slot ${c ? 'filled' : ''}"></div>`);
+        if (c) { sl.appendChild(miniCard(c)); if (G.sel.includes(c.id)) sl.classList.add('sel'); } else sl.textContent = '+';
+        sl.onclick = () => {
+          if (G.busy) return; const sel = G.sel.length === 1 ? G.sel[0] : null;
+          if (sel && (!c || c.id !== sel)) {
+            const full = pt.length >= S.cfg.party.size, r = SR.assignParty(S, p, sel, i, full ? (c && c.id) : null);
+            if (!r.ok) { Snd.play('bad'); floatText(sl, '교체할 카드를 눌러요', 'bad'); return; }
+            Snd.play('click'); G.sel = []; saveGame(); updateHud(); refreshAll();
+          } else if (c) toggleSel(c.id);
+        };
+        slots.appendChild(sl);
+      }
+      box.appendChild(b);
+    });
+  }
   function refreshMarket() {
     const S = G.S, m = $('#market'); if (!m) return;
-    let rows = '';
-    for (const a of ATTRS) {
-      const d = S.market.demand[a], up = d >= 1;
-      rows += `<tr class="${S.market.special === a ? 'special' : ''}"><td>${A[a].icon} ${A[a].name}</td><td class="${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ×${d}</td>` + [1, 3, 5].map((s) => `<td>${SR.sellPrice(S, { attrs: [a], stack: s })}</td>`).join('') + '</tr>';
+    const tab = G.shopTab || 'price', n = S.shop.listings.filter((l) => l.sellerId !== 0).length;
+    let body = '';
+    if (tab === 'price') {
+      let rows = '';
+      for (const a of ATTRS) {
+        const d = S.market.demand[a], up = d >= 1;
+        rows += `<tr class="${S.market.special === a ? 'special' : ''}"><td>${A[a].icon} ${A[a].name}</td><td class="${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ×${d}</td>` + [1, 3, 5].map((st) => `<td>${SR.sellPrice(S, { attrs: [a], stack: st })}</td>`).join('') + '</tr>';
+      }
+      body = `<table><tr><th></th><th>수요</th><th>1스택</th><th>3스택</th><th>5스택</th></tr>${rows}</table><div class="tip" style="margin-top:4px">판매한 카드는 진열대에 올라가 다른 참가자가 살 수 있어요.</div>`;
+    } else {
+      const ls = S.shop.listings.slice().sort((a, b) => SR.shopPrice(S, a.card) / a.card.stack - SR.shopPrice(S, b.card) / b.card.stack);
+      body = '<div class="shelf">' + (ls.length ? ls.map((l) => {
+        const pr = SR.shopPrice(S, l.card), mine = l.sellerId === 0, can = !mine && S.players[0].money >= pr;
+        return `<div class="lrow ${mine ? 'mine' : ''}"><span class="li">${l.card.attrs.map((a) => A[a].icon).join('')}</span><span class="ls">${l.card.stack}★</span><span class="dim ln">${mine ? '내가 판 카드' : l.sellerName}</span><span class="lp">💰${pr}</span><button class="btn ${can ? 'green' : 'gray'} lb" data-l="${l.id}" ${can ? '' : 'disabled'}>${mine ? '내 카드' : '구매'}</button></div>`;
+      }).join('') : '<div class="tip" style="padding:8px">진열된 카드가 없어요. 다른 참가자가 카드를 팔면 여기에 올라옵니다.</div>') + '</div>';
     }
-    m.innerHTML = `<h3>🏪 상점 시세 <span class="dim" style="font-size:11px">판매 가격</span></h3><table><tr><th></th><th>수요</th><th>1스택</th><th>3스택</th><th>5스택</th></tr>${rows}</table>`;
+    m.innerHTML = `<h3>🏪 상점 <span class="tabs"><button class="tab ${tab === 'price' ? 'on' : ''}" data-t="price">시세</button><button class="tab ${tab === 'shelf' ? 'on' : ''}" data-t="shelf">진열대 (${n})</button></span></h3>${body}`;
+    m.querySelectorAll('.tab').forEach((t) => t.onclick = () => { G.shopTab = t.dataset.t; Snd.play('click'); refreshMarket(); });
+    m.querySelectorAll('.lb[data-l]').forEach((b) => b.onclick = () => !G.busy && buyListingFlow(+b.dataset.l, b));
+  }
+  function buyListingFlow(lid, btn) {
+    const S = G.S, p = S.players[0], r = SR.buyListing(S, p, lid);
+    if (!r.ok) { Snd.play('bad'); return; }
+    Snd.play('coin'); floatText($('#hMoney'), '-' + r.price, 'bad', 0, 26); floatText(btn, `${r.card.stack}★ 획득!`, 'good'); G.newIds.add(r.card.id); saveGame(); updateHud(); refreshAll();
   }
   const oddsHtml = (o) => {
     const pc = (v) => Math.round(v * 100);
@@ -325,7 +376,7 @@
     if (cs.length === 0) html += '<div class="hint">카드를 선택하세요.<br>• <b>1장</b> → 판매<br>• <b>같은 속성 2장</b> → 강화 (먼저 고른 카드가 대상, 나머지는 재료로 소모)<br>• <b>다른 속성 2장</b> → ✦ 합성 (혼합 속성 · 전투력 시너지)</div>';
     else if (cs.length === 1) {
       const c = cs[0];
-      html += `<div class="lbl">${nm(c)}</div><div class="hint">전투력 ⚔ ${Math.round(SR.cardPower(S.cfg, c))} · 판매 시 💰${SR.sellPrice(S, c)}<br>같은 속성 카드를 하나 더 고르면 강화, 다른 속성이면 합성.</div><div class="btnrow"><button class="btn red" id="aSell">판매 💰${SR.sellPrice(S, c)}</button></div>`;
+      html += `<div class="lbl">${nm(c)}</div><div class="hint">전투력 ⚔ ${Math.round(SR.cardPower(S.cfg, c))} · 판매 시 💰${SR.sellPrice(S, c)}<br>같은 속성 카드를 하나 더 고르면 강화, 다른 속성이면 합성.</div><div class="btnrow">${p.parties.map((pt, i) => `<button class="btn gray pbtn" data-pi="${i}" style="font-size:13px;padding:4px 9px" ${SR.partyOf(p, c.id) === i ? 'disabled' : ''}>파티${i + 1}</button>`).join('')}${SR.partyOf(p, c.id) >= 0 ? '<button class="btn gray" id="aOut" style="font-size:13px;padding:4px 9px">소속 해제</button>' : ''}</div><div class="btnrow" style="margin-top:6px"><button class="btn red" id="aSell">판매 💰${SR.sellPrice(S, c)}</button></div>`;
     } else {
       const [a, b] = cs, same = SR.attrKey(a.attrs) === SR.attrKey(b.attrs);
       if (same) {
@@ -338,6 +389,12 @@
       } else html += '<div class="hint">⚠ 혼합 카드는 같은 혼합 카드끼리만 강화할 수 있고, 합성의 재료로는 쓸 수 없어요.</div>';
     }
     box.innerHTML = html;
+    box.querySelectorAll('.pbtn').forEach((b) => b.onclick = () => {
+      if (G.busy) return; const i = +b.dataset.pi, c = cs[0], pt = p.parties[i];
+      const r = SR.assignParty(S, p, c.id, i, pt.length >= S.cfg.party.size ? pt[pt.length - 1] : null);
+      if (r.ok) { Snd.play('click'); saveGame(); updateHud(); refreshAll(); }
+    });
+    if ($('#aOut')) $('#aOut').onclick = () => { SR.unassign(S, p, G.sel[0]); Snd.play('click'); saveGame(); updateHud(); refreshAll(); };
     if ($('#aSell')) $('#aSell').onclick = () => !G.busy && sellFlow();
     if ($('#aUp')) $('#aUp').onclick = () => !G.busy && upgradeFlow();
     if ($('#aSwap')) $('#aSwap').onclick = () => { G.sel.reverse(); Snd.play('click'); refreshHand(); refreshAction(); };
@@ -407,7 +464,7 @@
   async function sellFlow() {
     const S = G.S, p = S.players[0]; G.busy = true;
     const id = G.sel[0], e = cardById(id), r = SR.sellCard(S, p, id); if (!r.ok) { G.busy = false; return; }
-    e.classList.add('fx-sell'); Snd.play('coin'); floatText(e, `+${r.price} 💰`, 'gold'); await sleep(550);
+    e.classList.add('fx-sell'); Snd.play('coin'); floatText(e, `+${r.price} 💰`, 'gold'); floatText(e, '진열대에 올라감', 'blue', 0, 30); await sleep(550);
     G.sel = []; afterOp();
   }
   SR.ui = { G, Snd, h, $, sleep, floatText, burst, countTo, popEl, updateHud, setScreen, showModal, closeModal, waitClick, cardEl, store, saveGame, renderCamp, applyUi, fit, renderTitle, showSettings, showLog, nextRound, startNewGame, resumeGame };

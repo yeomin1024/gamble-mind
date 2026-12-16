@@ -1,5 +1,6 @@
-// VERSION: v0.1.0 — 2026-12-16 — 5x5 자동 전투 엔진 초기 작성 (틱 기반, DOM 비의존)
-// 유닛: 속성당 1기(물/불/풀). 그 중 1기를 플레이어가 조종(이동/집중공격/스킬), 나머지는 자동.
+// VERSION: v0.2.0 — 2026-12-16 — 유닛을 '파티 소속 카드 1장 = 1기'로 변경(최대 3기), 혼합 카드 유닛 지원
+// v0.1.0 — 5x5 자동 전투 엔진 초기 작성 (틱 기반, DOM 비의존)
+// 파티의 카드 한 장이 유닛 한 기. 그 중 1기를 플레이어가 조종(이동/집중공격/스킬), 나머지는 자동.
 (function () {
   'use strict';
   const SR = (globalThis.SR = globalThis.SR || {});
@@ -16,7 +17,15 @@
     water: { hp: 56, atk: 7, range: 2, name: '물방울 정령' },
     grass: { hp: 96, atk: 6, range: 1, name: '가시 덩굴' },
   };
-  const DEFAULT_LAYOUT = { fire: { x: 1, y: 1 }, water: { x: 0, y: 3 }, grass: { x: 1, y: 2 } };
+  const DEFAULT_LAYOUT = [{ x: 1, y: 2 }, { x: 0, y: 1 }, { x: 0, y: 3 }]; // 카드 슬롯 순서대로
+  // 역할 기반 기본 배치: 탱커(풀) 앞, 근접(불) 중간, 원거리(물) 뒤
+  function defaultLayout(attrsList) {
+    const rank = { grass: 0, fire: 1, water: 2 }, spots = [{ x: 1, y: 2 }, { x: 1, y: 1 }, { x: 0, y: 3 }];
+    const order = attrsList.map((a, i) => i).sort((a, b) => rank[attrsList[a][0]] - rank[attrsList[b][0]] || a - b);
+    const out = []; order.forEach((idx, k) => { out[idx] = { x: spots[k].x, y: spots[k].y }; });
+    return out;
+  }
+  const monCount = (n) => 3 + 2 * (Math.max(1, n) - 1); // 유닛 1/2/3기 → 몬스터 3/5/7기 (자동 전투 점수 ≈0.5 로 보정)
 
   // mulberry32 (전투 전용 독립 난수; 시드는 로그에 기록)
   function rnd(B) {
@@ -28,26 +37,27 @@
   }
   const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
-  // opts: {attrPowers, dungeonAttr, count, seed, layout, controlled, monMult}
+  // opts: {cards:[{attrs,stack,power}], dungeonAttr, count, seed, layout:[{x,y}], controlled:index|null, monMult}
   function create(opts) {
-    const ap = opts.attrPowers, tot = Math.max(1, ap.water + ap.fire + ap.grass);
+    const cards = opts.cards.slice(0, 3), n = cards.length;
+    const tot = Math.max(1, cards.reduce((t, c) => t + c.power, 0));
     const scale = Math.max(1, Math.round(tot / 40)); // 표시 숫자 스케일(양측 동일 → 상대 난이도 불변)
     const B = {
       rng: opts.seed | 0, tick: 0, maxTicks: 40, units: [], mons: [], events: [], over: false,
-      scale, cmd: { moveTo: null, focus: null, skill: false }, controlled: opts.controlled || null,
-      total: opts.count || 7, kills: 0, result: null, monMult: opts.monMult || 1.15,
+      scale, cmd: { moveTo: null, focus: null, skill: false }, controlled: opts.controlled == null ? null : opts.controlled,
+      total: opts.count || monCount(n), kills: 0, result: null, monMult: opts.monMult || 1.15,
     };
-    const layout = opts.layout || DEFAULT_LAYOUT;
-    for (const a of SR.ATTRS) {
-      const share = ap[a] / tot, b = UNIT_BASE[a];
+    const layout = opts.layout || defaultLayout(cards.map((c) => c.attrs));
+    cards.forEach((c, i) => {
+      const share = c.power / tot, bs = c.attrs.map((a) => UNIT_BASE[a]), b0 = bs[0];
+      const avg = (k) => bs.reduce((t, b) => t + b[k], 0) / bs.length;
       const fa = 0.7 + 1.8 * share, fh = 0.8 + 1.2 * share;
-      const hp = Math.round(b.hp * fh * scale);
+      const hp = Math.round(avg('hp') * fh * scale);
       B.units.push({
-        id: 'u-' + a, side: 'u', attr: a, x: layout[a].x, y: layout[a].y, hp, maxHp: hp,
-        atk: Math.round(b.atk * fa * scale), range: b.range, cd: 2, cdMax: b.cd, shield: 0, alive: true, ctrl: a === B.controlled,
-        share,
+        id: 'u-' + i, idx: i, side: 'u', attr: c.attrs[0], attrs: c.attrs.slice(), stack: c.stack, x: layout[i].x, y: layout[i].y, hp, maxHp: hp,
+        atk: Math.round(avg('atk') * fa * scale), range: Math.max(...bs.map((b) => b.range)), cd: 2, cdMax: b0.cd, skill: b0.skill, shield: 0, alive: true, ctrl: i === B.controlled, share,
       });
-    }
+    });
     // 몬스터 배치: 오른쪽 두 열(x=3,4) 무작위 칸
     const cells = [];
     for (let x = 3; x < W; x++) for (let y = 0; y < H; y++) cells.push({ x, y });
@@ -55,15 +65,20 @@
     for (let i = 0; i < B.total; i++) {
       const attr = opts.dungeonAttr && rnd(B) < 0.7 ? opts.dungeonAttr : SR.ATTRS[Math.floor(rnd(B) * 3)];
       const b = MON_BASE[attr], hp = Math.round(b.hp * scale * B.monMult);
-      B.mons.push({ id: 'm' + (i + 1), side: 'm', attr, x: cells[i].x, y: cells[i].y, hp, maxHp: hp, atk: Math.round(b.atk * scale * B.monMult), range: b.range, alive: true, name: b.name });
+      B.mons.push({ id: 'm' + (i + 1), side: 'm', attr, attrs: [attr], x: cells[i].x, y: cells[i].y, hp, maxHp: hp, atk: Math.round(b.atk * scale * B.monMult), range: b.range, alive: true, name: b.name });
     }
-    L.debug('BATTLE', { op: 'create', seed: opts.seed, scale, monsters: B.total, controlled: B.controlled || 'auto', share: Object.fromEntries(B.units.map((u) => [u.attr, +u.share.toFixed(2)])) });
+    L.debug('BATTLE', { op: 'create', seed: opts.seed, scale, units: n, monsters: B.total, controlled: B.controlled == null ? 'auto' : B.controlled, share: B.units.map((u) => u.attrs.join('+') + ':' + u.share.toFixed(2)).join(',') });
     return B;
   }
 
   const alive = (arr) => arr.filter((e) => e.alive);
   const occupied = (B, x, y, self) => B.units.concat(B.mons).some((e) => e.alive && e !== self && e.x === x && e.y === y);
-  function typeMult(a, d) { return SR.BEATS[a] === d ? 1.5 : SR.BEATS[d] === a ? 0.7 : 1; }
+  const tm1 = (a, d) => (SR.BEATS[a] === d ? 1.5 : SR.BEATS[d] === a ? 0.7 : 1);
+  // 공격자 속성 중 가장 유리한 것, 방어자가 혼합이면 속성별 배율의 평균
+  function typeMult(aAttrs, dAttrs) {
+    const A_ = Array.isArray(aAttrs) ? aAttrs : [aAttrs], D_ = Array.isArray(dAttrs) ? dAttrs : [dAttrs];
+    return Math.max(...A_.map((a) => D_.reduce((t, d) => t + tm1(a, d), 0) / D_.length));
+  }
 
   function stepToward(B, e, tgt) { // 8방향 한 칸, 대상과의 거리를 줄이는 빈 칸
     let best = null, bd = cheb(e, tgt), bm = Math.abs(e.x - tgt.x) + Math.abs(e.y - tgt.y);
@@ -93,9 +108,9 @@
   }
 
   function hit(B, a, d, mult) {
-    const dmg = Math.max(1, Math.round(a.atk * mult * typeMult(a.attr, d.attr) * (0.9 + 0.2 * rnd(B)) * (d.shield > 0 ? 0.5 : 1)));
+    const dmg = Math.max(1, Math.round(a.atk * mult * typeMult(a.attrs, d.attrs) * (0.9 + 0.2 * rnd(B)) * (d.shield > 0 ? 0.5 : 1)));
     d.hp -= dmg;
-    const ev = { t: 'hit', src: a.id, dst: d.id, dmg, eff: typeMult(a.attr, d.attr), ranged: a.range > 1 };
+    const ev = { t: 'hit', src: a.id, dst: d.id, dmg, eff: typeMult(a.attrs, d.attrs), ranged: a.range > 1 };
     B.events.push(ev);
     if (d.shield > 0 && a.range <= 1) { // 가시 방벽 반사
       const refl = Math.max(1, Math.round(dmg * 0.5));
@@ -124,13 +139,13 @@
     if (sk === 'fire') {
       const t = B.cmd.focus && foes.find((f) => f.id === B.cmd.focus && u.ctrl) || nearest(u, foes);
       if (!t || cheb(u, t) > 2) return false;
-      B.events.push({ t: 'skill', id: u.id, kind: 'fire', center: { x: t.x, y: t.y } });
+      B.events.push({ t: 'skill', id: u.id, kind: 'fire', name: u.skill, center: { x: t.x, y: t.y } });
       for (const f of foes) if (cheb(f, t) <= 1) hit(B, u, f, 2.0);
     } else if (sk === 'water') {
-      B.events.push({ t: 'skill', id: u.id, kind: 'water' });
+      B.events.push({ t: 'skill', id: u.id, kind: 'water', name: u.skill });
       for (const f of friends) { const h = Math.round(f.maxHp * 0.35); const real = Math.min(h, f.maxHp - f.hp); f.hp += real; B.events.push({ t: 'heal', id: f.id, amount: real }); }
     } else {
-      u.shield = 3; B.events.push({ t: 'skill', id: u.id, kind: 'grass' });
+      u.shield = 3; B.events.push({ t: 'skill', id: u.id, kind: 'grass', name: u.skill });
     }
     u.cd = u.cdMax;
     return true;
@@ -202,5 +217,5 @@
     return B;
   }
 
-  SR.Battle = { W, H, UNIT_BASE, MON_BASE, DEFAULT_LAYOUT, create, step, runAuto, cheb, typeMult };
+  SR.Battle = { W, H, UNIT_BASE, MON_BASE, DEFAULT_LAYOUT, defaultLayout, monCount, create, step, runAuto, cheb, typeMult };
 })();
