@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>정령 레이스 — 프로토타입 v0.1.0</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- VERSION: v0.1.0 — 2026-12-16 — 정령 레이스 프로토타입 (연구/교육용, 실제 도박·금융 조언 아님) -->
+<div id="viewport">
+  <div id="app">
+    <header id="hud">
+      <div class="logo">정령 레이스</div>
+      <div class="chip round"><small>라운드</small><b id="hRound">-</b></div>
+      <div class="chip money"><small>보유 골드</small><b id="hMoney">-</b></div>
+      <div class="powerbox">
+        <div class="row"><span>내 전투력</span><span id="hPowerTxt">- / -</span></div>
+        <div class="bar"><i id="hPowerBar"></i></div>
+      </div>
+      <div class="spacer">
+        <button class="hbtn" id="bRank" title="최근 순위">🏆</button>
+        <button class="hbtn" id="bSettings" title="설정">⚙</button>
+        <button class="hbtn" id="bLog" title="진행 로그(개발용)">📜</button>
+        <button class="hbtn" id="bSound" title="소리">🔊</button>
+      </div>
+    </header>
+    <main id="screen"></main>
+    <div id="modal"></div>
+    <div id="crt"></div>
+  </div>
+</div>
+<div id="fx"></div>
+<script src="core.js"></script>
+<script src="battle.js"></script>
+<script src="sim.js"></script>
+<script src="ui.js"></script>
+<script src="ui2.js"></script>
+</body>
+</html>
