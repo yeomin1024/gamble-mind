@@ -1,4 +1,5 @@
-// VERSION: v0.3.0 — 2026-12-16 — 단일 대상 강화(재료 N장 스테퍼), 합성(레벨합), 상점 탭(뽑기/아이템/진열대/시세), 새 설정 항목 (1/2: 공통·설정·정비)
+// VERSION: v0.4.0 — 2026-12-16 — 순위 기반 HUD, 속성 뽑기+인기 보정 표시, 아이템 5종 진열·새로고침, 특화 일정 탭, 성장 보너스 연출, 설정 항목 개편
+// v0.3.0 — 2026-12-16 — 단일 대상 강화(재료 N장 스테퍼), 합성(레벨합), 상점 탭(뽑기/아이템/진열대/시세), 새 설정 항목 (1/2: 공통·설정·정비)
 // v0.2.0 — 파티 편성 패널, 상점 진열대(타 유저 판매 카드 구매), 설정 항목 추가
 // v0.1.0 — 정령 레이스 UI: 정비/던전선택/5x5전투/결과/랭킹 연출
 (function () {
@@ -91,22 +92,23 @@
   }
   function updateHud(anim) {
     const S = G.S;
-    if (!S) { $('#hRound').textContent = '-'; $('#hMoney').textContent = '-'; $('#hPowerTxt').textContent = '- / -'; $('#hPowerBar').style.width = '0'; return; }
-    const p = S.players[0], pw = SR.playerPower(S.cfg, p);
-    $('#hRound').textContent = `${S.round} / ${S.cfg.maxRounds}`;
+    if (!S) { $('#hRound').textContent = '-'; $('#hMoney').textContent = '-'; $('#hPowerTxt').textContent = '-'; $('#hPowerBar').style.width = '0'; return; }
+    const p = S.players[0], pw = SR.playerPower(S.cfg, p), rk = S.lastRanking, me = rk && rk.find((r) => r.pid === 0);
+    const suf = me ? ` · 지난 순위 ${me.rank}위` : '', top = Math.max(pw, rk ? rk[0].power : 0, 1);
+    $('#hRound').textContent = `${Math.min(Math.max(1, S.round), S.cfg.maxRounds)} / ${S.cfg.maxRounds}`;
     if (anim !== false) {
       if (p.money !== G.hudMoney) { countTo($('#hMoney'), G.hudMoney, p.money, 600, (v) => Math.round(v).toLocaleString() + ' 💰'); popEl($('#hMoney')); }
       if (pw !== G.hudPower) {
         const d = pw - G.hudPower;
         floatText($('#hPowerTxt'), (d > 0 ? '▲ +' : '▼ ') + d, d > 0 ? 'good' : 'bad', 0, 24);
-        countTo($('#hPowerTxt'), G.hudPower, pw, 700, (v) => `${Math.round(v).toLocaleString()} / ${S.cfg.targetPower.toLocaleString()}`);
-      }
+        countTo($('#hPowerTxt'), G.hudPower, pw, 700, (v) => `⚔ ${Math.round(v).toLocaleString()}${suf}`);
+      } else $('#hPowerTxt').textContent = `⚔ ${pw.toLocaleString()}${suf}`;
     } else {
       $('#hMoney').textContent = p.money.toLocaleString() + ' 💰';
-      $('#hPowerTxt').textContent = `${pw.toLocaleString()} / ${S.cfg.targetPower.toLocaleString()}`;
+      $('#hPowerTxt').textContent = `⚔ ${pw.toLocaleString()}${suf}`;
     }
     G.hudMoney = p.money; G.hudPower = pw;
-    $('#hPowerBar').style.width = Math.min(100, (pw / S.cfg.targetPower) * 100) + '%';
+    $('#hPowerBar').style.width = Math.min(100, (pw / top) * 100) + '%';
   }
 
   // ─── 모달 ───────────────────────────────────────────────
@@ -153,17 +155,17 @@
     $('#tSet').onclick = () => { Snd.play('click'); showSettings(); };
   }
   function showRules() {
-    const b = h(`<div class="mbox" style="width:780px"><h2>게임 방법</h2><div class="body" style="line-height:1.75;font-size:14px">
-      <b>🎯 목표</b> — 내 총 전투력이 목표치 이상이 되면 승리! AI가 먼저 달성하거나 최대 라운드까지 못 채우면 패배. 같은 라운드에 동시 달성하면 모두 승리.<br>
-      <b>🔁 한 사이클</b> — ① 정비(뽑기·아이템·강화·합성·판매·파티 편성) → ② 던전 토벌 → ③ 순위 발표.<br>
-      <b>🎴 뽑기</b> — 카드를 <b>1장씩</b> 뽑습니다. 일반/고급/희귀/전설 4등급이 있고 비쌀수록 높은 레벨이 잘 나옵니다. 처음엔 일반 무료 뽑기가 주어집니다.<br>
-      <b>⬆ 강화</b> — 카드 <b>하나만 선택</b>한 뒤 재료(같은 속성 카드) 개수를 ＋/−로 정합니다. 결과 레벨 = 대상 레벨 + 재료 레벨 합. 레벨이 높을수록 성공률↓, 하락·파괴 위험↑.<br>
-      <b>✦ 합성</b> — 서로 다른 속성 순수 카드 2장 → 혼합 카드. 시너지 보너스 없이, <b>8+4 → Lv12</b>처럼 합계 레벨의 확률표를 그대로 적용합니다. 실패 시 높은 쪽이 하락/파괴될 수 있어요.<br>
-      <b>👥 파티</b> — 파티 최대 3개, 파티당 카드 3장. 파티에 소속된 카드만 전투력(순위/승리)에 합산되고 전투에도 나갑니다(카드 1장 = 유닛 1기).<br>
-      <b>🏰 던전</b> — 초급/중급/상급으로 나뉘며 <b>파티 전투력이 해당 범위</b>일 때만 입장할 수 있어요. 던전에는 0~3개의 속성이 붙고, 파티 카드가 속성이 겹치면 겹친 만큼 전투력 보너스. 몇 파티가 왔는지는 <b>토벌이 끝나야</b> 공개! 몬스터 총량은 고정이라 몰리면 전투력 비율대로 나눠 가집니다. 라운드가 지날수록 몬스터가 강해져요.<br>
-      <b>🎒 아이템</b> — 🛡️보호 부적·🍀행운 가루(강화/합성), 🔭정찰 망원경·🚩출정 깃발(출정), 🎟️뽑기 쿠폰, 🎁카드 상자. 상점에서 사고 팔 수 있습니다(판매가 50%).<br>
-      <b>💰 돈</b> — 던전 토벌, 카드/아이템 판매. 판 카드는 진열대에 올라가 다른 참가자가 살 수 있고, 진열대에서 나도 살 수 있어요(판매가의 1.5배, 3사이클 후 사라짐). 던전에 많이 등장한 속성은 수요↑ 시세↑.<br>
-      <b>⚔ 전투(5×5)</b> — 보낸 파티마다 한 판씩. 한 기를 직접 조종(빈 칸 클릭=이동, 몬스터 클릭=집중 공격, Space=스킬)하고 나머지는 자동. 잘 싸우면 수익 배율↑. 상성: 💧>🔥>🌿>💧
+    const b = h(`<div class="mbox" style="width:800px"><h2>게임 방법</h2><div class="body" style="line-height:1.75;font-size:14px">
+      <b>🎯 목표</b> — <b>${SR.DEFAULT_CONFIG.maxRounds}라운드가 끝났을 때 총 전투력 순위가 ${SR.DEFAULT_CONFIG.win.topN}위 이내</b>면 승리! (도중에 끝나지 않아요. 전투력이 같으면 돈이 많은 쪽이 앞섭니다.)<br>
+      <b>🔁 한 라운드</b> — ① 지급금 수령 → ② 정비(뽑기·아이템·강화·합성·판매·파티 편성) → ③ 던전 토벌(전리품 획득) → ④ 순위 발표.<br>
+      <b>🎴 뽑기</b> — 카드를 1장씩 뽑습니다. 일반 등급은 <b>속성(💧🔥🌿)을 골라</b> 뽑아요. 이번 라운드에 그 팩을 뽑은 사람이 많을수록 상위 레벨 확률이 조금씩 내려가고, 적을수록 올라갑니다(고급~전설은 속성 무작위).<br>
+      <b>⬆ 강화</b> — 카드 <b>하나만 선택</b>하고 재료(같은 속성) 개수를 ＋/−로 정합니다. 결과 레벨 = 대상 + 재료 합. 높을수록 성공률↓, 하락·파괴 위험↑. <b>✦ 합성</b>은 서로 다른 속성 2장 → 혼합 카드(8+4 → Lv12 확률).<br>
+      <b>🌱 성장 보너스</b> — <b>총 전투력 하위 4명</b>에게만 확률로: 토벌 후 파티 카드 +1레벨 · 강화/합성 성공 시 추가 +1레벨 · 실패 구제 · 무료 뽑기.<br>
+      <b>👥 파티</b> — 파티 최대 3개, 파티당 카드 3장. 파티에 소속된 카드만 전투력(순위)에 합산되고 전투에도 나갑니다.<br>
+      <b>🏰 던전</b> — 전투력 제한은 없어요. <b>일반</b> / <b>속성 특화</b>(해당 속성 카드 전투력 +25%, 물·불·풀이 게임 전체에서 같은 횟수 특화) / <b>전리품 특화</b>(돈 없음, 전리품 최대 5개·확률↑). 몇 파티가 왔는지는 토벌이 끝나야 공개! 몬스터 총량은 고정이라 몰리면 전투력 비율대로 나눠 가져요.<br>
+      <b>🎁 전리품</b> — 토벌 후 일정 확률로 아이템(최대 3개). 비싼 아이템일수록 드물게 나옵니다.<br>
+      <b>🎒 아이템 상점</b> — 라운드마다 <b>최대 5종</b>만 무작위 진열, 새로고침은 <b>3번</b>까지. 🔮예언서(속성 특화 순서 확인)·🧪성장의 물약·🧲전리품 자석 등. 가진 아이템은 50%에 팔 수 있어요.<br>
+      <b>🧟 전투(뱀파이어 서바이벌식)</b> — 보낸 파티마다 45초 생존전. 한 기를 <b>방향키/WASD</b>로 직접 조종(Space = 대시), 나머지 유닛은 따라다니며 자동 공격. 적을 잡으면 경험치 젬이 나오고, 레벨업마다 강화 3택1(1·2·3 키). 처치 수·남은 체력으로 수익 배율(×0.85~1.15)이 정해져요. 상성: 💧>🔥>🌿>💧
     </div><div style="text-align:right"><button class="btn" id="mClose">닫기</button></div></div>`);
     showModal(b); $('#mClose').onclick = closeModal;
   }
@@ -172,17 +174,20 @@
   const getPath = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
   function setPath(o, p, v) { const ks = p.split('.'); let c = o; for (let i = 0; i < ks.length - 1; i++) c = c[ks[i]]; c[ks[ks.length - 1]] = v; }
   const D = SR.DEFAULT_CONFIG;
+  const itemFields = () => SR.ITEM_IDS.flatMap((id) => { const it = D.items[id]; return [[`items.${id}.price`, `${it.icon} ${it.name} 가격`, 1, 3000, 5], [`items.${id}.drop`, `${it.icon} 드랍 가중치`, 0, 200, 1]]; });
   const FIELDS = [
-    ['게임', [['targetPower', '목표 전투력', 100, 50000, 50], ['maxRounds', '최대 라운드', 5, 100, 1], ['playerCount', '참가 인원(나 포함)', 2, 16, 1], ['seed', '시드 (0=무작위)', 0, 2147483647, 1]]],
-    ['뽑기 공통', [['draw.free', '시작 무료 뽑기(일반)', 0, 30, 1], ['draw.limit', '사이클당 유료 뽑기 한도(0=무제한)', 0, 100, 1], ['draw.growth', '구매당 가격 상승률', 0, 0.5, 0.01]]],
+    ['게임', [['maxRounds', '최대 라운드', 3, 50, 1], ['win.topN', '승리 순위(이내)', 1, 9, 1], ['playerCount', '참가 인원(나 포함)', 3, 16, 1], ['seed', '시드 (0=무작위)', 0, 2147483647, 1]]],
+    ['라운드 지급금', [['economy.roundIncome', '기본 지급금', 0, 1000, 5], ['economy.roundGrowth', '라운드당 증가', 0, 200, 1]]],
+    ['뽑기 공통', [['draw.free', '시작 무료 속성 뽑기', 0, 30, 1], ['draw.limit', '라운드당 유료 뽑기 한도(0=무제한)', 0, 100, 1], ['draw.growth', '구매당 가격 상승률', 0, 0.5, 0.01], ['draw.crowd.base', '인기 보정 기준 뽑기 수', 0, 50, 1], ['draw.crowd.step', '1회당 상위 레벨 확률 변화', 0, 0.3, 0.005], ['draw.crowd.min', '보정 하한', 0.1, 1, 0.05], ['draw.crowd.max', '보정 상한', 1, 3, 0.05]]],
     ...D.draw.tiers.map((t, i) => [`뽑기: ${t.icon} ${t.name}`, [[`draw.tiers.${i}.price`, '1회 가격', 1, 10000, 5], ...Object.keys(t.weights).map((k) => [`draw.tiers.${i}.weights.${k}`, `Lv${k} 가중치`, 0, 1000, 1])]]),
     ['강화/합성 확률 (결과 레벨 L 기준)', [['enhance.successBase', 'L=2 성공률', 0, 1, 0.01], ['enhance.successStep', 'L당 성공률 감소', 0, 0.5, 0.005], ['enhance.successMin', '성공률 하한', 0, 1, 0.01], ['enhance.downStart', '하락 시작 L', 2, 60, 1], ['enhance.downBase', '하락 기본 확률', 0, 1, 0.01], ['enhance.downStep', 'L당 하락 증가', 0, 0.5, 0.005], ['enhance.downLevels', '하락 시 감소 레벨', 1, 5, 1], ['enhance.destroyStart', '파괴 시작 L', 2, 60, 1], ['enhance.destroyBase', '파괴 기본 확률', 0, 1, 0.01], ['enhance.destroyStep', 'L당 파괴 증가', 0, 0.5, 0.005]]],
-    ['전투력·판매·시세', [['power.perCard', '카드 전투력 계수', 1, 100, 1], ['power.exp', '레벨 지수', 1, 3, 0.05], ['sell.base', '판매 기본가', 1, 500, 1], ['sell.exp', '판매가 레벨 지수', 1, 3, 0.05], ['market.demandBase', '기본 수요배율', 0.1, 3, 0.05], ['market.perDungeon', '속성 출현 1곳당 수요 증가', 0, 2, 0.05], ['market.min', '수요 하한', 0.1, 3, 0.05], ['market.max', '수요 상한', 0.5, 6, 0.05]]],
-    ['파티·진열대', [['party.count', '파티 수', 1, 4, 1], ['party.size', '파티당 카드 수', 1, 3, 1], ['shop.markup', '진열대 구매가 배율', 1, 5, 0.05], ['shop.ttl', '진열 유지 사이클', 1, 20, 1], ['shop.maxListings', '진열대 최대 수', 1, 100, 1]]],
-    ['던전 공통', [['dungeon.attrBonus', '겹친 속성 1개당 전투력 보너스', 0, 3, 0.05], ['dungeon.roundScale', '라운드당 몬스터 강화율', 0, 0.2, 0.005], ...[0, 1, 2, 3].map((k) => [`dungeon.attrCountWeights.${k}`, `속성 ${k}개 던전 가중치`, 0, 100, 1])]],
-    ...D.dungeon.tiers.map((t, i) => [`던전: ${t.name}`, [[`dungeon.tiers.${i}.count`, '매 라운드 개수', 0, 6, 1], [`dungeon.tiers.${i}.min`, '입장 최소 전투력', 0, 100000, 10], [`dungeon.tiers.${i}.max`, '입장 최대 전투력', 1, 1000000, 10], [`dungeon.tiers.${i}.monsterPower`, '몬스터 1마리당 필요 전투력', 1, 5000, 1], [`dungeon.tiers.${i}.battleMult`, '전투 몬스터 강화 배율', 0.3, 4, 0.05],
-      [`dungeon.tiers.${i}.monsters.0`, '몬스터 수(최소)', 1, 500, 1], [`dungeon.tiers.${i}.monsters.1`, '몬스터 수(최대)', 1, 500, 1], [`dungeon.tiers.${i}.reward.0`, '마리당 보상(최소)', 1, 2000, 1], [`dungeon.tiers.${i}.reward.1`, '마리당 보상(최대)', 1, 2000, 1]]]),
-    ['아이템', [['items.sellRatio', '아이템 판매 비율', 0, 1, 0.05], ['items.protect.price', '🛡️ 보호 부적 가격', 1, 2000, 5], ['items.luck.price', '🍀 행운 가루 가격', 1, 2000, 5], ['items.luck.bonus', '🍀 성공률 증가(p)', 0, 0.5, 0.01], ['items.scout.price', '🔭 정찰 망원경 가격', 1, 2000, 5], ['items.flag.price', '🚩 출정 깃발 가격', 1, 2000, 5], ['items.flag.bonus', '🚩 성과 배율 증가', 0, 0.5, 0.01], ['items.coupon.price', '🎟️ 뽑기 쿠폰 가격', 1, 2000, 5], ['items.coupon.discount', '🎟️ 할인율', 0, 0.95, 0.05], ['items.box.price', '🎁 카드 상자 가격', 1, 3000, 5], ['items.box.weights.2', '🎁 Lv2 가중치', 0, 100, 1], ['items.box.weights.3', '🎁 Lv3 가중치', 0, 100, 1], ['items.box.weights.4', '🎁 Lv4 가중치', 0, 100, 1]]],
+    ['성장 보너스 (하위자 전용)', [['catchup.bottomN', '대상: 전투력 하위 N명', 0, 15, 1], ['catchup.dungeonLevelChance', '토벌 후 +1레벨 확률', 0, 1, 0.05], ['catchup.enhanceBonusChance', '강화/합성 성공 시 추가 +1 확률', 0, 1, 0.05], ['catchup.saveChance', '실패 구제 확률', 0, 1, 0.05], ['catchup.freeDrawChance', '라운드 시작 무료 뽑기 확률', 0, 1, 0.05]]],
+    ['전투력·판매·시세', [['power.perCard', '카드 전투력 계수', 1, 100, 1], ['power.exp', '레벨 지수', 1, 3, 0.05], ['sell.base', '판매 기본가', 1, 500, 1], ['sell.exp', '판매가 레벨 지수', 1, 3, 0.05], ['market.demandBase', '기본 수요배율', 0.1, 3, 0.05], ['market.perDungeon', '속성 특화 시 수요 증가', 0, 2, 0.05], ['market.min', '수요 하한', 0.1, 3, 0.05], ['market.max', '수요 상한', 0.5, 6, 0.05]]],
+    ['파티·진열대', [['party.count', '파티 수', 1, 4, 1], ['party.size', '파티당 카드 수', 1, 3, 1], ['shop.markup', '진열대 구매가 배율', 1, 5, 0.05], ['shop.ttl', '진열 유지 라운드', 1, 20, 1], ['shop.maxListings', '진열대 최대 수', 1, 100, 1]]],
+    ['던전 공통', [['dungeon.attrBonus', '특화 속성 카드 전투력 보너스', 0, 3, 0.05], ['dungeon.roundScale', '라운드당 몬스터 강화율', 0, 0.2, 0.005], ['dungeon.killsPerRoll', '드랍 굴림당 처치 수', 1, 50, 1]]],
+    ...D.dungeon.types.map((t, i) => [`던전: ${t.name}`, [[`dungeon.types.${i}.count`, '매 라운드 개수', t.id === 'special' ? 1 : 0, 4, 1], [`dungeon.types.${i}.monsterPower`, '몬스터 1마리당 필요 전투력', 1, 5000, 1], [`dungeon.types.${i}.battleMult`, '전투 몬스터 강화 배율', 0.3, 4, 0.05],
+      [`dungeon.types.${i}.monsters.0`, '몬스터 수(최소)', 1, 500, 1], [`dungeon.types.${i}.monsters.1`, '몬스터 수(최대)', 1, 500, 1], [`dungeon.types.${i}.reward.0`, '마리당 보상(최소)', 0, 2000, 1], [`dungeon.types.${i}.reward.1`, '마리당 보상(최대)', 0, 2000, 1], [`dungeon.types.${i}.dropChance`, '드랍 확률(굴림당)', 0, 1, 0.01], [`dungeon.types.${i}.dropMax`, '최대 드랍 수', 0, 10, 1]]]),
+    ['아이템 상점·가격·드랍', [['items.shopSize', '라운드 진열 종류 수', 1, 10, 1], ['items.resets', '새로고침 횟수', 0, 20, 1], ['items.sellRatio', '아이템 판매 비율', 0, 1, 0.05], ['items.luck.bonus', '🍀 성공률 증가(p)', 0, 0.5, 0.01], ['items.flag.bonus', '🚩 성과 배율 증가', 0, 0.5, 0.01], ['items.coupon.discount', '🎟️ 할인율', 0, 0.95, 0.05], ['items.magnet.bonus', '🧲 드랍 확률 증가(p)', 0, 1, 0.05], ['items.oracle.reveal', '🔮 공개 라운드 수', 1, 12, 1], ...itemFields()]],
     ['AI', [['ai.incomeMult', 'AI 수입 배율 (난이도)', 0.2, 3, 0.05], ['ai.perfMean', 'AI 전투 성과 평균', 0.5, 1.5, 0.01], ['ai.perfSd', 'AI 전투 성과 편차', 0, 0.5, 0.01]]],
   ];
   function showSettings() {
@@ -207,15 +212,15 @@
     $('#sSave').onclick = () => {
       const { cfg: v, warns } = SR.validateConfig(collect());
       store.set('sr_cfg', v); G.ui.crt = $('#sCrt').checked; G.ui.sound = $('#sSnd').checked; store.set('sr_ui', G.ui); applyUi();
-      L.info('CONFIG', { op: 'settings_saved', warns: warns.length ? warns.join(';') : 'none', target: v.targetPower }); closeModal();
+      L.info('CONFIG', { op: 'settings_saved', warns: warns.length ? warns.join(';') : 'none', topN: v.win.topN, rounds: v.maxRounds }); closeModal();
     };
     $('#sSim').onclick = () => {
       const out = $('#simOut'); out.textContent = '시뮬레이션 중…'; $('#sSim').disabled = true;
       setTimeout(() => {
         const { cfg: v } = SR.validateConfig(collect()); v.seed = 0;
-        const s = SR.sim.runMany(v, 100, 1000);
+        const s = SR.sim.runMany(v, 100, 1000), pc = (o) => Object.keys(o).map((k) => `${(SR.PERSONALITY[k] || {}).label || k} ${(o[k] * 100).toFixed(0)}%`).join(' / ');
         const sp = (a) => a.map((x, i) => (i % 3 === 2 ? `R${i + 1}:${x}` : null)).filter(Boolean).join('  ');
-        out.textContent = `[${s.games}판 / ${s.ms}ms] 평균 종료 라운드 ${s.avgEnd} (중앙 ${s.medEnd}, 최소 ${s.minEnd}, 최대 ${s.maxEnd})\n라운드 초과로 끝난 비율 ${(s.timeoutRate * 100).toFixed(1)}% · 평균 동시 승자 ${s.avgWinners}명 · 성향별 승수 ${JSON.stringify(s.winsByPersonality)}\n1위 전투력 평균 추이: ${sp(s.topCurve)}\n중간 순위 전투력 추이: ${sp(s.medCurve)}\n→ 평균 종료 라운드가 15~22 정도면 적당합니다.`;
+        out.textContent = `[AI 10명 × ${s.games}판 / ${s.ms}ms]\n성향별 승리(상위 ${v.win.topN}위) 진입률: ${pc(s.winRate)}  (이상적: 각 ${(v.win.topN / v.playerCount * 100).toFixed(0)}%)\n최종 전투력 — 1위 ${s.finalTop} / 중간 ${s.finalMed} / 꼴찌 ${s.finalLow} (격차 ×${s.spread}) · 종료 시 평균 잔액 ${s.avgMoneyLeft} · 평균 전리품 ${s.avgDrops}개\n1위 전투력 추이: ${sp(s.topCurve)}\n중간 순위 추이: ${sp(s.medCurve)}\n→ 성향별 진입률이 비슷하고 격차가 너무 크지 않으면(×1.5~2.5) 적당합니다.`;
         $('#sSim').disabled = false;
       }, 30);
     };
@@ -250,8 +255,11 @@
   async function nextRound() {
     const S = G.S; G.sel = [];
     SR.beginRound(S); saveGame(); updateHud();
-    const dm = S.market.demand, dl = S.dungeons.map((d) => `<span class="sp-d t-${d.tier}">${d.tierName} ${d.attrs.map((x) => A[x].icon).join('') || '❔'}</span>`).join('');
-    const sp_el = h(`<div class="splash"><h1>라운드 ${S.round}</h1><p>${dl}</p><p style="font-size:17px">수요 ${ATTRS.map((x) => `${A[x].icon}<b class="${dm[x] >= 1 ? 'up' : 'down'}">${dm[x] >= 1 ? '▲' : '▼'}×${dm[x]}</b>`).join(' ')}</p><p class="dim" style="font-size:15px">목표 전투력 ${S.cfg.targetPower.toLocaleString()} · 클릭하면 계속</p></div>`);
+    const dm = S.market.demand, sp = S.dungeons.find((d) => d.type === 'special'), p0 = S.players[0], inc = S.cfg.economy.roundIncome + S.cfg.economy.roundGrowth * (S.round - 1);
+    const notes = [`💰 라운드 지급금 <b>+${inc}</b>`];
+    if (sp) notes.push(`${A[sp.attrs[0]].icon} <b>${A[sp.attrs[0]].name} 속성 특화 던전</b> 출현 — ${A[sp.attrs[0]].name} 카드 전투력 +${Math.round(S.cfg.dungeon.attrBonus * 100)}%`);
+    if (S.catchup[0]) notes.push('🌱 <b>성장 보너스 대상!</b> (총 전투력 하위) — 토벌·강화 때 추가 레벨업 기회' + (p0.notes.some((n) => n.type === 'freeDraw') ? ' · 🎴 무료 뽑기 +1 획득!' : ''));
+    const sp_el = h(`<div class="splash"><h1>라운드 ${S.round} / ${S.cfg.maxRounds}</h1><p style="font-size:18px;line-height:1.8">${notes.join('<br>')}</p><p style="font-size:16px">수요 ${ATTRS.map((x) => `${A[x].icon}<b class="${dm[x] >= 1 ? 'up' : 'down'}">${dm[x] >= 1 ? '▲' : '▼'}×${dm[x]}</b>`).join(' ')}</p><p class="dim" style="font-size:15px">${S.cfg.maxRounds}라운드 종료 시 순위 ${S.cfg.win.topN}위 이내가 승리 · 클릭하면 계속</p></div>`);
     $('#app').appendChild(sp_el); Snd.play('whoosh');
     await Promise.race([sleep(2200), new Promise((r) => sp_el.addEventListener('click', r, { once: true }))]);
     sp_el.remove(); renderCamp(true);
@@ -268,7 +276,7 @@
   function renderCamp(announce) {
     const n = h(`<div class="camp">
       <section class="hand-wrap"><div class="hand-title"><span>🃏 내 정령 카드 <span class="dim" id="cCount"></span></span><span class="dim" style="font-size:12px">카드 1장 선택 → 강화 · 다른 속성 2장 선택 → 합성 · P1~P3 = 소속 파티</span></div><div class="hand" id="hand"></div>
-        <div class="parties-title"><span>👥 파티 편성 <span class="dim" style="font-size:11px">카드 1장 선택 → 빈 칸 클릭으로 배치</span></span><button class="btn gray" id="autoForm" style="font-size:12px;padding:3px 10px;box-shadow:0 3px 0 #000">자동 편성</button></div><div class="parties" id="parties"></div></section>
+        <div class="parties-title"><span>👥 파티 편성 <span class="dim" style="font-size:11px">카드 1장 선택 → 빈 칸 클릭으로 배치</span> <span id="cu"></span></span><button class="btn gray" id="autoForm" style="font-size:12px;padding:3px 10px;box-shadow:0 3px 0 #000">자동 편성</button></div><div class="parties" id="parties"></div></section>
       <aside class="side"><div class="panel action" id="action"></div><div class="panel market" id="market"></div><button class="btn big gold" id="cGo">던전으로 출정 ▶</button></aside></div>`);
     setScreen(n);
     $('#cGo').onclick = () => { if (G.busy) return; Snd.play('click'); renderDungeons(); };
@@ -287,7 +295,8 @@
     }
     G.matN = 1; Snd.play('click'); refreshHand(); refreshAction();
   }
-  const refreshAll = () => { refreshHand(); refreshParties(); refreshAction(); refreshMarket(); const g = $('#cGo'); if (g) g.disabled = !G.S.players[0].parties.some((pt) => pt.length); };
+  const refreshBanner = () => { const e = $('#cu'); if (e) e.innerHTML = G.S.catchup[0] ? `<span class="cubadge">🌱 성장 보너스 대상 (하위 ${G.S.cfg.catchup.bottomN}명)</span>` : ''; };
+  const refreshAll = () => { refreshBanner(); refreshHand(); refreshParties(); refreshAction(); refreshMarket(); const g = $('#cGo'); if (g) g.disabled = !G.S.players[0].parties.some((pt) => pt.length); };
   const cardOrder = (c) => (c.attrs.length > 1 ? 10 : 0) + ATTRS.indexOf(c.attrs[0]);
   const matsOf = (p) => (G.sel.length === 1 ? SR.materialsFor(p, G.sel[0]) : []);
   function refreshHand() {
@@ -315,8 +324,8 @@
     const S = G.S, p = S.players[0], box = $('#parties'); if (!box) return;
     box.innerHTML = '';
     p.parties.forEach((pt, i) => {
-      const cs = SR.partyCards(p, i), pw = SR.partyPower(S.cfg, p, i), tier = S.cfg.dungeon.tiers.find((t) => SR.canEnter({ min: t.min, max: t.max }, pw));
-      const b = h(`<div class="pbox p${i}"><div class="phead"><b>파티 ${i + 1}</b><span class="dim">⚔ <span class="pwv">${pw}</span>${cs.length ? ` · ${tier ? tier.name : '-'}` : ''}</span></div><div class="slots"></div></div>`);
+      const cs = SR.partyCards(p, i), pw = SR.partyPower(S.cfg, p, i);
+      const b = h(`<div class="pbox p${i}"><div class="phead"><b>파티 ${i + 1}</b><span class="dim">⚔ <span class="pwv">${pw}</span></span></div><div class="slots"></div></div>`);
       const slots = b.querySelector('.slots');
       for (let k = 0; k < S.cfg.party.size; k++) {
         const c = cs[k], sl = h(`<div class="slot ${c ? 'filled' : ''}"></div>`);
@@ -336,34 +345,47 @@
   }
 
   // ── 상점 패널: 뽑기 | 아이템 | 진열대 | 시세 ──
-  const wSummary = (t) => { const tot = Object.values(t.weights).reduce((a, b) => a + b, 0); return Object.keys(t.weights).map((k) => `Lv${k} ${(t.weights[k] / tot * 100).toFixed(t.weights[k] / tot < 0.1 ? 1 : 0)}%`).join(' · '); };
+  const wSummary = (w) => { const tot = Object.values(w).reduce((a, b) => a + b, 0); return Object.keys(w).map((k) => `Lv${k} ${(w[k] / tot * 100).toFixed(w[k] / tot < 0.1 ? 1 : 0)}%`).join(' · '); };
+  const schedHtml = (S) => Array.from({ length: S.cfg.maxRounds }, (_, i) => { const r = i + 1, known = r <= S.round || S.foreseen[r]; return `<span class="sch ${r === S.round ? 'cur' : r < S.round ? 'past' : ''}"><i>R${r}</i>${known ? A[S.schedule[i]].icon : '❔'}</span>`; }).join('');
+  SR.ui_schedHtml = schedHtml;
+  const ITEM_USE = { box: '사용', coupon: '사용', oracle: '사용', magnet: '사용', ticket: '사용' };
+  const ITEM_HINT = { protect: '강화/합성 패널에서 사용', luck: '강화/합성 패널에서 사용', scout: '출정 화면에서 사용', flag: '출정 화면에서 사용', elixir: '카드 선택 후 강화 패널에서 사용' };
   function refreshMarket() {
     const S = G.S, m = $('#market'); if (!m) return;
     const p = S.players[0], tab = G.shopTab, n = S.shop.listings.filter((l) => l.sellerId !== 0).length, cfg = S.cfg;
     let body = '';
     if (tab === 'draw') {
       const left = cfg.draw.limit ? Math.max(0, cfg.draw.limit - p.drawsCycle) : '∞';
-      const head = `<div class="dhead"><span>무료 <b>${p.freeDraws}</b>회 · 이번 사이클 남은 구매 <b>${left}</b></span>${p.items.coupon > 0 || p.couponArmed ? `<button class="btn ${p.couponArmed ? 'gold' : 'gray'} mini-b" id="cpn">🎟️ ${p.couponArmed ? '쿠폰 적용중' : `쿠폰 사용 (${p.items.coupon})`}</button>` : ''}</div>`;
-      body = head + '<div class="drawlist">' + cfg.draw.tiers.map((t, ti) => {
-        const free = ti === 0 && p.freeDraws > 0, pr = free ? 0 : SR.drawPrice(S, p, t.id), can = (free || (p.money >= pr && (!cfg.draw.limit || p.drawsCycle < cfg.draw.limit)));
-        const can5 = !free && p.money >= pr * 5 && (!cfg.draw.limit || p.drawsCycle + 5 <= cfg.draw.limit);
-        return `<div class="trow t${ti}"><div class="ti">${t.icon}</div><div class="tx"><b>${t.name}</b><small>${wSummary(t)}</small></div>
-          <div class="tb"><button class="btn ${can ? 'green' : 'gray'} mini-b" data-d="${t.id}" data-n="1" ${can ? '' : 'disabled'}>${free ? '무료' : '💰' + pr}</button>${free ? `<button class="btn ${p.freeDraws >= 2 ? 'green' : 'gray'} mini-b" data-d="${t.id}" data-n="${Math.min(5, p.freeDraws)}" ${p.freeDraws >= 2 ? '' : 'disabled'}>×${Math.min(5, p.freeDraws)}</button>` : `<button class="btn ${can5 ? 'gold' : 'gray'} mini-b" data-d="${t.id}" data-n="5" ${can5 ? '' : 'disabled'}>×5</button>`}</div></div>`;
-      }).join('') + '</div>';
+      const head = `<div class="dhead"><span>무료 <b>${p.freeDraws}</b>회 · 남은 구매 <b>${left}</b></span>${p.items.coupon > 0 || p.couponArmed ? `<button class="btn ${p.couponArmed ? 'gold' : 'gray'} mini-b" id="cpn">🎟️ ${p.couponArmed ? '쿠폰 적용중' : `쿠폰 사용 (${p.items.coupon})`}</button>` : ''}</div>`;
+      const rows = [];
+      cfg.draw.tiers.forEach((t, ti) => {
+        for (const at of (t.byAttr ? ATTRS : [null])) {
+          const pid = SR.packId(t, at), mod = SR.crowdMod(S, pid), cnt = S.crowd[pid] || 0, w = SR.tierWeights(S, t, at);
+          const free = !!t.byAttr && p.freeDraws > 0, pr = free ? 0 : SR.drawPrice(S, p, t.id), can = free || (p.money >= pr && (!cfg.draw.limit || p.drawsCycle < cfg.draw.limit));
+          const can5 = !free && p.money >= pr * 5 && (!cfg.draw.limit || p.drawsCycle + 5 <= cfg.draw.limit);
+          const f5 = Math.min(5, p.freeDraws), modTxt = `<span class="${mod >= 1.001 ? 'up' : mod <= 0.999 ? 'down' : ''}">상위 ×${mod.toFixed(2)} ${mod >= 1.001 ? '▲' : mod <= 0.999 ? '▼' : ''}</span> · 오늘 ${cnt}회`;
+          const nm = t.byAttr ? `${A[at].icon} ${A[at].name} ${t.name}` : `${t.icon} ${t.name} <span class="dim">(속성 무작위)</span>`;
+          rows.push(`<div class="trow t${ti}"><div class="ti">${t.byAttr ? A[at].icon : t.icon}</div><div class="tx"><b>${nm}</b><small>${wSummary(w)}</small><small>${modTxt}</small></div>
+            <div class="tb"><button class="btn ${can ? 'green' : 'gray'} mini-b" data-d="${t.id}" data-a="${at || ''}" data-n="1" ${can ? '' : 'disabled'}>${free ? '무료' : '💰' + pr}</button>${free ? `<button class="btn ${f5 >= 2 ? 'green' : 'gray'} mini-b" data-d="${t.id}" data-a="${at || ''}" data-n="${f5}" ${f5 >= 2 ? '' : 'disabled'}>×${f5}</button>` : `<button class="btn ${can5 ? 'gold' : 'gray'} mini-b" data-d="${t.id}" data-a="${at || ''}" data-n="5" ${can5 ? '' : 'disabled'}>×5</button>`}</div></div>`);
+        }
+      });
+      body = head + '<div class="drawlist">' + rows.join('') + '</div>';
     } else if (tab === 'item') {
-      body = '<div class="drawlist">' + SR.ITEM_IDS.map((id) => {
-        const it = cfg.items[id], have = p.items[id], sp = Math.max(1, Math.round(it.price * cfg.items.sellRatio)), canB = p.money >= it.price, use = id === 'box' || id === 'coupon';
-        const useOk = id === 'box' ? have > 0 : have > 0 && !p.couponArmed;
-        return `<div class="trow"><div class="ti">${it.icon}</div><div class="tx"><b>${it.name} <span class="own">×${have}</span></b><small>${it.desc}</small></div>
-          <div class="tb"><button class="btn ${canB ? 'green' : 'gray'} mini-b" data-ib="${id}" ${canB ? '' : 'disabled'}>💰${it.price}</button><button class="btn ${have ? 'red' : 'gray'} mini-b" data-is="${id}" ${have ? '' : 'disabled'}>판매 ${sp}</button>${use ? `<button class="btn ${useOk ? 'gold' : 'gray'} mini-b" data-iu="${id}" ${useOk ? '' : 'disabled'}>사용</button>` : ''}</div></div>`;
-      }).join('') + '</div><div class="tip" style="margin-top:3px">🛡️🍀 강화/합성 패널 · 🔭🚩 출정 화면에서 사용</div>';
+      const it = cfg.items, offers = S.itemShop.offers, mine = SR.ITEM_IDS.filter((id) => p.items[id] > 0);
+      body = `<div class="dhead"><span>🛒 오늘의 진열 (${offers.length}종)</span><button class="btn ${S.itemShop.resets > 0 ? 'gold' : 'gray'} mini-b" id="rrl" ${S.itemShop.resets > 0 ? '' : 'disabled'}>🔄 새로고침 ${S.itemShop.resets}/${it.resets}</button></div><div class="drawlist">` + offers.map((id) => {
+        const x = it[id], canB = p.money >= x.price;
+        return `<div class="trow"><div class="ti">${x.icon}</div><div class="tx"><b>${x.name} <span class="own">×${p.items[id]}</span></b><small>${x.desc}</small></div><div class="tb"><button class="btn ${canB ? 'green' : 'gray'} mini-b" data-ib="${id}" ${canB ? '' : 'disabled'}>💰${x.price}</button></div></div>`;
+      }).join('') + `</div><div class="dhead" style="margin-top:6px"><span>🎒 내 아이템 ${mine.length ? '' : '(없음)'}</span></div><div class="drawlist">` + mine.map((id) => {
+        const x = it[id], sp = Math.max(1, Math.round(x.price * it.sellRatio)), useOk = ITEM_USE[id] && !(id === 'coupon' && p.couponArmed) && !(id === 'magnet' && p.magnetArmed);
+        return `<div class="trow"><div class="ti">${x.icon}</div><div class="tx"><b>${x.name} <span class="own">×${p.items[id]}</span></b><small>${ITEM_USE[id] ? x.desc : ITEM_HINT[id]}${id === 'magnet' && p.magnetArmed ? ' · 적용 중' : ''}</small></div><div class="tb"><button class="btn red mini-b" data-is="${id}">판매 ${sp}</button>${ITEM_USE[id] ? `<button class="btn ${useOk ? 'gold' : 'gray'} mini-b" data-iu="${id}" ${useOk ? '' : 'disabled'}>사용</button>` : ''}</div></div>`;
+      }).join('') + '</div>';
     } else if (tab === 'price') {
       let rows = '';
       for (const a of ATTRS) {
         const d = S.market.demand[a], up = d >= 1;
-        rows += `<tr class="${S.market.count[a] ? 'special' : ''}"><td>${A[a].icon} ${A[a].name}</td><td>던전 ${S.market.count[a]}곳</td><td class="${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ×${d}</td>` + [1, 3, 5].map((st) => `<td>${SR.sellPrice(S, { attrs: [a], stack: st })}</td>`).join('') + '</tr>';
+        rows += `<tr class="${S.market.count[a] ? 'special' : ''}"><td>${A[a].icon} ${A[a].name}</td><td>${S.market.count[a] ? '특화' : ''}</td><td class="${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ×${d}</td>` + [1, 3, 5].map((st) => `<td>${SR.sellPrice(S, { attrs: [a], stack: st })}</td>`).join('') + '</tr>';
       }
-      body = `<table><tr><th></th><th>출현</th><th>수요</th><th>Lv1</th><th>Lv3</th><th>Lv5</th></tr>${rows}</table><div class="tip" style="margin-top:4px">이번 라운드 던전에 많이 등장한 속성일수록 수요↑ · 판매가↑. 판 카드는 진열대에 올라가 다른 참가자가 살 수 있어요.</div>`;
+      body = `<table><tr><th></th><th>이번</th><th>수요</th><th>Lv1</th><th>Lv3</th><th>Lv5</th></tr>${rows}</table><div class="dhead" style="margin-top:6px"><span>🗓 속성 특화 일정 (🔮 예언서로 앞날 확인)</span></div><div class="sched">${schedHtml(S)}</div><div class="tip" style="margin-top:4px">특화 던전이 열린 속성은 수요↑ 판매가↑. 물·불·풀은 게임 전체에서 같은 횟수로 특화돼요.</div>`;
     } else {
       const ls = S.shop.listings.slice().sort((a, b) => SR.shopPrice(S, a.card) / a.card.stack - SR.shopPrice(S, b.card) / b.card.stack);
       body = '<div class="shelf">' + (ls.length ? ls.map((l) => {
@@ -375,11 +397,24 @@
     m.innerHTML = `<h3>🛒 상점 <span class="tabs">${tabs.map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</span></h3><div class="mbody">${body}</div>`;
     m.querySelectorAll('.tab').forEach((t) => t.onclick = () => { G.shopTab = t.dataset.t; Snd.play('click'); refreshMarket(); });
     m.querySelectorAll('.lb[data-l]').forEach((b) => b.onclick = () => !G.busy && buyListingFlow(+b.dataset.l, b));
-    m.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => !G.busy && drawFlow(b.dataset.d, +b.dataset.n));
-    m.querySelectorAll('[data-ib]').forEach((b) => b.onclick = () => { if (G.busy) return; const r = SR.buyItem(S, p, b.dataset.ib); if (!r.ok) return Snd.play('bad'); Snd.play('coin'); floatText($('#hMoney'), '-' + r.price, 'bad', 0, 26); afterOp(); });
+    m.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => !G.busy && drawFlow(b.dataset.d, b.dataset.a, +b.dataset.n));
+    m.querySelectorAll('[data-ib]').forEach((b) => b.onclick = () => { if (G.busy) return; const r = SR.buyItem(S, p, b.dataset.ib); if (!r.ok) return Snd.play('bad'); Snd.play('coin'); floatText($('#hMoney'), '-' + r.price, 'bad', 0, 26); floatText(b, cfg.items[b.dataset.ib].icon + ' 구매!', 'good'); afterOp(); });
     m.querySelectorAll('[data-is]').forEach((b) => b.onclick = () => { if (G.busy) return; const r = SR.sellItem(S, p, b.dataset.is); if (!r.ok) return Snd.play('bad'); Snd.play('coin'); floatText($('#hMoney'), '+' + r.price, 'gold', 0, 26); afterOp(); });
-    m.querySelectorAll('[data-iu]').forEach((b) => b.onclick = () => { if (G.busy) return; if (b.dataset.iu === 'box') boxFlow(); else { if (SR.armCoupon(S, p).ok) { Snd.play('good'); G.shopTab = 'draw'; afterOp(); } else Snd.play('bad'); } });
+    m.querySelectorAll('[data-iu]').forEach((b) => b.onclick = () => !G.busy && useItemFlow(b.dataset.iu, b));
+    if ($('#rrl')) $('#rrl').onclick = () => { if (G.busy) return; const r = SR.rerollItemShop(S, p); if (!r.ok) return Snd.play('bad'); Snd.play('flip'); saveGame(); refreshMarket(); const mb = $('#market .mbody'); if (mb) mb.animate([{ opacity: 0.2, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 350 }); };
     if ($('#cpn')) $('#cpn').onclick = () => { if (G.busy || p.couponArmed) return; if (SR.armCoupon(S, p).ok) { Snd.play('good'); afterOp(); } };
+  }
+  async function useItemFlow(id, btn) {
+    const S = G.S, p = S.players[0]; let r;
+    if (id === 'box') return boxFlow();
+    if (id === 'coupon') { r = SR.armCoupon(S, p); if (r.ok) { Snd.play('good'); G.shopTab = 'draw'; afterOp(); } else Snd.play('bad'); return; }
+    if (id === 'magnet') { r = SR.armMagnet(S, p); if (r.ok) { Snd.play('good'); floatText(btn, '🧲 자석 장착!', 'good'); afterOp(); } else Snd.play('bad'); return; }
+    if (id === 'ticket') { r = SR.useTicket(S, p); if (r.ok) { Snd.play('good'); floatText(btn, '🎫 무료 뽑기 +1', 'good'); G.shopTab = 'draw'; afterOp(); } else Snd.play('bad'); return; }
+    if (id === 'oracle') {
+      r = SR.useOracle(S, p); if (!r.ok) return Snd.play('bad'); G.busy = true; Snd.play('whoosh');
+      const b = h(`<div class="mbox"><h2>🔮 점성술 예언</h2><div class="body" style="font-size:18px;line-height:2;text-align:center">${r.rounds.length ? r.rounds.map((x) => `라운드 ${x} → ${A[S.schedule[x - 1]].icon} <b>${A[S.schedule[x - 1]].name} 특화</b>`).join('<br>') : '남은 라운드가 없어요.'}</div><div style="text-align:center"><button class="btn big green" id="oc">확인</button></div></div>`);
+      showModal(b); await waitClick($('#oc')); closeModal(); G.shopTab = 'price'; afterOp();
+    }
   }
   function buyListingFlow(lid, btn) {
     const S = G.S, p = S.players[0], r = SR.buyListing(S, p, lid);
@@ -412,6 +447,7 @@
         bind = 'up';
         html += `<div class="btnrow"><button class="btn green" id="aUp">⬆ 강화 시도</button><button class="btn red" id="aSell" style="font-size:14px">판매 💰${SR.sellPrice(S, c)}</button></div>`;
       } else html += `<div class="hint">${c.attrs.length > 1 ? '혼합 카드는 같은 혼합 카드끼리만 강화돼요.' : '같은 속성 카드가 더 있어야 강화할 수 있어요.'}${c.attrs.length === 1 ? '<br>다른 속성 순수 카드를 하나 더 고르면 ✦ 합성.' : ''}</div><div class="btnrow"><button class="btn red" id="aSell">판매 💰${SR.sellPrice(S, c)}</button></div>`;
+      if (p.items.elixir > 0) html += `<div class="btnrow" style="margin-top:4px"><button class="btn gold mini-b" id="aElx">🧪 성장의 물약 +1레벨 (${p.items.elixir})</button></div>`;
       html += `<div class="btnrow" style="margin-top:4px">${p.parties.map((pt, i) => `<button class="btn gray mini-b pbtn" data-pi="${i}" ${SR.partyOf(p, c.id) === i ? 'disabled' : ''}>파티${i + 1}</button>`).join('')}${SR.partyOf(p, c.id) >= 0 ? '<button class="btn gray mini-b" id="aOut">소속 해제</button>' : ''}</div>`;
     } else {
       const [a, b] = cs, L = a.stack + b.stack, o = SR.withItems(cfg, SR.levelOdds(cfg, L), curOpt(p)), hi = a.stack === b.stack ? '둘 중 하나' : (a.stack > b.stack ? nm(a) : nm(b));
@@ -427,6 +463,7 @@
     const re = () => { Snd.play('click'); refreshHand(); refreshAction(); };
     if ($('#aOut')) $('#aOut').onclick = () => { SR.unassign(S, p, G.sel[0]); Snd.play('click'); saveGame(); updateHud(); refreshAll(); };
     if ($('#aSell')) $('#aSell').onclick = () => !G.busy && sellFlow();
+    if ($('#aElx')) $('#aElx').onclick = () => !G.busy && elixirFlow();
     if ($('#mMinus')) $('#mMinus').onclick = () => { G.matN = Math.max(1, G.matN - 1); re(); };
     if ($('#mPlus')) $('#mPlus').onclick = () => { G.matN++; re(); };
     if ($('#tgP')) $('#tgP').onclick = () => { G.useProtect = !G.useProtect; re(); };
@@ -449,12 +486,12 @@
     }
     btns.innerHTML = '<button class="btn green big" id="pk">카드 받기</button>'; await waitClick($('#pk')); closeModal();
   }
-  async function drawFlow(tierId, count) {
+  async function drawFlow(tierId, attr, count) {
     const S = G.S, p = S.players[0]; G.busy = true; const got = []; let spent = 0;
-    for (let i = 0; i < count; i++) { const r = SR.draw(S, p, tierId); if (!r.ok) break; got.push(r.card); spent += r.price; }
+    for (let i = 0; i < count; i++) { const r = SR.draw(S, p, tierId, attr || undefined); if (!r.ok) break; got.push(r.card); spent += r.price; }
     if (!got.length) { G.busy = false; Snd.play('bad'); return; }
     if (spent) { Snd.play('coin'); floatText($('#hMoney'), '-' + spent, 'bad', 0, 26); }
-    updateHud(); const tt = S.cfg.draw.tiers.find((t) => t.id === tierId); await revealCards(got, `${tt.icon} ${tt.name} ×${got.length}`); afterOp();
+    updateHud(); const tt = S.cfg.draw.tiers.find((t) => t.id === tierId); await revealCards(got, `${attr ? A[attr].icon + ' ' + A[attr].name + ' ' : ''}${tt.icon} ${tt.name} ×${got.length}`); afterOp();
   }
   async function boxFlow() {
     const S = G.S, p = S.players[0]; G.busy = true; const r = SR.useBox(S, p);
@@ -475,6 +512,8 @@
     else if (res.outcome === 'keep') { tEl.classList.add('fx-keep'); floatText(tEl, tag && res.baseOdds.destroy + res.baseOdds.down > 0 ? '부적이 지켜줬어요' : '변화 없음', 'blue'); Snd.play('keep'); }
     else if (res.outcome === 'down') { cs.textContent = res.after; tEl.classList.add('fx-down'); floatText(tEl, `하락 ▼ Lv${res.after}`, 'bad'); Snd.play('bad'); }
     else { tEl.classList.add('fx-destroy'); floatText(tEl, '파괴!', 'bad'); burst(tEl, ['#ef4444', '#f97316', '#111'], 30); Snd.play('boom'); }
+    if (res.bonus === 'extra') { await sleep(350); floatText(tEl, '🌱 성장 보너스 +1레벨!', 'gold', 0, -40); burst(tEl, ['#86efac', '#fff'], 16); Snd.play('good'); }
+    else if (res.bonus === 'saved') { await sleep(350); floatText(tEl, '🌱 성장 보너스: 실패 구제!', 'gold', 0, -40); }
     await sleep(res.outcome === 'destroy' ? 800 : 900);
     G.sel = res.outcome === 'destroy' ? [] : [tid]; G.matN = 1; afterOp();
   }
@@ -493,10 +532,16 @@
       else Snd.play('keep');
       await sleep(800);
     }
-    const msg = { success: `✦ 합성 성공! Lv${res.level}`, keep: '합성 실패 (피해 없음)', down: '합성 실패 — 높은 쪽 하락', destroy: '합성 실패 — 높은 쪽 파괴!' }[res.outcome];
-    floatText($('#action'), msg, res.outcome === 'success' ? 'good' : res.outcome === 'keep' ? 'blue' : 'bad', 0, 40);
+    const msg = { success: `✦ 합성 성공! Lv${res.level + (res.bonus === 'extra' ? 1 : 0)}`, keep: '합성 실패 (피해 없음)', down: '합성 실패 — 높은 쪽 하락', destroy: '합성 실패 — 높은 쪽 파괴!' }[res.outcome];
+    floatText($('#action'), msg + (res.bonus === 'extra' ? ' 🌱+1' : res.bonus === 'saved' ? ' 🌱구제' : ''), res.outcome === 'success' ? 'good' : res.outcome === 'keep' ? 'blue' : 'bad', 0, 40);
     if (res.hybrid) G.newIds.add(res.hybrid.id);
     G.sel = res.hybrid ? [res.hybrid.id] : []; if (res.outcome === 'destroy') G.sel = []; G.matN = 1; afterOp();
+  }
+  async function elixirFlow() {
+    const S = G.S, p = S.players[0]; G.busy = true; const id = G.sel[0], e = cardById(id), r = SR.useElixir(S, p, id);
+    if (!r.ok) { G.busy = false; Snd.play('bad'); return; }
+    if (e) { e.querySelector('.cs').textContent = r.card.stack; e.classList.add('fx-success'); floatText(e, `🧪 Lv${r.before}→${r.card.stack}`, 'good'); burst(e, ['#86efac', '#fff', '#fde047'], 22); }
+    Snd.play('good'); await sleep(900); afterOp();
   }
   async function sellFlow() {
     const S = G.S, p = S.players[0]; G.busy = true;

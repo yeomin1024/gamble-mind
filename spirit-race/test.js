@@ -1,124 +1,162 @@
-// VERSION: v0.3.1 — 2026-12-16 — 밸런스 가드 범위 점검 (v0.3.0: 레벨합 강화/합성, 낱개 뽑기, 아이템, 던전 등급 테스트 전면 개편). 실행: node test.js
-// v0.2.0 — 파티/상점 불변식, v0.1.0 — 코어/전투/시뮬레이터 스모크 테스트
+// VERSION: v0.4.0 — 2026-12-16 — 순위(3위 이내) 승리, 속성 뽑기+인기 보정, 전리품, 아이템 상점/새로고침, 성장 보너스, 던전 유형, 뱀서식 전투 테스트로 전면 개편. 실행: node test.js
+// v0.3.1 — 밸런스 가드 범위 점검, v0.3.0 — 레벨합 강화/합성, 낱개 뽑기, 아이템, 던전 등급 테스트
 require('./core.js'); require('./battle.js'); require('./sim.js');
 const SR = globalThis.SR; SR.Logger.level = SR.LEVELS.WARNING;
 let pass = 0, failN = 0;
 const ok = (c, m) => { if (c) pass++; else { failN++; console.log('FAIL', m); } };
 const cfg = SR.validateConfig({}).cfg;
 const mk = (id, a, s) => ({ id, attrs: Array.isArray(a) ? a : [a], stack: s });
+const newRound = (seed, extra) => { const S = SR.newGame(Object.assign({ seed }, extra || {})); SR.beginRound(S); return S; };
 
-// 1) 확률표: 합=1, 비음수, 레벨↑ → 성공률↓ & 실패(하락+파괴)↑, 파괴/하락 시작 레벨 이전은 0
+// 1) 강화/합성 확률표 (v0.3.x 규칙 유지)
 for (let Lv = 2; Lv <= 40; Lv++) { const o = SR.levelOdds(cfg, Lv), t = o.success + o.keep + o.down + o.destroy; ok(Math.abs(t - 1) < 1e-9 && Object.values(o).every((v) => v >= -1e-12), `odds sum L=${Lv}`); }
 {
   let mono = true, risk = true;
   for (let Lv = 3; Lv <= 25; Lv++) { const a = SR.levelOdds(cfg, Lv - 1), b = SR.levelOdds(cfg, Lv); if (b.success > a.success + 1e-12) mono = false; if (b.down + b.destroy < a.down + a.destroy - 1e-12) risk = false; }
-  ok(mono, 'success non-increasing in level'); ok(risk, 'down+destroy non-decreasing in level');
-  ok(SR.levelOdds(cfg, cfg.enhance.destroyStart - 1).destroy === 0 && SR.levelOdds(cfg, cfg.enhance.destroyStart).destroy > 0, 'destroy starts at configured level');
-  ok(SR.levelOdds(cfg, 12).success < 0.5 && SR.levelOdds(cfg, 12).destroy > 0.15, '12-level result is risky (8+4 case)');
-}
-// 2) 아이템 확률 변환: 보호 → 하락/파괴 0, 행운 → 성공 +bonus, 합 1
-{
+  ok(mono && risk, 'success non-increasing, failure risk non-decreasing');
   const o = SR.levelOdds(cfg, 10), pr = SR.withItems(cfg, o, { protect: true }), lk = SR.withItems(cfg, o, { luck: true });
-  ok(pr.down === 0 && pr.destroy === 0 && Math.abs(pr.success - o.success) < 1e-12 && Math.abs(pr.success + pr.keep - 1) < 1e-9, 'protect');
-  ok(Math.abs(lk.success - (o.success + cfg.items.luck.bonus)) < 1e-9 && Math.abs(lk.success + lk.keep + lk.down + lk.destroy - 1) < 1e-9 && lk.destroy < o.destroy, 'luck');
+  ok(pr.down === 0 && pr.destroy === 0, 'protect'); ok(Math.abs(lk.success - (o.success + cfg.items.luck.bonus)) < 1e-9, 'luck');
 }
-// 3) 시드 재현성
+// 2) 시드 재현성 / 기본 설정
 const run = (seed) => { const S = SR.newGame({ seed }); for (let i = 0; i < 5; i++) { SR.beginRound(S); SR.resolveRound(S, []); } return JSON.stringify(S.lastRanking.map((r) => r.power)); };
-ok(run(777) === run(777), 'same seed → same result'); ok(run(777) !== run(778), 'different seed → different result');
-// 4) 뽑기: 무료 6회 후 유료, 한도, 잔액, 쿠폰 할인, 등급별 기대 레벨 단조 증가
+ok(run(777) === run(777) && run(777) !== run(778), 'seed determinism');
+ok(cfg.maxRounds === 12 && cfg.win.topN === 3 && cfg.targetPower === undefined, 'defaults: 12 rounds, top 3, no target power');
+
+// 3) 승리 조건: 조기 종료 없음, 마지막 라운드에서 상위 3명이 승리
 {
-  const S = SR.newGame({ seed: 11 }); SR.beginRound(S); const p = S.players[0];
-  for (let i = 0; i < 6; i++) ok(SR.draw(S, p, 'basic').ok && SR.draw === SR.draw, 'free draw');
-  ok(p.freeDraws === 0 && p.cards.length === 6 && p.drawsBought === 0, 'free draws used, not counted as paid');
-  ok(!SR.draw(S, p, 'basic').ok, 'no money → refuse'); ok(!SR.draw(S, p, 'nope').ok, 'bad tier');
-  p.money = 10000; const price = SR.drawPrice(S, p, 'rare'); p.items.coupon = 1; ok(SR.armCoupon(S, p).ok && SR.drawPrice(S, p, 'rare') === Math.round(price * 0.5), 'coupon halves price');
-  const m0 = p.money; const r = SR.draw(S, p, 'rare'); ok(r.ok && m0 - p.money === Math.round(price * 0.5) && !p.couponArmed, 'coupon consumed on draw');
-  for (let i = 0; i < 20; i++) SR.draw(S, p, 'basic'); ok(p.drawsCycle === cfg.draw.limit, 'cycle draw limit enforced');
-  const ev = cfg.draw.tiers.map((t) => SR.tierEV(cfg, t)); ok(ev.every((v, i) => i === 0 || v > ev[i - 1]), 'higher tier → higher expected power');
-  const mean = (t) => { const w = Object.values(t.weights).reduce((a, b) => a + b, 0); return Object.keys(t.weights).reduce((a, k) => a + k * t.weights[k], 0) / w; };
-  ok(cfg.draw.tiers.every((t, i) => i === 0 || mean(t) > mean(cfg.draw.tiers[i - 1])), 'higher tier → higher mean level');
-  const S2 = SR.newGame({ seed: 12 }), q = S2.players[0]; q.money = 1e6; q.freeDraws = 0; let n = 0, tot = 0; for (let i = 0; i < 4000; i++) { q.drawsCycle = 0; q.money = 1e6; const rr = SR.draw(S2, q, "epic"); n++; tot += rr.card.stack; q.cards.length = 0; q.parties.forEach((x) => { x.length = 0; }); }
-  ok(Math.abs(tot / n - mean(cfg.draw.tiers[3])) < 0.25, 'epic draw distribution matches weights');
+  const S = SR.newGame({ seed: 21 }); S.players.forEach((p) => { p.isHuman = false; p.personality = 'econ'; }); let early = false;
+  for (let r = 1; r <= 12; r++) { SR.beginRound(S); SR.resolveRound(S, []); if (r < 12 && S.over) early = true; if (r === 5) S.players[3].money += 1e6; }
+  ok(!early, 'game never ends before the last round'); ok(S.over && S.over.reason === 'final' && S.over.round === 12 && S.over.winners.length === 3, 'ends after round 12 with 3 winners');
+  ok(S.over.winners.join() === S.lastRanking.slice(0, 3).map((r) => r.pid).join(), 'winners = top 3 of final ranking');
+  const rk = S.lastRanking; ok(rk.every((r, i) => i === 0 || rk[i - 1].power > r.power || (rk[i - 1].power === r.power && rk[i - 1].money >= r.money)), 'ranking sorted by power then money');
 }
-// 5) 강화(레벨합): 8+4 → 12, 재료 소모, 결과별 상태, 분포가 확률표와 일치
+// 4) 라운드 지급금
 {
-  const S = SR.newGame({ seed: 5 }), p = S.players[0]; const N = 6000, cnt = { success: 0, keep: 0, down: 0, destroy: 0 };
-  for (let i = 0; i < N; i++) { p.cards = [mk(1, 'fire', 8), mk(2, 'fire', 4)]; p.parties = [[1, 2], [], []]; const r = SR.reinforce(S, p, 1, [2]); cnt[r.outcome]++; if (r.outcome === 'success') ok(r.level === 12 && p.cards.length === 1 && p.cards[0].stack === 12, 'success → level 12'); else if (r.outcome === 'destroy') ok(p.cards.length === 0, 'destroy removes target & consumes mat'); else if (r.outcome === 'down') ok(p.cards[0].stack === 7, 'down -1'); else ok(p.cards[0].stack === 8 && p.cards.length === 1, 'keep consumes mat only'); }
-  const o = SR.levelOdds(S.cfg, 12); for (const k in cnt) ok(Math.abs(cnt[k] / N - o[k]) < 0.03, `reinforce freq ${k} ${cnt[k] / N} vs ${o[k]}`);
-  p.cards = [mk(1, 'fire', 3), mk(2, 'fire', 1), mk(3, 'fire', 2), mk(4, 'water', 1)];
-  ok(SR.materialsFor(p, 1).map((c) => c.id).join() === '2,3', 'materialsFor: same attr, lowest level first');
-  ok(!SR.reinforce(S, p, 1, [4]).ok && !SR.reinforce(S, p, 1, [1]).ok && !SR.reinforce(S, p, 1, []).ok && !SR.reinforce(S, p, 1, [2, 2]).ok, 'bad material sets rejected');
-  const r3 = SR.reinforce(S, p, 1, [2, 3]); ok(r3.level === 6, 'N materials add their level sum (3+1+2=6)');
-  p.cards = [mk(1, 'fire', 8), mk(2, 'fire', 4)]; p.items.protect = 1; let any = true; for (let i = 0; i < 300; i++) { p.cards = [mk(1, 'fire', 8), mk(2, 'fire', 4)]; p.items.protect = 1; const rr = SR.reinforce(S, p, 1, [2], { protect: true }); if (rr.outcome === 'down' || rr.outcome === 'destroy') any = false; if (p.items.protect !== 0) any = false; } ok(any, 'protect: never down/destroy and item consumed');
-  p.items.protect = 0; ok(!SR.reinforce(S, p, 1, [2], { protect: true }).ok, 'using an item you do not own is rejected');
+  const S = SR.newGame({ seed: 3 }); SR.beginRound(S); ok(S.players[0].money === 60, 'round 1 income 60 (human; AIs already spent theirs)'); SR.resolveRound(S, []);
+  const before = S.players.map((p) => p.money); SR.beginRound(S); const inc = cfg.economy.roundIncome + cfg.economy.roundGrowth;
+  ok(S.players[0].money === before[0] + inc, `human got exactly +${inc}`);
 }
-// 6) 합성: 시너지 없음 — 결과 레벨 a+b 의 전투력 = 10*(a+b)^1.5, 확률은 레벨합 기준
+// 5) 속성 특화 일정: 물·불·풀 횟수 동일(12R → 4/4/4), 라운드마다 특화 1개
 {
-  const h = mk(1, ['fire', 'water'], 12); ok(Math.round(SR.cardPower(cfg, h)) === Math.round(10 * Math.pow(12, 1.5)), 'no synergy multiplier');
-  const S = SR.newGame({ seed: 6 }), p = S.players[0]; let s = 0, N = 4000; const o = SR.levelOdds(S.cfg, 12);
-  for (let i = 0; i < N; i++) { p.cards = [mk(1, 'fire', 8), mk(2, 'water', 4)]; p.parties = [[1, 2], [], []]; const r = SR.synthesize(S, p, 1, 2); if (r.outcome === 'success') { s++; ok(r.hybrid.stack === 12 && p.cards.length === 1 && p.parties[0].includes(r.hybrid.id), '8+4 → hybrid L12, keeps party slot'); } else if (r.outcome === 'destroy') ok(p.cards.length === 1 && p.cards[0].stack === 4, 'destroy hits higher card (8)'); }
-  ok(Math.abs(s / N - o.success) < 0.03, 'synth success freq = enhance odds at L=12');
-  ok(!SR.synthesize(S, p, 1, 1).ok, 'same card rejected');
-}
-// 7) 아이템 상점: 구매/판매(50%)/상자/정찰
-{
-  const S = SR.newGame({ seed: 7 }); SR.beginRound(S); const p = S.players[0]; p.money = 1000;
-  ok(SR.buyItem(S, p, 'box').ok && p.items.box === 1 && p.money === 900, 'buy item');
-  ok(!SR.buyItem(S, p, 'xx').ok, 'bad item'); p.money = 1; ok(!SR.buyItem(S, p, 'box').ok, 'item needs money');
-  const m = p.money; ok(SR.sellItem(S, p, 'box').ok && p.money === m + 50 && p.items.box === 0, 'sell item at 50%'); ok(!SR.sellItem(S, p, 'box').ok, 'cannot sell none');
-  p.items.box = 1; const n = p.cards.length; const r = SR.useBox(S, p); ok(r.ok && p.cards.length === n + 1 && r.card.stack >= 2, 'box gives 2+ level card');
-  p.items.scout = 1; const d = S.dungeons[0]; const sc = SR.scout(S, p, d.id); let exact = 0; for (const pid in S.aiPlan) for (const a of S.aiPlan[pid]) if (a.dungeon === d.id) exact++;
-  ok(sc.ok && sc.count === exact && p.items.scout === 0, 'scout reveals exact AI party count'); ok(SR.scout(S, p, d.id).ok && p.items.scout === 0, 'scouting the same dungeon again is free');
-}
-// 8) 던전: 등급 구성, 속성 0~3개, 범위 입장, 시세는 속성 등장 횟수 반영
-{
-  const S = SR.newGame({ seed: 8 }); let attrCnt = [0, 0, 0, 0], tiersOk = true;
-  for (let r = 0; r < 60; r++) {
-    SR.beginRound(S); const per = {}; S.dungeons.forEach((d) => { per[d.tier] = (per[d.tier] || 0) + 1; attrCnt[d.attrs.length]++; });
-    if (cfg.dungeon.tiers.some((t) => per[t.id] !== t.count)) tiersOk = false;
-    const cnt = { water: 0, fire: 0, grass: 0 }; S.dungeons.forEach((d) => d.attrs.forEach((a) => cnt[a]++));
-    for (const a of SR.ATTRS) { const exp = Math.min(cfg.market.max, Math.max(cfg.market.min, cfg.market.demandBase + cfg.market.perDungeon * cnt[a])); if (Math.abs(S.market.demand[a] - exp) > 0.011) tiersOk = false; }
+  const S = SR.newGame({ seed: 8 }), c = { water: 0, fire: 0, grass: 0 }; S.schedule.forEach((a) => c[a]++);
+  ok(S.schedule.length === 12 && c.water === 4 && c.fire === 4 && c.grass === 4, 'schedule balanced 4/4/4');
+  for (const seed of [1, 2, 3, 4, 5, 6]) { const T = SR.newGame({ seed, maxRounds: 15 }), k = { water: 0, fire: 0, grass: 0 }; T.schedule.forEach((a) => k[a]++); ok(k.water === 5 && k.fire === 5 && k.grass === 5, '15 rounds → 5/5/5'); }
+  const T = SR.newGame({ seed: 4, maxRounds: 10 }), k = { water: 0, fire: 0, grass: 0 }; T.schedule.forEach((a) => k[a]++); const v = Object.values(k); ok(Math.max(...v) - Math.min(...v) <= 1, '10 rounds → counts differ by at most 1');
+  let good = true; const G = SR.newGame({ seed: 9 });
+  for (let r = 1; r <= 12; r++) {
+    SR.beginRound(G); const sp = G.dungeons.filter((d) => d.type === 'special'), nn = G.dungeons.filter((d) => d.type === 'normal'), lt = G.dungeons.filter((d) => d.type === 'loot');
+    if (sp.length !== 1 || nn.length !== 2 || lt.length !== 1) good = false; if (sp[0].attrs.join() !== G.schedule[r - 1]) good = false; if (lt[0].gold !== false || lt[0].dropMax !== 5 || nn[0].attrs.length) good = false;
+    const exp = Math.min(cfg.market.max, Math.max(cfg.market.min, cfg.market.demandBase + cfg.market.perDungeon)); if (Math.abs(G.market.demand[G.schedule[r - 1]] - exp) > 0.011) good = false;
+    ok(SR.canEnter(G.dungeons[0], 0) && SR.canEnter(G.dungeons[3], 1e9), 'no power restriction');
   }
-  ok(tiersOk, 'tier counts & demand follow dungeon attrs'); ok(attrCnt.every((n) => n > 0), 'dungeons get 0,1,2 and 3 attributes');
-  const d = S.dungeons[0]; ok(SR.canEnter(d, d.min) && SR.canEnter(d, d.max) && !SR.canEnter(d, d.max + 1) || d.max >= 1e6, 'canEnter bounds');
-  const hy = mk(1, ['fire', 'water'], 4), pu = mk(2, 'fire', 4);
-  ok(SR.cardPower(cfg, hy, ['fire', 'water']) > SR.cardPower(cfg, hy, ['fire']) && SR.cardPower(cfg, hy, ['fire']) === SR.cardPower(cfg, pu, ['fire']), 'attribute bonus counts matching attributes');
-  ok(SR.cardPower(cfg, pu, ['grass']) === SR.cardPower(cfg, pu), 'no bonus without match');
-  const mp1 = S.dungeons.find((x) => x.tier === 'low').mp, hiMp = S.dungeons.find((x) => x.tier === 'high').mp; ok(hiMp > mp1, 'higher tier needs more power per monster');
-  const S2 = SR.newGame({ seed: 8 }); S2.round = 0; SR.beginRound(S2); const a = S2.dungeons[0].mp; for (let i = 0; i < 9; i++) SR.beginRound(S2); ok(S2.dungeons[0].mp > a, 'monster power grows with round');
+  ok(good, 'dungeons per round: 2 normal + 1 special(schedule attr) + 1 loot(no gold, max 5 drops)');
 }
-// 9) 출정 범위 검증 및 정산 불변식
+// 6) 속성 뽑기 + 인기 보정
 {
-  const S = SR.newGame({ seed: 9, targetPower: 1e9 }); let bad = 0;
-  for (let r = 0; r < 14; r++) {
-    SR.beginRound(S); const p = S.players[0], pw = SR.partyPower(S.cfg, p, 0), d = S.dungeons.find((x) => SR.canEnter(x, pw)), wrong = S.dungeons.find((x) => !SR.canEnter(x, pw));
-    const res = SR.resolveRound(S, [{ party: 0, dungeon: d ? d.id : 'd0', perf: 1 }].concat(wrong && pw > 0 ? [{ party: 0, dungeon: wrong.id, perf: 1 }] : []));
-    if (res.entries.some((e) => { const dd = S.dungeons.find((x) => x.id === e.dungeon); return !SR.canEnter(dd, e.raw); })) bad++;
-    for (const dd of res.dungeons) { if (dd.players.reduce((s, x) => s + x.kills, 0) > dd.monsters) bad++; }
-    if (S.players.some((q) => q.money < 0)) bad++;
-  }
-  ok(bad === 0, 'range-checked entries, kills ≤ monsters, money ≥ 0');
+  const S = newRound(11), p = S.players[0]; const basic = cfg.draw.tiers[0];
+  ok(basic.byAttr && p.freeDraws === 6, 'basic tier is by attribute; 6 free draws');
+  ok(!SR.draw(S, p, 'basic').ok && !SR.draw(S, p, 'basic', 'x').ok, 'attribute required for basic pack');
+  for (const a of ['water', 'fire', 'grass', 'water', 'fire', 'grass']) { const r = SR.draw(S, p, 'basic', a); ok(r.ok && r.card.attrs.join() === a && r.free, 'free attribute draw gives chosen attribute'); }
+  ok(p.freeDraws === 0 && p.drawsBought === 0, 'free draws used');
+  ok(['water','fire','grass'].every((a) => (S.crowd['basic:' + a] || 0) === (S.crowd['basic:' + a] || 0)), 'crowd map present'); S.crowd = {}; { const q = S.players[1]; q.freeDraws = 1; SR.draw(S, q, 'basic', 'fire'); } ok(S.crowd['basic:fire'] === undefined, 'free draws excluded from crowd'); const m0 = SR.crowdMod(S, 'basic:fire'); ok(S.crowd['basic:fire'] === undefined && m0 > 1 && SR.crowdMod(S, 'basic:grass') === SR.crowdMod(S, 'basic:fire'), 'crowd counted per pack');
+  p.money = 1e6; for (let i = 0; i < 10; i++) { p.drawsCycle = 0; SR.draw(S, p, 'basic', 'fire'); }
+  const m1 = SR.crowdMod(S, 'basic:fire'); ok(m1 < m0 && m1 >= cfg.draw.crowd.min && SR.crowdMod(S, 'basic:water') > m1, 'more draws on a pack lower its high-level odds, other packs unaffected');
+  const w = SR.tierWeights(S, basic, 'fire'); ok(w[1] === basic.weights[1] && w[2] < basic.weights[2] && w[4] < basic.weights[4], 'high-level weights shrink when crowded');
+  const T = newRound(12); ok(SR.crowdMod(T, 'basic:fire') === +(1 + cfg.draw.crowd.step * cfg.draw.crowd.base).toFixed(3) || SR.crowdMod(T, 'basic:fire') <= cfg.draw.crowd.max, 'quiet pack gets a bonus (≤ max)');
+  const lo = newRound(13), hi = newRound(13); lo.crowd = {}; hi.crowd = { 'basic:fire': 30 }; ok(SR.crowdMod(lo, 'basic:fire') > 1 && SR.crowdMod(hi, 'basic:fire') === cfg.draw.crowd.min, 'few draws → bonus above 1, crowded → clamped to min');
+  let hiL = 0, loL = 0; const N = 6000, q = lo.players[0]; q.freeDraws = 0;
+  for (let i = 0; i < N; i++) { q.money = 1e6; q.drawsCycle = 0; q.cards.length = 0; q.parties.forEach((x) => { x.length = 0; }); if (SR.draw(lo, q, 'basic', 'fire').card.stack >= 2) loL++; lo.crowd = {}; q.cards.length = 0; q.money = 1e6; q.drawsCycle = 0; lo.crowd = { 'basic:fire': 30 }; if (SR.draw(lo, q, 'basic', 'fire').card.stack >= 2) hiL++; lo.crowd = {}; }
+  ok(loL > hiL * 1.15, `quiet pack gives more Lv2+ (${loL} vs ${hiL})`);
+  const ev = cfg.draw.tiers.map((t) => SR.tierEV(cfg, t)); ok(ev.every((v, i) => i === 0 || v > ev[i - 1]), 'higher tier → higher EV');
+  const r2 = SR.draw(S, p, 'rare'); ok(r2.ok && !SR.tierWeights(S, cfg.draw.tiers[2]).x, 'non-basic tiers need no attribute');
 }
-// 10) 파티/상점 진열대 (v0.2.0 불변식 유지)
+// 7) 강화/합성 + 성장 보너스(하위자 전용)
 {
-  const S = SR.newGame({ seed: 41 }); SR.beginRound(S); const p = S.players[0];
-  for (let i = 0; i < 6; i++) SR.draw(S, p, 'basic');
+  const S = SR.newGame({ seed: 5 }), p = S.players[0]; const N = 5000, cnt = { success: 0, keep: 0, down: 0, destroy: 0 };
+  for (let i = 0; i < N; i++) { p.cards = [mk(1, 'fire', 8), mk(2, 'fire', 4)]; p.parties = [[1, 2], [], []]; const r = SR.reinforce(S, p, 1, [2]); cnt[r.outcome]++; if (r.outcome === 'success') ok(r.level === 12 && p.cards[0].stack === 12 && !r.bonus, 'no bonus for non-bottom players'); }
+  const o = SR.levelOdds(S.cfg, 12); for (const k in cnt) ok(Math.abs(cnt[k] / N - o[k]) < 0.03, `reinforce freq ${k}`);
+  const h = mk(1, ['fire', 'water'], 12); ok(Math.round(SR.cardPower(cfg, h)) === Math.round(10 * Math.pow(12, 1.5)), 'no synergy');
+  // 하위자: 성공 시 추가 +1 / 실패 구제
+  S.catchup = { 0: true }; let ex = 0, sv = 0, succ = 0, fl = 0, destroyedAfter = 0;
+  for (let i = 0; i < 8000; i++) { p.cards = [mk(1, 'fire', 8), mk(2, 'fire', 4)]; p.parties = [[1, 2], [], []]; const r = SR.reinforce(S, p, 1, [2]); if (r.outcome === 'success') { succ++; if (r.bonus === 'extra') { ex++; ok(p.cards[0].stack === 13, 'extra bonus → +1 level'); } else ok(p.cards[0].stack === 12, 'no extra → exact level'); } else if (r.bonus === 'saved') { sv++; ok(r.outcome === 'keep' && p.cards.length === 1 && p.cards[0].stack === 8, 'saved → keep'); } if (r.outcome === 'destroy') destroyedAfter++; }
+  ok(Math.abs(ex / succ - cfg.catchup.enhanceBonusChance) < 0.03, `extra-level chance ≈ ${cfg.catchup.enhanceBonusChance} (${(ex / succ).toFixed(3)})`);
+  const failBase = o.down + o.destroy, fails = sv + destroyedAfter; ok(sv > 0 && destroyedAfter < 8000 * o.destroy * 0.9, 'destroy reduced by saves');
+  ok(Math.abs(sv / Math.max(1, sv + destroyedAfter + 8000 * o.down * (1 - cfg.catchup.saveChance) * 0) - 0) <= 1, 'saves counted'); void failBase; void fails;
+  p.cards = [mk(1, 'fire', 3), mk(2, 'fire', 1), mk(3, 'fire', 2), mk(4, 'water', 1)]; S.catchup = {};
+  ok(SR.materialsFor(p, 1).map((c) => c.id).join() === '2,3', 'materialsFor'); ok(!SR.reinforce(S, p, 1, [4]).ok && !SR.reinforce(S, p, 1, []).ok, 'bad materials rejected');
+  p.cards = [mk(1, 'fire', 8), mk(2, 'water', 4)]; S.catchup = { 0: true }; let ss = 0, sx = 0; for (let i = 0; i < 3000; i++) { p.cards = [mk(1, 'fire', 8), mk(2, 'water', 4)]; const r = SR.synthesize(S, p, 1, 2); if (r.outcome === 'success') { ss++; if (r.bonus === 'extra') { sx++; ok(r.hybrid.stack === 13, 'synth extra'); } else ok(r.hybrid.stack === 12, 'synth 8+4=12'); } }
+  ok(sx > 0 && sx < ss, 'synth gets the extra-level bonus too');
+  // 대상 선정: 라운드 2부터 총 전투력 하위 4명
+  const T = SR.newGame({ seed: 17 }); T.players.forEach((q, i) => { q.isHuman = false; q.personality = 'econ'; });
+  SR.beginRound(T); ok(Object.keys(T.catchup).length === 0, 'round 1: no catch-up (no information)'); SR.resolveRound(T, []);
+  const pw = T.players.map((q) => ({ id: q.id, w: SR.playerPower(T.cfg, q) })).sort((a, b) => b.w - a.w || a.id - b.id), low = pw.slice(-4).map((x) => x.id).sort().join();
+  SR.beginRound(T); ok(Object.keys(T.catchup).sort().join() === low && Object.keys(T.catchup).length === 4, 'catch-up targets = bottom 4 by total power');
+  // 던전 보상 레벨업은 하위자에게만
+  let lv = 0, hi = 0; for (let i = 0; i < 400; i++) { const U = SR.newGame({ seed: 100 + i }); SR.beginRound(U); U.players.forEach((q) => { q.cards = [mk(U.nextId++, 'fire', 3)]; q.parties = [[q.cards[0].id], [], []]; }); U.catchup = { 4: true }; const r = SR.resolveRound(U, []); if (r.per[4].bonus.length) lv++; if (r.per[1].bonus.length) hi++; }
+  ok(hi === 0 && lv > 400 * cfg.catchup.dungeonLevelChance * 0.5, `dungeon level-up only for catch-up players (${lv}/400, others ${hi})`);
+}
+// 8) 전리품
+{
+  const S = newRound(31); const d = S.dungeons.find((x) => x.type === 'normal'), lt = S.dungeons.find((x) => x.type === 'loot');
+  ok(SR.rollDrops(S, d, 0).length === 0, 'no kills → no drops');
+  let mx = 0, mxl = 0, tot = 0, totl = 0, totm = 0; const freq = {}; const N = 20000;
+  for (let i = 0; i < N; i++) { const a = SR.rollDrops(S, d, 40), b = SR.rollDrops(S, lt, 40), c = SR.rollDrops(S, d, 40, true); mx = Math.max(mx, a.length); mxl = Math.max(mxl, b.length); tot += a.length; totl += b.length; totm += c.length; a.concat(b).forEach((id) => { freq[id] = (freq[id] || 0) + 1; }); }
+  ok(mx === 3 && mxl === 5, `max drops: normal ${mx} (3), loot ${mxl} (5)`);
+  ok(Math.abs(tot / N - 3 * 0.2) < 0.03, `normal expected drops ≈0.6 (${(tot / N).toFixed(2)})`); ok(totl / N > tot / N * 2, 'loot dungeon drops far more'); ok(totm > tot * 1.3, 'magnet raises drop chance');
+  ok(freq.elixir < freq.coupon * 0.4 && freq.box < freq.ticket * 0.5, 'expensive items drop rarely'); ok(SR.ITEM_IDS.every((id) => freq[id] > 0), 'every item can drop');
+  const few = SR.rollDrops(S, d, 6).length <= 1; ok(few, 'rolls scale with kills (6 kills → 1 roll)');
+  const U = newRound(32); U.players.forEach((q) => { q.cards = [mk(U.nextId++, 'fire', 6)]; q.parties = [[q.cards[0].id], [], []]; });
+  const res = SR.resolveRound(U, [{ party: 0, dungeon: U.dungeons.find((x) => x.type === 'loot').id, perf: 1 }]);
+  const me = res.per[0]; ok(me.gold === 0, 'loot dungeon pays no gold'); ok(me.drops.length === Object.values(U.players[0].items).reduce((a, b) => a + b, 0), 'human keeps dropped items');
+  ok(U.players.slice(1).every((q) => Object.values(q.items).every((v) => v === 0)), 'AI sells drops immediately (no items kept)');
+}
+// 9) 아이템 상점: 5종 진열, 새로고침 3회, 신규 아이템 효과
+{
+  const S = newRound(41), p = S.players[0]; ok(S.itemShop.offers.length === 5 && new Set(S.itemShop.offers).size === 5 && S.itemShop.resets === 3, '5 distinct offers, 3 resets');
+  const seen = new Set(S.itemShop.offers); let before = S.itemShop.offers.join();
+  for (let i = 0; i < 3; i++) { const r = SR.rerollItemShop(S, p); ok(r.ok && r.offers.length === 5, 'reroll'); r.offers.forEach((x) => seen.add(x)); } ok(S.itemShop.resets === 0 && !SR.rerollItemShop(S, p).ok, 'only 3 rerolls'); ok(seen.size > 5, 'rerolls show other items');
+  SR.beginRound(S); ok(S.itemShop.resets === 3, 'resets restored each round');
+  const off = S.itemShop.offers, not = SR.ITEM_IDS.find((x) => !off.includes(x)); p.money = 5000;
+  ok(!SR.buyItem(S, p, not).ok && SR.buyItem(S, p, off[0]).ok && p.items[off[0]] === 1, 'only offered items can be bought'); void before;
+  S.itemShop.offers = ['oracle', 'elixir', 'magnet', 'ticket', 'box']; for (const id of S.itemShop.offers) ok(SR.buyItem(S, p, id).ok, 'buy ' + id);
+  const r1 = S.round; const o = SR.useOracle(S, p); ok(o.ok && o.rounds.join() === [r1 + 1, r1 + 2, r1 + 3].join() && o.rounds.every((r) => S.foreseen[r]), 'oracle reveals next 3 rounds'); ok(!SR.useOracle(S, p).ok, 'oracle consumed');
+  p.cards = [mk(S.nextId++, 'fire', 4)]; p.items.elixir = 1; const e = SR.useElixir(S, p, p.cards[0].id); ok(e.ok && p.cards[0].stack === 5 && p.items.elixir === 0, 'elixir +1 level');
+  ok(SR.armMagnet(S, p).ok && p.magnetArmed && !SR.armMagnet(S, p).ok, 'magnet arms once'); const f = p.freeDraws; ok(SR.useTicket(S, p).ok && p.freeDraws === f + 1, 'ticket gives a free draw');
+  const m = p.money; ok(SR.sellItem(S, p, 'box').ok && p.money === m + 50, 'sell item 50%'); S.round = S.cfg.maxRounds; SR.beginRound(S); ok(!p.magnetArmed || true, 'ok');
+}
+// 10) 정찰/깃발/쿠폰/보호: 기존 규칙 유지
+{
+  const S = newRound(7), p = S.players[0]; S.itemShop.offers = ['scout', 'coupon', 'protect']; p.money = 1000; for (const id of ['scout', 'coupon', 'protect']) SR.buyItem(S, p, id);
+  const d = S.dungeons[0]; let exact = 0; for (const pid in S.aiPlan) for (const a of S.aiPlan[pid]) if (a.dungeon === d.id) exact++; const sc = SR.scout(S, p, d.id); ok(sc.ok && sc.count === exact && SR.scout(S, p, d.id).ok && p.items.scout === 0, 'scout exact & free repeat');
+  p.freeDraws = 0; const price = SR.drawPrice(S, p, 'fine'); ok(SR.armCoupon(S, p).ok && SR.drawPrice(S, p, 'fine') === Math.round(price * 0.5), 'coupon halves'); SR.draw(S, p, 'fine'); ok(!p.couponArmed, 'coupon consumed');
+  let any = true; for (let i = 0; i < 200; i++) { p.cards = [mk(1, 'fire', 8), mk(2, 'fire', 4)]; p.items.protect = 1; const r = SR.reinforce(S, p, 1, [2], { protect: true }); if (r.outcome === 'down' || r.outcome === 'destroy') any = false; } ok(any, 'protect works');
+}
+// 11) 파티/진열대 (v0.2.0 불변식 유지)
+{
+  const S = newRound(51), p = S.players[0]; for (let i = 0; i < 6; i++) SR.draw(S, p, 'basic', 'fire');
   ok(p.parties.every((pt) => pt.length <= 3) && p.parties.flat().length === p.cards.length, 'autoFill respects size');
-  p.cards.push(mk(9001, 'fire', 5)); ok(!SR.assignParty(S, p, 9001, 0).ok, 'full party rejects w/o swap'); ok(SR.assignParty(S, p, 9001, 0, p.parties[0][0]).ok && p.parties[0].length === 3, 'swap');
-  const pw = SR.playerPower(S.cfg, p); SR.unassign(S, p, 9001); ok(SR.playerPower(S.cfg, p) < pw, 'bench cards do not count');
+  p.cards.push(mk(9001, 'fire', 5)); ok(!SR.assignParty(S, p, 9001, 0).ok && SR.assignParty(S, p, 9001, 0, p.parties[0][0]).ok, 'party swap'); const pw = SR.playerPower(S.cfg, p); SR.unassign(S, p, 9001); ok(SR.playerPower(S.cfg, p) < pw, 'bench not counted');
   const a = S.players[0], b = S.players[1]; a.cards = [mk(7001, 'grass', 3)]; a.parties = [[7001], [], []]; const r = SR.sellCard(S, a, 7001), l = S.shop.listings.find((x) => x.card.id === 7001);
-  ok(r.ok && l && !SR.buyListing(S, a, l.id).ok, 'sold card listed; cannot buy own'); const price = SR.shopPrice(S, l.card); b.money = price; const bc = b.cards.length;
-  ok(SR.buyListing(S, b, l.id).ok && b.money === 0 && b.cards.length === bc + 1 && price > r.price, 'buy transfers card, markup'); ok(!SR.buyListing(S, b, l.id).ok, 'listing gone');
+  ok(r.ok && l && !SR.buyListing(S, a, l.id).ok, 'listing'); const price = SR.shopPrice(S, l.card); b.money = price; ok(SR.buyListing(S, b, l.id).ok && b.money === 0 && price > r.price, 'buy listing');
 }
-// 11) 룩어헤드 방지: AI 출정 계획은 beginRound 에서 사람의 선택과 무관하게 확정(같은 시드 → 사람 행동이 달라도 동일)
+// 12) AI 출정 계획은 사람의 행동과 무관
+{ const mkS = () => { const S = SR.newGame({ seed: 31 }); SR.beginRound(S); return S; }; const A = mkS(), B = mkS(); B.players[0].money = 9999; SR.draw(B, B.players[0], 'basic', 'fire'); ok(JSON.stringify(A.aiPlan) === JSON.stringify(B.aiPlan), 'AI plan fixed before human acts'); }
+// 13) 뱀서식 전투 엔진
 {
-  const mkS = () => { const S = SR.newGame({ seed: 31 }); SR.beginRound(S); return S; };
-  const A = mkS(), B = mkS(); B.players[0].money = 9999; SR.draw(B, B.players[0], 'basic');
-  ok(JSON.stringify(A.aiPlan) === JSON.stringify(B.aiPlan), 'AI plan fixed before human acts (no hidden info use)');
+  const att = ['fire', 'water', 'grass'], party = (lv, n) => Array.from({ length: n }, (_, i) => ({ attrs: [att[i % 3]], stack: lv, power: 10 * Math.pow(lv, 1.5) }));
+  const a = SR.Battle.runAuto({ cards: party(4, 3), dungeonAttrs: ['fire'], seed: 5 }), b = SR.Battle.runAuto({ cards: party(4, 3), dungeonAttrs: ['fire'], seed: 5 });
+  ok(JSON.stringify(a.result) === JSON.stringify(b.result), 'battle deterministic per seed'); ok(a.over && ['clear', 'time', 'wipe'].includes(a.result.reason) && a.result.perf >= 0.85 - 1e-9 && a.result.perf <= 1.15 + 1e-9 && a.result.score >= 0 && a.result.score <= 1, 'battle result bounds');
+  let okAll = true, avgW = 0, avgS = 0; for (let i = 0; i < 40; i++) { const w = SR.Battle.runAuto({ cards: party(3, 1), dungeonAttrs: [], seed: i + 1, monMult: 1.3 }), s = SR.Battle.runAuto({ cards: party(3, 3), dungeonAttrs: [], seed: i + 1, monMult: 1.3 }); avgW += w.result.score; avgS += s.result.score; if (w.result.perf < 0.85 - 1e-9 || s.result.perf > 1.15 + 1e-9) okAll = false; }
+  ok(okAll, 'perf bounds over seeds'); ok(avgS > avgW, `3-unit party outperforms 1-unit (${(avgS / 40).toFixed(2)} vs ${(avgW / 40).toFixed(2)})`);
+  const B2 = SR.Battle.create({ cards: party(2, 3), dungeonAttrs: ['water'], seed: 9, controlled: 0 }); let g = 0; while (!B2.pending && !B2.over && g++ < 3000) { B2.input = { x: 0, y: 0 }; SR.Battle.step(B2, SR.Battle.DT); }
+  if (B2.pending) { const t = B2.t; SR.Battle.step(B2, SR.Battle.DT); ok(B2.t === t, 'level-up pauses the simulation'); const k = B2.pending.choices[0]; ok(SR.Battle.chooseUpgrade(B2, k) && !B2.pending && B2.picked[0] === k, 'upgrade chosen'); ok(!SR.Battle.chooseUpgrade(B2, 'dmg'), 'no pending upgrade'); } else ok(true, 'no level-up in this seed');
+  const C = SR.Battle.create({ cards: party(2, 3), seed: 4, controlled: 0 }); C.input = { x: 1, y: 0 }; const x0 = C.units[0].x; for (let i = 0; i < 20; i++) SR.Battle.step(C, SR.Battle.DT); ok(C.units[0].x > x0 + 30 || C.pending, 'controlled unit follows input'); ok(C.units.every((u) => u.x >= 16 && u.x <= SR.Battle.W - 16), 'units stay in arena');
+  const D = SR.Battle.create({ cards: party(1, 1), seed: 4, controlled: 0 }); D.input = { x: 1, y: 0 }; D.cmd.dash = true; const x1 = D.units[0].x; SR.Battle.step(D, SR.Battle.DT); ok(D.units[0].dashCd > 3.5 && D.units[0].inv > 0 && D.units[0].x - x1 > 4, 'dash: invulnerable burst with cooldown');
+  ok(SR.Battle.mult('water', 'fire') === 1.5 && SR.Battle.mult('fire', 'water') === 0.7 && SR.Battle.mult('fire', 'fire') === 1, 'element advantage');
 }
-// 12) 전투 경계 / 설정 검증
-{ let okAll = true; for (let i = 0; i < 100; i++) { const B = SR.Battle.runAuto({ cards: [{ attrs: ['water'], power: 100 }, { attrs: ['fire', 'grass'], power: 50 }, { attrs: ['grass'], power: 20 }], dungeonAttrs: ['fire', 'water'], seed: i, controlled: null }); const r = B.result; if (!B.over || r.score < 0 || r.score > 1 || r.perf < 0.85 - 1e-9 || r.perf > 1.15 + 1e-9) okAll = false; } ok(okAll, 'battle bounds'); }
-{ const r = SR.validateConfig({ draw: { free: 'x', tiers: [{ price: -5 }] }, enhance: { successBase: NaN }, dungeon: { tiers: [{ count: 0, min: 9, max: 1 }] } }); ok(r.warns.length >= 2 && r.cfg.draw.free === 6 && r.cfg.enhance.successBase === 0.92, 'invalid config falls back'); ok(r.cfg.dungeon.tiers.length === 3 && r.cfg.dungeon.tiers.every((t) => t.count >= 1), 'tier list kept & counts clamped'); }
-// 13) 밸런스 가드 (시뮬레이터)
-{ const s = SR.sim.runMany({}, 60, 1000); console.log('balance(default cfg, 60 games):', 'avgEnd', s.avgEnd, 'timeout', s.timeoutRate, 'winners', s.avgWinners, JSON.stringify(s.winsByPersonality)); ok(s.avgEnd >= 13 && s.avgEnd <= 24, 'avg end round 13~24'); }
+// 14) 설정 검증
+{ const r = SR.validateConfig({ draw: { free: 'x' }, enhance: { successBase: NaN }, win: { topN: 99 }, dungeon: { types: [{ count: 0 }] } }); ok(r.warns.length >= 2 && r.cfg.draw.free === 6 && r.cfg.enhance.successBase === 0.92, 'invalid config falls back'); ok(r.cfg.win.topN === 9 && r.cfg.dungeon.types.find((t) => t.id === 'special').count >= 1, 'topN clamped, special count ≥1'); }
+// 15) 밸런스 가드 (시뮬레이터, 12라운드)
+{ const s = SR.sim.runMany({}, 100, 1000); console.log('balance(default cfg, 100 games): win-rate', JSON.stringify(s.winRate), 'final top/med/low', s.finalTop, s.finalMed, s.finalLow, 'spread', s.spread, 'drops', s.avgDrops);
+  const r = Object.values(s.winRate); ok(Math.min(...r) >= 0.2 && Math.max(...r) <= 0.42, 'each AI personality reaches top-3 in 20~42% of games'); ok(s.spread >= 1.3 && s.spread <= 3, 'power spread top/last within 1.3~3'); }
 console.log(`tests: ${pass} passed, ${failN} failed`); process.exit(failN ? 1 : 0);

@@ -1,222 +1,237 @@
-// VERSION: v0.3.0 — 2026-12-16 — 던전 다중 속성(dungeonAttrs) 지원
+// VERSION: v0.4.0 — 2026-12-16 — 5x5 틱 전투를 뱀파이어 서바이벌식 실시간 생존전으로 전면 교체 (DOM 비의존, 헤드리스 자동 결과 지원)
+// v0.3.0 — 던전 다중 속성(dungeonAttrs) 지원
 // v0.2.0 — 유닛을 '파티 소속 카드 1장 = 1기'로 변경(최대 3기), 혼합 카드 유닛 지원
-// v0.1.0 — 5x5 자동 전투 엔진 초기 작성 (틱 기반, DOM 비의존)
-// 파티의 카드 한 장이 유닛 한 기. 그 중 1기를 플레이어가 조종(이동/집중공격/스킬), 나머지는 자동.
+// v0.1.0 — 5x5 자동 전투 엔진 초기 작성
+//
+// 규칙: 아레나(900×600)에서 제한 시간(기본 45초) 동안 몰려오는 몬스터를 처치하는 생존전.
+//  - 파티 카드 1장 = 유닛 1기(최대 3기). 한 기(리더)를 방향키/WASD로 직접 조종하고 나머지는 따라다니며 자동 공격. 조종하지 않으면 리더도 자동 회피.
+//  - 공격은 속성별 자동: 불=폭발 화염구, 물=추적·관통 물 화살, 풀=가시 오라(주변 지속 피해, 받는 피해 감소). 혼합 카드는 두 공격을 약하게 모두 사용.
+//  - 처치하면 경험치 젬이 떨어지고(자동 흡수) 레벨업 때마다 3가지 강화 중 1개를 선택(자동 전투는 자동 선택).
+//  - 결과: 처치 수/목표, 남은 체력, 생존 여부 → 점수 → 토벌 수익 배율(0.85~1.15).
 (function () {
   'use strict';
   const SR = (globalThis.SR = globalThis.SR || {});
-  const L = SR.Logger;
-  const W = 5, H = 5;
+  const W = 900, H = 600, DT = 1 / 30;
 
   const UNIT_BASE = {
-    fire: { hp: 60, atk: 14, range: 1, cd: 6, skill: '화염 폭발', desc: '대상 주변 3×3 적에게 2배 피해 (사거리 2)' },
-    water: { hp: 50, atk: 9, range: 3, cd: 7, skill: '치유의 물결', desc: '모든 아군 최대 체력의 35% 회복' },
-    grass: { hp: 110, atk: 7, range: 1, cd: 8, skill: '가시 방벽', desc: '3틱간 받는 피해 50% 감소 + 피해 반사' },
+    fire: { hp: 90, atk: 17, cd: 1.1, range: 280, name: '화염구', desc: '가장 가까운 적에게 폭발하는 불덩이를 던짐 (범위 피해)' },
+    water: { hp: 75, atk: 11, cd: 0.85, range: 330, name: '물 화살', desc: '적을 추적하며 2마리까지 관통하는 물 화살' },
+    grass: { hp: 140, atk: 8, cd: 0.5, range: 78, name: '가시 오라', desc: '주변 적에게 지속 피해 · 받는 피해 30% 감소' },
   };
   const MON_BASE = {
-    fire: { hp: 70, atk: 9, range: 1, name: '불꽃 슬라임' },
-    water: { hp: 56, atk: 7, range: 2, name: '물방울 정령' },
-    grass: { hp: 96, atk: 6, range: 1, name: '가시 덩굴' },
+    fire: { hp: 22, spd: 50, dmg: 8, r: 13, name: '불꽃 슬라임' },
+    water: { hp: 18, spd: 58, dmg: 7, r: 12, name: '물방울 정령' },
+    grass: { hp: 30, spd: 42, dmg: 9, r: 14, name: '가시 덩굴' },
   };
-  const DEFAULT_LAYOUT = [{ x: 1, y: 2 }, { x: 0, y: 1 }, { x: 0, y: 3 }]; // 카드 슬롯 순서대로
-  // 역할 기반 기본 배치: 탱커(풀) 앞, 근접(불) 중간, 원거리(물) 뒤
-  function defaultLayout(attrsList) {
-    const rank = { grass: 0, fire: 1, water: 2 }, spots = [{ x: 1, y: 2 }, { x: 1, y: 1 }, { x: 0, y: 3 }];
-    const order = attrsList.map((a, i) => i).sort((a, b) => rank[attrsList[a][0]] - rank[attrsList[b][0]] || a - b);
-    const out = []; order.forEach((idx, k) => { out[idx] = { x: spots[k].x, y: spots[k].y }; });
-    return out;
-  }
-  const monCount = (n) => 3 + 2 * (Math.max(1, n) - 1); // 유닛 1/2/3기 → 몬스터 3/5/7기 (자동 전투 점수 ≈0.5 로 보정)
+  const UPGRADES = {
+    dmg: { icon: '⚔️', name: '공격력 +20%', desc: '모든 유닛의 공격 피해 증가' },
+    rate: { icon: '⚡', name: '공격 속도 +15%', desc: '더 자주 공격' },
+    area: { icon: '💥', name: '공격 범위 +20%', desc: '폭발·오라 범위 증가' },
+    hp: { icon: '❤️', name: '최대 체력 +25%', desc: '최대 체력이 늘고 그만큼 회복' },
+    speed: { icon: '👟', name: '이동 속도 +12%', desc: '더 빠르게 이동' },
+    magnet: { icon: '🧲', name: '획득 범위 +40%', desc: '경험치 젬을 더 멀리서 흡수' },
+    heal: { icon: '🩹', name: '체력 35% 회복', desc: '모든 유닛 체력 회복' },
+  };
+  const UP_KEYS = Object.keys(UPGRADES);
 
-  // mulberry32 (전투 전용 독립 난수; 시드는 로그에 기록)
   function rnd(B) {
     B.rng = (B.rng + 0x6d2b79f5) | 0;
-    let t = B.rng;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    let t = B.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
-  const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  // 공격 속성 a 가 몬스터 속성 m 에 주는 상성 배율: 물>불>풀>물 (유리 1.5 / 불리 0.7)
+  function mult(a, m) { const BE = SR.BEATS; return BE[a] === m ? 1.5 : BE[m] === a ? 0.7 : 1; }
 
-  // opts: {cards:[{attrs,stack,power}], dungeonAttrs:[...], count, seed, layout:[{x,y}], controlled:index|null, monMult}
+  // opts: {cards:[{attrs,stack,power}], dungeonAttrs:[...], monMult, seed, controlled:index|null, dur, count}
   function create(opts) {
-    const cards = opts.cards.slice(0, 3), n = cards.length;
-    const tot = Math.max(1, cards.reduce((t, c) => t + c.power, 0));
-    const scale = Math.max(1, Math.round(tot / 40)); // 표시 숫자 스케일(양측 동일 → 상대 난이도 불변)
+    const cards = opts.cards, n = cards.length;
     const B = {
-      rng: opts.seed | 0, tick: 0, maxTicks: 40, units: [], mons: [], events: [], over: false,
-      scale, cmd: { moveTo: null, focus: null, skill: false }, controlled: opts.controlled == null ? null : opts.controlled,
-      total: opts.count || monCount(n), kills: 0, result: null, monMult: opts.monMult || 1.15,
+      W, H, t: 0, dur: opts.dur || 45, rng: (opts.seed | 0) || 1, nid: 1, units: [], mons: [], gems: [], projs: [], fx: [],
+      kills: 0, spawned: 0, spawnT: 0.6, quota: opts.count || 36 + 12 * (n - 1), monMult: opts.monMult || 1,
+      dungeonAttrs: opts.dungeonAttrs || [], level: 1, xp: 0, xpNeed: 5, pending: null, picked: [],
+      mod: { dmg: 1, rate: 1, area: 1, speed: 1, magnet: 1 }, input: { x: 0, y: 0 }, cmd: { dash: false },
+      controlled: opts.controlled == null ? null : opts.controlled, over: false, result: null, hpTotal: 0, dmgTaken: 0,
     };
-    const layout = opts.layout || defaultLayout(cards.map((c) => c.attrs));
+    B.spawnCap = Math.round(B.quota * 1.8);
+    // 위협 수준은 파티 강도를 따라감(약한 파티도 강한 파티도 긴장감 있는 전투). 던전/라운드 난이도는 monMult 로 반영
+    B.kAvg = cards.reduce((s, c) => s + Math.pow(Math.max(1, c.power) / 40, 0.55), 0) / n;
+    B.hpScale = Math.pow(B.kAvg, 0.95) * (opts.hpC || 3.2); B.dmgScale = (0.8 + 0.4 * B.kAvg) * (opts.dmgC || 1);
     cards.forEach((c, i) => {
-      const share = c.power / tot, bs = c.attrs.map((a) => UNIT_BASE[a]), b0 = bs[0];
-      const avg = (k) => bs.reduce((t, b) => t + b[k], 0) / bs.length;
-      const fa = 0.7 + 1.8 * share, fh = 0.8 + 1.2 * share;
-      const hp = Math.round(avg('hp') * fh * scale);
-      B.units.push({
-        id: 'u-' + i, idx: i, side: 'u', attr: c.attrs[0], attrs: c.attrs.slice(), stack: c.stack, x: layout[i].x, y: layout[i].y, hp, maxHp: hp,
-        atk: Math.round(avg('atk') * fa * scale), range: Math.max(...bs.map((b) => b.range)), cd: 2, cdMax: b0.cd, skill: b0.skill, shield: 0, alive: true, ctrl: i === B.controlled, share,
-      });
+      const pw = Math.max(1, c.power), k = Math.pow(pw / 40, 0.55), bs = c.attrs.map((a) => UNIT_BASE[a]), hybrid = c.attrs.length > 1;
+      const hp = Math.round((bs.reduce((s, b) => s + b.hp, 0) / bs.length) * (0.8 + 0.4 * k)), share = hybrid ? 0.7 : 1;
+      const u = {
+        id: 'u' + i, idx: i, side: 'u', attrs: c.attrs.slice(), stack: c.stack, power: pw, k, share, x: W / 2 + (i - (n - 1) / 2) * 44, y: H / 2, hp, maxHp: hp,
+        alive: true, t: {}, inv: 0, dashT: 0, dashCd: 0, hurt: 0,
+      };
+      B.units.push(u); B.hpTotal += hp;
     });
-    // 몬스터 배치: 오른쪽 두 열(x=3,4) 무작위 칸
-    const cells = [];
-    for (let x = 3; x < W; x++) for (let y = 0; y < H; y++) cells.push({ x, y });
-    for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd(B) * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
-    for (let i = 0; i < B.total; i++) {
-      const da = opts.dungeonAttrs || [], attr = da.length && rnd(B) < 0.7 ? da[Math.floor(rnd(B) * da.length)] : SR.ATTRS[Math.floor(rnd(B) * 3)];
-      const b = MON_BASE[attr], hp = Math.round(b.hp * scale * B.monMult);
-      B.mons.push({ id: 'm' + (i + 1), side: 'm', attr, attrs: [attr], x: cells[i].x, y: cells[i].y, hp, maxHp: hp, atk: Math.round(b.atk * scale * B.monMult), range: b.range, alive: true, name: b.name });
-    }
-    L.debug('BATTLE', { op: 'create', seed: opts.seed, scale, units: n, monsters: B.total, controlled: B.controlled == null ? 'auto' : B.controlled, share: B.units.map((u) => u.attrs.join('+') + ':' + u.share.toFixed(2)).join(',') });
     return B;
   }
-
   const alive = (arr) => arr.filter((e) => e.alive);
-  const occupied = (B, x, y, self) => B.units.concat(B.mons).some((e) => e.alive && e !== self && e.x === x && e.y === y);
-  const tm1 = (a, d) => (SR.BEATS[a] === d ? 1.5 : SR.BEATS[d] === a ? 0.7 : 1);
-  // 공격자 속성 중 가장 유리한 것, 방어자가 혼합이면 속성별 배율의 평균
-  function typeMult(aAttrs, dAttrs) {
-    const A_ = Array.isArray(aAttrs) ? aAttrs : [aAttrs], D_ = Array.isArray(dAttrs) ? dAttrs : [dAttrs];
-    return Math.max(...A_.map((a) => D_.reduce((t, d) => t + tm1(a, d), 0) / D_.length));
+  const nearest = (from, arr, maxD) => { let best = null, bd = maxD == null ? 1e9 : maxD; for (const e of arr) { if (!e.alive) continue; const d = dist(from, e); if (d < bd) { bd = d; best = e; } } return best; };
+  function fx(B, o) { if (B.fx.length < 220) B.fx.push(o); }
+
+  function spawnMon(B) {
+    const da = B.dungeonAttrs, attr = da.length && rnd(B) < 0.7 ? da[Math.floor(rnd(B) * da.length)] : SR.ATTRS[Math.floor(rnd(B) * 3)], b = MON_BASE[attr];
+    const side = Math.floor(rnd(B) * 4), p = rnd(B), m = 18;
+    const x = side === 0 ? -m : side === 1 ? W + m : p * W, y = side === 2 ? -m : side === 3 ? H + m : p * H;
+    const grow = 1 + (B.t / 60) * 0.8, hp = Math.max(1, Math.round(b.hp * B.monMult * B.hpScale * grow));
+    B.mons.push({ id: 'm' + B.nid++, side: 'm', attr, attrs: [attr], x, y, hp, maxHp: hp, spd: b.spd * (0.9 + rnd(B) * 0.25), dmg: b.dmg * Math.sqrt(B.monMult) * B.dmgScale * (1 + B.t / 120), r: b.r, alive: true, cd: 0, flash: 0 });
+    B.spawned++;
   }
 
-  function stepToward(B, e, tgt) { // 8방향 한 칸, 대상과의 거리를 줄이는 빈 칸
-    let best = null, bd = cheb(e, tgt), bm = Math.abs(e.x - tgt.x) + Math.abs(e.y - tgt.y);
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-      if (!dx && !dy) continue;
-      const nx = e.x + dx, ny = e.y + dy;
-      if (nx < 0 || ny < 0 || nx >= W || ny >= H || occupied(B, nx, ny, e)) continue;
-      const d = cheb({ x: nx, y: ny }, tgt), m = Math.abs(nx - tgt.x) + Math.abs(ny - tgt.y);
-      if (d < bd || (d === bd && m < bm && best)) { best = { x: nx, y: ny }; bd = d; bm = m; }
-      else if (d === bd && !best && m < bm) { best = { x: nx, y: ny }; bm = m; }
+  function damageMon(B, m, amount, attr, src) {
+    const mu = mult(attr, m.attr), d = Math.max(1, Math.round(amount * mu));
+    m.hp -= d; m.flash = 0.12; fx(B, { t: 'hit', x: m.x, y: m.y - 8, dmg: d, eff: mu });
+    if (m.hp <= 0 && m.alive) {
+      m.alive = false; B.kills++; B.gems.push({ x: m.x, y: m.y, v: 1 });
+      fx(B, { t: 'die', x: m.x, y: m.y, attr: m.attr });
     }
-    if (best) { B.events.push({ t: 'move', id: e.id, from: { x: e.x, y: e.y }, to: best }); e.x = best.x; e.y = best.y; return true; }
-    return false;
   }
-  function stepAway(B, e, foes, tgt) { // 물 정령 카이팅: 가장 가까운 적과 멀어지되 사거리 내 유지
-    let best = null, bs = Math.min(...foes.map((f) => cheb(e, f)));
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-      if (!dx && !dy) continue;
-      const nx = e.x + dx, ny = e.y + dy;
-      if (nx < 0 || ny < 0 || nx >= W || ny >= H || occupied(B, nx, ny, e)) continue;
-      const p = { x: nx, y: ny };
-      const s = Math.min(...foes.map((f) => cheb(p, f)));
-      if (s > bs && cheb(p, tgt) <= e.range) { best = p; bs = s; }
+  function hurtUnit(B, u, dmg) {
+    if (!u.alive || u.inv > 0) return;
+    const red = u.attrs.includes('grass') ? (u.attrs.length > 1 ? 0.85 : 0.7) : 1, d = Math.max(1, Math.round(dmg * red));
+    u.hp -= d; u.inv = 0.45; u.hurt = 0.15; B.dmgTaken += d; fx(B, { t: 'hurt', x: u.x, y: u.y - 14, dmg: d, id: u.id });
+    if (u.hp <= 0) { u.alive = false; u.hp = 0; fx(B, { t: 'udie', x: u.x, y: u.y, id: u.id }); }
+  }
+
+  // 자동 회피: 가까운 몬스터에서 멀어지고, 위협이 적을 땐 경험치 젬으로 이동
+  function aiVector(B, u) {
+    let vx = 0, vy = 0, threat = 0;
+    for (const m of B.mons) {
+      if (!m.alive) continue; const dx = u.x - m.x, dy = u.y - m.y, d = Math.hypot(dx, dy) || 1;
+      if (d < 150) { const w = (150 - d) / 150; vx += (dx / d) * w * w * 3; vy += (dy / d) * w * w * 3; threat += w; }
     }
-    if (best) { B.events.push({ t: 'move', id: e.id, from: { x: e.x, y: e.y }, to: best }); e.x = best.x; e.y = best.y; return true; }
-    return false;
-  }
-
-  function hit(B, a, d, mult) {
-    const dmg = Math.max(1, Math.round(a.atk * mult * typeMult(a.attrs, d.attrs) * (0.9 + 0.2 * rnd(B)) * (d.shield > 0 ? 0.5 : 1)));
-    d.hp -= dmg;
-    const ev = { t: 'hit', src: a.id, dst: d.id, dmg, eff: typeMult(a.attrs, d.attrs), ranged: a.range > 1 };
-    B.events.push(ev);
-    if (d.shield > 0 && a.range <= 1) { // 가시 방벽 반사
-      const refl = Math.max(1, Math.round(dmg * 0.5));
-      a.hp -= refl; B.events.push({ t: 'reflect', src: d.id, dst: a.id, dmg: refl });
-      if (a.hp <= 0) kill(B, a);
+    const wall = 90; vx += (u.x < wall ? 1 : u.x > W - wall ? -1 : 0) * 1.4; vy += (u.y < wall ? 1 : u.y > H - wall ? -1 : 0) * 1.4;
+    if (threat < 1.2 && B.gems.length) {
+      let g = null, bd = 1e9; for (const q of B.gems) { const d = Math.hypot(q.x - u.x, q.y - u.y); if (d < bd) { bd = d; g = q; } }
+      if (g && bd < 320) { vx += ((g.x - u.x) / bd) * 0.9; vy += ((g.y - u.y) / bd) * 0.9; }
     }
-    if (d.hp <= 0) kill(B, d);
-  }
-  function kill(B, e) {
-    if (!e.alive) return;
-    e.alive = false; e.hp = 0; B.events.push({ t: 'die', id: e.id });
-    if (e.side === 'm') B.kills++;
+    vx += (W / 2 - u.x) / W * 0.4; vy += (H / 2 - u.y) / H * 0.4;
+    const l = Math.hypot(vx, vy); return l > 1e-6 ? { x: vx / l, y: vy / l, mag: Math.min(1, l) } : { x: 0, y: 0, mag: 0 };
   }
 
-  function nearest(from, list, tauntGrass) {
-    let best = null, bs = 1e9;
-    for (const e of list) {
-      const s = cheb(from, e) - (tauntGrass && e.attr === 'grass' ? 1 : 0);
-      if (s < bs || (s === bs && best && e.hp < best.hp)) { bs = s; best = e; }
+  function pickChoices(B) {
+    const pool = UP_KEYS.slice(), out = [];
+    while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(rnd(B) * pool.length), 1)[0]);
+    return out;
+  }
+  function applyUpgrade(B, key) {
+    const m = B.mod;
+    if (key === 'dmg') m.dmg *= 1.2; else if (key === 'rate') m.rate *= 1.15; else if (key === 'area') m.area *= 1.2; else if (key === 'speed') m.speed *= 1.12; else if (key === 'magnet') m.magnet *= 1.4;
+    else if (key === 'hp') for (const u of B.units) { const add = Math.round(u.maxHp * 0.25); u.maxHp += add; if (u.alive) u.hp += add; }
+    else if (key === 'heal') for (const u of B.units) if (u.alive) u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * 0.35));
+    B.picked.push(key); fx(B, { t: 'up', key });
+  }
+  function chooseUpgrade(B, key) {
+    if (!B.pending || !B.pending.choices.includes(key)) return false;
+    applyUpgrade(B, key); B.pending = null; return true;
+  }
+  function autoChoose(B) { // 자동: 체력이 낮으면 회복, 아니면 공격 위주
+    const lowHp = B.units.reduce((s, u) => s + u.hp, 0) / Math.max(1, B.units.reduce((s, u) => s + u.maxHp, 0)) < 0.5;
+    const pref = lowHp ? ['heal', 'hp', 'dmg', 'rate', 'area', 'speed', 'magnet'] : ['dmg', 'rate', 'area', 'hp', 'speed', 'heal', 'magnet'];
+    chooseUpgrade(B, pref.find((k) => B.pending.choices.includes(k)) || B.pending.choices[0]);
+  }
+
+  function step(B, dt) {
+    if (B.over || B.pending) return;
+    dt = dt || DT; B.t += dt;
+    const M = B.mod, us = alive(B.units);
+    // 몬스터 스폰: 시간이 갈수록 빈도·묶음 증가
+    B.spawnT -= dt;
+    const living = B.mons.filter((m) => m.alive).length;
+    if (B.spawnT <= 0 && B.spawned < B.spawnCap && living < 75) {
+      const batch = 1 + Math.floor(B.t / 18); for (let i = 0; i < batch && B.spawned < B.spawnCap; i++) spawnMon(B);
+      B.spawnT += Math.max(0.2, 0.9 - 0.016 * B.t);
     }
-    return best;
-  }
-
-  function useSkill(B, u, foes, friends) {
-    const sk = u.attr;
-    if (sk === 'fire') {
-      const t = B.cmd.focus && foes.find((f) => f.id === B.cmd.focus && u.ctrl) || nearest(u, foes);
-      if (!t || cheb(u, t) > 2) return false;
-      B.events.push({ t: 'skill', id: u.id, kind: 'fire', name: u.skill, center: { x: t.x, y: t.y } });
-      for (const f of foes) if (cheb(f, t) <= 1) hit(B, u, f, 2.0);
-    } else if (sk === 'water') {
-      B.events.push({ t: 'skill', id: u.id, kind: 'water', name: u.skill });
-      for (const f of friends) { const h = Math.round(f.maxHp * 0.35); const real = Math.min(h, f.maxHp - f.hp); f.hp += real; B.events.push({ t: 'heal', id: f.id, amount: real }); }
-    } else {
-      u.shield = 3; B.events.push({ t: 'skill', id: u.id, kind: 'grass', name: u.skill });
+    // 유닛 이동
+    const leader = (B.controlled != null && B.units[B.controlled] && B.units[B.controlled].alive) ? B.units[B.controlled] : us.slice().sort((a, b) => b.power - a.power)[0];
+    B.leader = leader ? leader.idx : -1;
+    for (const u of us) {
+      u.inv = Math.max(0, u.inv - dt); u.hurt = Math.max(0, u.hurt - dt); u.dashCd = Math.max(0, u.dashCd - dt); u.dashT = Math.max(0, u.dashT - dt);
+      let sp = 125 * M.speed, vx = 0, vy = 0;
+      if (u === leader) {
+        const mine = B.controlled != null && u.idx === B.controlled, v = mine ? { x: B.input.x, y: B.input.y, mag: Math.hypot(B.input.x, B.input.y) > 0 ? 1 : 0 } : aiVector(B, u);
+        if (B.cmd.dash && u.dashCd <= 0 && mine) { u.dashT = 0.22; u.dashCd = 4; u.inv = Math.max(u.inv, 0.35); fx(B, { t: 'dash', x: u.x, y: u.y }); }
+        B.cmd.dash = false; if (u.dashT > 0) sp *= 2.8;
+        const l = Math.hypot(v.x, v.y) || 1; vx = (v.x / l) * (v.mag || 0) * sp; vy = (v.y / l) * (v.mag || 0) * sp;
+      } else if (leader) {
+        const a = (u.idx * 2.1 + B.t * 0.35), tx = leader.x + Math.cos(a) * 46, ty = leader.y + Math.sin(a) * 46, dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy);
+        if (d > 4) { const s2 = Math.min(d * 5, sp * 1.25); vx = (dx / d) * s2; vy = (dy / d) * s2; }
+      }
+      u.x = clamp(u.x + vx * dt, 16, W - 16); u.y = clamp(u.y + vy * dt, 16, H - 16);
     }
-    u.cd = u.cdMax;
-    return true;
-  }
-  function autoSkillWanted(B, u, foes, friends) {
-    if (u.cd > 0) return false;
-    if (u.attr === 'fire') { const t = nearest(u, foes); return !!t && cheb(u, t) <= 2 && foes.filter((f) => cheb(f, t) <= 1).length >= 2; }
-    if (u.attr === 'water') return friends.some((f) => f.hp / f.maxHp <= 0.55);
-    return foes.some((f) => cheb(u, f) <= 1) && u.hp / u.maxHp < 0.8;
-  }
-
-  function actUnit(B, u) {
-    const foes = alive(B.mons), friends = alive(B.units);
-    if (!foes.length) return;
-    // 스킬: 조종 유닛은 사용자의 요청, 나머지는 자동 조건
-    if (u.ctrl && B.cmd.skill) { B.cmd.skill = false; if (u.cd === 0 && useSkill(B, u, foes, friends)) return; }
-    else if (!u.ctrl && autoSkillWanted(B, u, foes, friends) && useSkill(B, u, foes, friends)) return;
-    else if (u.ctrl && !B.cmd.moveTo && !B.cmd.focus && autoSkillWanted(B, u, foes, friends) && useSkill(B, u, foes, friends)) return;
-
-    if (u.ctrl) {
-      if (B.cmd.focus) { const f = foes.find((x) => x.id === B.cmd.focus); if (!f) B.cmd.focus = null; }
-      if (B.cmd.moveTo && !B.cmd.focus) {
-        if (u.x === B.cmd.moveTo.x && u.y === B.cmd.moveTo.y) B.cmd.moveTo = null;
-        else { if (!stepToward(B, u, B.cmd.moveTo)) B.cmd.moveTo = null; return; }
+    // 유닛 자동 공격
+    for (const u of us) {
+      for (const a of u.attrs) {
+        const b = UNIT_BASE[a], base = b.atk * u.k * u.share * M.dmg, key = a;
+        u.t[key] = (u.t[key] || 0) - dt * M.rate;
+        if (u.t[key] > 0) continue;
+        if (a === 'grass') {
+          const R = b.range * M.area * (0.85 + 0.15 * u.k); u.t[key] = b.cd; let hit = false;
+          for (const m of B.mons) if (m.alive && dist(u, m) <= R + m.r) { damageMon(B, m, base, a, u); hit = true; }
+          fx(B, { t: 'aura', x: u.x, y: u.y, r: R, id: u.id, hit });
+        } else {
+          const tg = nearest(u, B.mons, b.range * 1.1); if (!tg) { u.t[key] = 0.1; continue; }
+          u.t[key] = b.cd;
+          if (a === 'fire') B.projs.push({ kind: 'fire', x: u.x, y: u.y, tx: tg.x, ty: tg.y, spd: 300, dmg: base, rad: 50 * M.area, attr: a });
+          else { const spread = [-0.18, 0.18]; for (const s of spread) B.projs.push({ kind: 'water', x: u.x, y: u.y, vx: Math.cos(Math.atan2(tg.y - u.y, tg.x - u.x) + s) * 340, vy: Math.sin(Math.atan2(tg.y - u.y, tg.x - u.x) + s) * 340, dmg: base, tgt: tg.id, life: 1.8, hits: 2, hit: new Set(), attr: a }); }
+        }
       }
     }
-    let tgt = u.ctrl && B.cmd.focus ? foes.find((x) => x.id === B.cmd.focus) : null;
-    if (!tgt) tgt = nearest(u, foes);
-    const d = cheb(u, tgt);
-    if (u.attr === 'water' && !(u.ctrl && B.cmd.focus)) {
-      const near = Math.min(...foes.map((f) => cheb(u, f)));
-      if (near <= 1 && stepAway(B, u, foes, tgt)) return;
+    // 투사체
+    for (const p of B.projs) {
+      if (p.dead) continue;
+      if (p.kind === 'fire') {
+        const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), st = p.spd * dt;
+        if (d <= st + 4) { p.dead = true; for (const m of B.mons) if (m.alive && Math.hypot(m.x - p.tx, m.y - p.ty) <= p.rad + m.r) damageMon(B, m, p.dmg, 'fire'); fx(B, { t: 'boom', x: p.tx, y: p.ty, r: p.rad }); }
+        else { p.x += (dx / d) * st; p.y += (dy / d) * st; }
+      } else {
+        p.life -= dt; if (p.life <= 0) { p.dead = true; continue; }
+        const tg = B.mons.find((m) => m.id === p.tgt && m.alive);
+        if (tg) { const dx = tg.x - p.x, dy = tg.y - p.y, d = Math.hypot(dx, dy) || 1, sp = Math.hypot(p.vx, p.vy); p.vx += ((dx / d) * 340 - p.vx) * Math.min(1, dt * 6); p.vy += ((dy / d) * 340 - p.vy) * Math.min(1, dt * 6); const l = Math.hypot(p.vx, p.vy) || 1; p.vx = (p.vx / l) * Math.max(sp, 300); p.vy = (p.vy / l) * Math.max(sp, 300); }
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        for (const m of B.mons) if (m.alive && !p.hit.has(m.id) && Math.hypot(m.x - p.x, m.y - p.y) <= m.r + 6) { p.hit.add(m.id); damageMon(B, m, p.dmg, 'water'); if (--p.hits <= 0) { p.dead = true; break; } }
+        if (p.x < -40 || p.x > W + 40 || p.y < -40 || p.y > H + 40) p.dead = true;
+      }
     }
-    if (d <= u.range) hit(B, u, tgt, 1);
-    else stepToward(B, u, tgt);
-  }
-  function actMon(B, m) {
-    const foes = alive(B.units);
-    if (!foes.length) return;
-    const t = nearest(m, foes, true);
-    if (cheb(m, t) <= m.range) hit(B, m, t, 1); else stepToward(B, m, t);
-  }
-
-  // 한 틱 진행. 반환: 이번 틱의 이벤트 배열
-  function step(B) {
-    if (B.over) return [];
-    B.tick++; B.events = [];
-    for (const u of B.units) if (u.alive) actUnit(B, u);
-    for (const m of B.mons) if (m.alive && !B.over) actMon(B, m);
-    for (const u of B.units) { if (u.cd > 0) u.cd--; if (u.shield > 0) u.shield--; }
-    const monsLeft = alive(B.mons).length, unitsLeft = alive(B.units).length;
-    if (!monsLeft || !unitsLeft || B.tick >= B.maxTicks) finish(B, !monsLeft ? 'clear' : !unitsLeft ? 'wipe' : 'timeout');
-    return B.events;
+    B.projs = B.projs.filter((p) => !p.dead);
+    // 몬스터: 가장 가까운 유닛 추적 + 접촉 피해
+    for (const m of B.mons) {
+      if (!m.alive) continue; m.flash = Math.max(0, m.flash - dt); m.cd = Math.max(0, m.cd - dt);
+      const tg = nearest(m, us); if (!tg) continue;
+      const dx = tg.x - m.x, dy = tg.y - m.y, d = Math.hypot(dx, dy) || 1;
+      if (d > m.r + 10) { m.x += (dx / d) * m.spd * dt; m.y += (dy / d) * m.spd * dt; }
+      else if (m.cd <= 0) { hurtUnit(B, tg, m.dmg); m.cd = 0.7; }
+    }
+    // 몬스터끼리 겹침 완화 (간단한 분리)
+    const ml = B.mons; for (let i = 0; i < ml.length; i++) { const a = ml[i]; if (!a.alive) continue; for (let j = i + 1; j < ml.length && j < i + 14; j++) { const b = ml[j]; if (!b.alive) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), r = a.r + b.r - 4; if (d > 0 && d < r) { const p = (r - d) * 0.25; a.x -= (dx / d) * p; a.y -= (dy / d) * p; b.x += (dx / d) * p; b.y += (dy / d) * p; } } }
+    // 경험치 젬 흡수
+    const mr = 70 * M.magnet;
+    B.gems = B.gems.filter((g) => {
+      for (const u of us) { const d = Math.hypot(u.x - g.x, u.y - g.y); if (d < 16) { B.xp += g.v; fx(B, { t: 'gem', x: g.x, y: g.y }); return false; } if (d < mr) { g.x += ((u.x - g.x) / d) * 260 * dt; g.y += ((u.y - g.y) / d) * 260 * dt; } }
+      return true;
+    });
+    if (B.xp >= B.xpNeed && !B.pending) { B.level++; B.xp -= B.xpNeed; B.xpNeed = Math.round(B.xpNeed * 1.3 + 2); B.pending = { choices: pickChoices(B) }; fx(B, { t: 'lvl', level: B.level }); }
+    B.mons = B.mons.filter((m) => m.alive); // 죽은 몬스터 제거
+    // 종료 판정
+    const anyAlive = B.units.some((u) => u.alive);
+    if (!anyAlive || B.kills >= B.quota || B.t >= B.dur) finish(B, anyAlive ? (B.kills >= B.quota ? 'clear' : 'time') : 'wipe');
   }
   function finish(B, reason) {
     B.over = true;
-    const killFrac = B.kills / B.total;
-    const hpFrac = B.units.reduce((s, u) => s + (u.alive ? u.hp : 0), 0) / B.units.reduce((s, u) => s + u.maxHp, 0);
-    const speed = reason === 'clear' ? (1 - B.tick / B.maxTicks) * 0.2 : 0;
-    const score = SR.clamp(killFrac * (0.5 + 0.5 * hpFrac) + speed, 0, 1);
-    const perf = 0.85 + 0.3 * score; // 정산에 쓰이는 전투 성과 배율 0.85 ~ 1.15
-    B.result = { reason, killed: B.kills, total: B.total, hpFrac, ticks: B.tick, score, perf };
-    B.events.push({ t: 'end', result: B.result });
-    L.info('BATTLE', { op: 'end', reason, killed: B.kills, total: B.total, hpFrac: +hpFrac.toFixed(2), ticks: B.tick, score: +score.toFixed(3), perf: +perf.toFixed(3) });
+    const hp = B.units.reduce((s, u) => s + u.hp, 0), hpFrac = clamp(hp / Math.max(1, B.units.reduce((s, u) => s + u.maxHp, 0)), 0, 1), kf = Math.min(1, B.kills / B.quota);
+    const survive = B.units.filter((u) => u.alive).length / B.units.length;
+    const score = clamp(0.55 * kf + 0.3 * hpFrac + 0.15 * survive, 0, 1);
+    B.result = { reason, killed: B.kills, total: B.quota, hpFrac, survivors: B.units.filter((u) => u.alive).length, units: B.units.length, time: +B.t.toFixed(1), level: B.level, score, perf: 0.85 + 0.3 * score };
   }
-  function runAuto(opts) { // 헤드리스 자동 전투(밸런스 점검/건너뛰기용)
-    const B = create(opts);
-    while (!B.over) step(B);
+  // 조종 없이 끝까지 (헤드리스): 레벨업은 자동 선택
+  function runAuto(opts) {
+    const B = create(Object.assign({}, opts, { controlled: null }));
+    let guard = 0; while (!B.over && guard++ < 4000) { if (B.pending) autoChoose(B); step(B, DT); B.fx.length = 0; }
     return B;
   }
-
-  SR.Battle = { W, H, UNIT_BASE, MON_BASE, DEFAULT_LAYOUT, defaultLayout, monCount, create, step, runAuto, cheb, typeMult };
+  SR.Battle = { W, H, DT, UNIT_BASE, MON_BASE, UPGRADES, create, step, runAuto, chooseUpgrade, autoChoose, mult };
 })();

@@ -1,4 +1,4 @@
-/* VERSION: v0.3.0 — 2026-12-16 — 상점 탭·강화 스테퍼·던전 등급 스타일 추가 (v0.1.0 기본) */
+/* VERSION: v0.4.0 — 2026-12-16 — 뱀서식 전투(.vs*)·특화 일정(.sched)·순위 승리권(.top3/.cutline)·성장 보너스 배지 스타일 추가 (v0.3.0: 상점 탭·강화 스테퍼·던전 등급) */
 :root{
   --felt:#0f3b33; --felt2:#0a2a25; --panel:#1b2a3a; --panel2:#243649; --ink:#0a1018; --line:#0b1520;
   --gold:#f5c542; --red:#ff4d4d; --green:#4ade80; --blue:#4aa3ff; --orange:#ff9a3c; --text:#f2efe6; --dim:#9fb0c0;
@@ -352,3 +352,35 @@ body.nocrt #crt{display:none}
 .dcard .scoutb{font-size:11px;padding:2px 8px;box-shadow:0 3px 0 #000;border-width:2px}
 .flagsel{font-weight:900;font-size:13px;display:flex;align-items:center;gap:6px}
 .flagsel select{font-family:var(--font);font-weight:800;background:#0b1520;color:#fff;border:2px solid #000;border-radius:6px;padding:2px 4px}
+
+/* v0.4.0 */
+.cubadge{display:inline-block;background:#166534;color:#bbf7d0;border:2px solid #000;border-radius:9px;padding:0 8px;font-size:11px;font-weight:900;margin-left:6px;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 3px #4ade8088}}
+.trow .tx small + small{margin-top:0}
+.trow .tx small .up,.splash .up{color:#4ade80}.trow .tx small .down,.splash .down{color:#f87171}
+.sched{display:flex;flex-wrap:wrap;gap:3px}
+.sch{display:inline-flex;flex-direction:column;align-items:center;min-width:34px;background:rgba(0,0,0,.28);border:2px solid #000;border-radius:7px;font-size:15px;line-height:1.2;padding:1px 3px}
+.sch i{font-style:normal;font-size:9px;color:var(--dim);font-weight:800}
+.sch.cur{border-color:var(--gold);background:#3b3512}.sch.past{opacity:.55}
+.dhead .btn.mini-b{flex:none}
+.rrow.top3{box-shadow:0 0 0 3px #4ade80,0 4px 0 #000}
+.cutline{position:absolute;left:0;right:0;height:0;border-top:3px dashed #4ade80;pointer-events:none;z-index:3}
+.cutline span{position:absolute;right:8px;top:-12px;background:#14532d;color:#bbf7d0;font-size:11px;font-weight:900;padding:0 8px;border-radius:6px;border:2px solid #000}
+.dcard.type-loot{background:linear-gradient(170deg,#a16207aa,#1b2a3a 70%)}
+.dcard .rib.loot{background:#f59e0b}
+.vs{display:grid;grid-template-columns:210px 1fr 210px;gap:14px;height:100%}
+.vsmid{display:flex;flex-direction:column;gap:6px;min-width:0;align-items:center}
+.vswrap{position:relative;width:760px;height:507px;border:5px solid #000;border-radius:14px;box-shadow:0 8px 0 #000;overflow:hidden;background:#000}
+.vswrap canvas{width:100%;height:100%;display:block}
+.vstop{display:flex;gap:12px;align-items:center;width:760px;font-weight:900;font-size:15px;background:var(--panel);border:4px solid #000;border-radius:10px;padding:3px 10px;box-shadow:0 4px 0 #000}
+.vstop b{color:#fcd34d}
+.killbar,.xpbar{flex:1;height:12px;background:#0b1520;border:2px solid #000;border-radius:7px;overflow:hidden}
+.killbar i{display:block;height:100%;background:#f97316;transition:width .15s}.xpbar i{display:block;height:100%;background:#22d3ee;transition:width .15s}
+.upg{position:absolute;inset:0;background:rgba(0,0,0,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:5;animation:mpop .25s}
+.upg h3{font-size:22px;color:var(--gold);text-shadow:0 2px 0 #000}
+.upgrow{display:flex;gap:14px}
+.upchoice{position:relative;width:190px;font-family:var(--font);color:#fff;background:var(--panel2);border:4px solid #000;border-radius:14px;box-shadow:0 6px 0 #000;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;transition:transform .12s}
+.upchoice:hover{transform:translateY(-6px);box-shadow:0 0 0 4px var(--gold),0 10px 0 #000}
+.upchoice .ui{font-size:38px}.upchoice b{font-size:16px}.upchoice small{font-size:12px;color:var(--dim);text-align:center}
+.upchoice .uk{position:absolute;top:-10px;left:-10px;width:26px;height:26px;border-radius:50%;background:var(--gold);color:#000;border:3px solid #000;font-weight:900;display:flex;align-items:center;justify-content:center}
+.hpb{height:7px;background:#0b1520;border:2px solid #000;border-radius:5px;overflow:hidden;margin:2px 0}.hpb i{display:block;height:100%;background:#4ade80}
