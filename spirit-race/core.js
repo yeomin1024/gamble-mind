@@ -1,4 +1,5 @@
-// VERSION: v0.3.0 — 2026-12-16 — 강화/합성 레벨합 규칙(시너지 삭제), 낱개 뽑기+등급별 뽑기, 아이템, 던전 초/중/상급·다중 속성
+// VERSION: v0.3.1 — 2026-12-16 — 밸런스: 던전 보상 ×0.55(돈이 병목), 목표 2050, AI 강화 위험 허용치에 조급함(urge) 옵션 추가
+// v0.3.0 — 2026-12-16 — 강화/합성 레벨합 규칙(시너지 삭제), 낱개 뽑기+등급별 뽑기, 아이템, 던전 초/중/상급·다중 속성
 // v0.2.0 — 파티(최대3, 파티당 카드3) 편성/파티 단위 토벌, 플레이어 상점(타 유저 판매 카드 구매)
 // v0.1.0 — 코어 로직(카드/강화/합성/경제/던전/AI) 초기 작성
 // 연구/교육용 게임 프로토타입이며 실제 도박·금융 조언이 아닙니다.
@@ -6,7 +7,7 @@
 (function () {
   'use strict';
   const SR = (globalThis.SR = globalThis.SR || {});
-  SR.VERSION = 'v0.3.0';
+  SR.VERSION = 'v0.3.1';
 
   // ─────────────────────────────────────────────────────────────
   // 상수
@@ -34,7 +35,7 @@
     seed: 0, // 0 이면 새 게임마다 무작위 시드 생성 후 로그에 기록
     playerCount: 10, // 플레이어 포함
     maxRounds: 30,
-    targetPower: 2250, // 이 전투력 이상이면 승리 (밸런스 시뮬레이터로 조정)
+    targetPower: 2050, // 이 전투력 이상이면 승리 (밸런스 시뮬레이터로 조정)
     draw: {
       free: 6, // 시작 무료 뽑기(일반 등급) 횟수
       limit: 12, // 사이클당 유료 뽑기 한도 (0=무제한)
@@ -61,9 +62,9 @@
       attrBonus: 0.25, // 던전 속성과 겹치는 카드 속성 1개당 전투력 +25%
       roundScale: 0.015, // 라운드당 몬스터 필요 전투력 증가율(난이도 상승)
       tiers: [ // min~max: 입장 가능한 파티 전투력 범위(보너스 적용 전 기준)
-        { id: 'low', name: '초급', min: 0, max: 200, count: 2, monsterPower: 20, battleMult: 1.0, monsters: [24, 48], reward: [24, 30] },
-        { id: 'mid', name: '중급', min: 200, max: 600, count: 2, monsterPower: 55, battleMult: 1.1, monsters: [28, 52], reward: [48, 60] },
-        { id: 'high', name: '상급', min: 600, max: 1000000, count: 1, monsterPower: 130, battleMult: 1.2, monsters: [30, 56], reward: [100, 125] },
+        { id: 'low', name: '초급', min: 0, max: 200, count: 2, monsterPower: 20, battleMult: 1.0, monsters: [24, 48], reward: [13, 17] },
+        { id: 'mid', name: '중급', min: 200, max: 600, count: 2, monsterPower: 55, battleMult: 1.1, monsters: [28, 52], reward: [26, 33] },
+        { id: 'high', name: '상급', min: 600, max: 1000000, count: 1, monsterPower: 130, battleMult: 1.2, monsters: [30, 56], reward: [55, 69] },
       ],
     },
     party: { count: 3, size: 3, autoFill: true, rankCountsBench: false },
@@ -553,6 +554,8 @@
       if (draw(S, p, tiers[idx].id).ok) draws++; else break;
     }
     // 3) 강화: 주력 그룹에서 위험 허용치 안에서 가장 큰 레벨 상승이 되는 (대상, 재료 N장) 선택
+    //    위험 허용치 = 성향 기본값 + 성향별 조급함(urge) × 진행도(라운드/최대 라운드): 시간이 갈수록 승부수를 던짐
+    const risk = prof.risk + (prof.urge || 0) * (S.round / cfg.maxRounds);
     let ups = 0;
     for (let guard = 0; guard < 60; guard++) {
       const groups = groupByKey(p.cards);
@@ -566,7 +569,7 @@
           for (let n = 1; n <= Math.min(4, mats.length); n++) {
             sum += mats[n - 1].stack;
             const o = levelOdds(cfg, t.stack + sum);
-            if (o.down + o.destroy <= prof.risk + 1e-9 && o.success >= 0.35) best = n;
+            if (o.down + o.destroy <= risk + 1e-9 && o.success >= 0.35) best = n;
           }
           if (best) { reinforce(S, p, t.id, mats.slice(0, best).map((c) => c.id)); ups++; acted = true; break; }
         }
@@ -596,7 +599,7 @@
     // 5) 파티에 못 들어간 비주력 카드(벤치)는 상점에 판매 → 진열대에 올라가 다른 참가자가 구매 가능
     const fk2 = focusKey(cfg, p); let benchSold = 0;
     for (const c of p.cards.slice()) if (partyOf(p, c.id) < 0 && attrKey(c.attrs) !== fk2) { sellCard(S, p, c.id); benchSold++; }
-    L.debug('AI', { who: p.name, type: p.personality, draws, shopBuys, benchSold, upgrades: ups, synths: syn, money: `${money0}->${p.money}`, power: `${pw0}->${playerPower(cfg, p)}` });
+    L.debug('AI', { who: p.name, type: p.personality, risk: +risk.toFixed(3), draws, shopBuys, benchSold, upgrades: ups, synths: syn, money: `${money0}->${p.money}`, power: `${pw0}->${playerPower(cfg, p)}` });
   }
   // 파티별 던전 선택: 입장 가능한 급만, 공개 정보(직전 순위의 타인 전투력)만 사용. 현재 라운드의 타인 선택은 알 수 없음.
   function aiAssign(S, p) {

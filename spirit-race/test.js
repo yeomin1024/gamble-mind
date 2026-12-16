@@ -1,4 +1,4 @@
-// VERSION: v0.3.0 — 2026-12-16 — 레벨합 강화/합성, 낱개 뽑기, 아이템, 던전 등급/속성 테스트로 전면 개편. 실행: node test.js
+// VERSION: v0.3.1 — 2026-12-16 — 밸런스 가드 범위 점검 (v0.3.0: 레벨합 강화/합성, 낱개 뽑기, 아이템, 던전 등급 테스트 전면 개편). 실행: node test.js
 // v0.2.0 — 파티/상점 불변식, v0.1.0 — 코어/전투/시뮬레이터 스모크 테스트
 require('./core.js'); require('./battle.js'); require('./sim.js');
 const SR = globalThis.SR; SR.Logger.level = SR.LEVELS.WARNING;
