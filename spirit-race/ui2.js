@@ -1,4 +1,5 @@
-// VERSION: v0.4.0 — 2026-12-16 — 던전 3유형(일반/속성특화/전리품) 선택, 뱀파이어 서바이벌식 실시간 전투 UI(캔버스), 전리품·보너스 결과, 순위 승리권 표시
+// VERSION: v0.4.1 — 2026-12-16 — 전투 화면: 진영 분리·지형 렌더링, 시작 전 정령 배치(캔버스 클릭), 전투 중 클릭/Tab 으로 조종 유닛 변경
+// v0.4.0 — 2026-12-16 — 던전 3유형(일반/속성특화/전리품) 선택, 뱀파이어 서바이벌식 실시간 전투 UI(캔버스), 전리품·보너스 결과, 순위 승리권 표시
 // v0.3.0 — 2026-12-16 — 초/중/상급 던전·다중 속성 표시, 입장 범위 제한, 정찰/출정 깃발 아이템, 전투 난이도 반영 (2/2)
 // v0.2.0 — 파티별 던전 배정, 파티 단위 5x5 전투 큐, 파티 단위 결과 공개
 // v0.1.0 — 던전 선택, 5x5 전투 연출, 결과 공개, 랭킹, 종료
@@ -81,12 +82,13 @@
   // ─── 전투 (뱀파이어 서바이벌식 실시간 생존전) ───────────────────
   const BW = SR.Battle.W, BH = SR.Battle.H, DT = SR.Battle.DT, UP = SR.Battle.UPGRADES;
   const keys = {};
-  const moveKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Digit1', 'Digit2', 'Digit3'];
+  const moveKeys = ['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Digit1', 'Digit2', 'Digit3'];
   document.addEventListener('keydown', (ev) => {
     const bt = G.bt; if (!bt || !bt.running || !bt.B || bt.B.over) return;
     if (moveKeys.includes(ev.code)) ev.preventDefault();
     keys[ev.code] = true;
     if (ev.code === 'Space') bt.B.cmd.dash = true;
+    if (ev.code === 'Tab') { ev.preventDefault(); const B = bt.B, n = B.units.length; for (let k = 1; k <= n; k++) { const i = ((B.controlled == null ? -1 : B.controlled) + k) % n; if (B.units[i].alive) { takeControl(i); break; } } }
     if (bt.B.pending && ['Digit1', 'Digit2', 'Digit3'].includes(ev.code)) pickUpgrade(+ev.code.slice(-1) - 1);
   });
   document.addEventListener('keyup', (ev) => { keys[ev.code] = false; });
@@ -96,7 +98,8 @@
   const unitIcons = (u) => u.attrs.map((a) => A[a].icon).join('');
   function newBattle(ctrl) {
     const bt = G.bt;
-    bt.B = SR.Battle.create({ cards: bt.cards, dungeonAttrs: bt.d.attrs, monMult: monMultOf(bt.d), seed: bt.seed, controlled: ctrl });
+    bt.B = SR.Battle.create({ cards: bt.cards, dungeonAttrs: bt.d.attrs, monMult: monMultOf(bt.d), seed: bt.seed, controlled: ctrl, positions: bt.pos || null });
+    if (!bt.pos) bt.pos = bt.B.units.map((u) => ({ x: u.x, y: u.y })); bt.mapId = bt.B.map.id;
     bt.texts = []; bt.rings = []; bt.aura = {}; bt.lastHit = 0; bt.lastTick = 0; bt.lastHurt = 0;
     return bt.B;
   }
@@ -107,6 +110,7 @@
     L.info('BATTLE', { op: 'setup', round: S.round, party: entry.party + 1, dungeon: d.id, type: d.type, seed, monMult: +monMultOf(d).toFixed(2), units: cards.map((c) => c.attrs.join('+') + c.stack + ':' + Math.round(c.power)).join(',') });
     newBattle(G.bt.ctrl);
     setScreen(h(`<div class="vs"><div class="bpanel" id="bLeft"></div><div class="vsmid"><div class="vstop" id="vTop"></div><div class="vswrap"><canvas id="cv" width="${BW}" height="${BH}"></canvas></div><div class="tip" id="bTip"></div></div><div class="bpanel" id="bRight"></div></div>`));
+    $('#cv').onclick = onCanvasClick; $('#cv').style.cursor = 'pointer';
     drawSetupLeft(); drawRight(); drawTop(); drawCanvas();
   }
   const stepLabel = () => `파티 ${G.done.length + 1}/${G.total}`;
@@ -118,19 +122,20 @@
         <div class="tx"><b>${uName(u)}</b><br>HP ${u.maxHp} · ⚔ ${Math.round(u.power)}<br><span class="dim">${u.attrs.map((a) => SR.Battle.UNIT_BASE[a].name).join(' + ')}</span></div><div class="radio">${bt.ctrl === u.idx ? '🎮 조종' : '자동'}</div></div>`;
     }).join('');
     const rest = G.queue.length;
-    left.innerHTML = `<div class="panel"><h3>🧙 ${stepLabel()} 출전 유닛</h3><div class="tip" style="margin-bottom:6px">🎮 표시된 1기를 <b>방향키/WASD</b>로 직접 조종하고, 나머지는 따라다니며 자동 공격합니다. 눌러서 조종 유닛 변경.</div>${chips}</div>
+    left.innerHTML = `<div class="panel"><h3>🧙 ${stepLabel()} 출전 유닛</h3><div class="tip" style="margin-bottom:6px">① 정령을 눌러 <b>조종할 1기</b>를 고르세요 (🎮).<br>② 파란 <b>내 진영(아래 반)</b>을 클릭하면 선택한 정령이 그 자리로 이동합니다.<br>나머지 정령은 그 자리 근처에서 자동 전투해요.</div>${chips}<button class="btn gray" id="bAutoPos" style="font-size:13px;margin-top:6px">↺ 자동 배치</button></div>
       <div style="display:flex;flex-direction:column;gap:7px"><button class="btn big green" id="bStart">전투 시작 ▶</button><button class="btn gray" id="bAuto">조종 없이 지켜보기</button><button class="btn gray" id="bSkip">⏩ 이 파티 즉시 결과(자동)</button>${rest ? '<button class="btn gray" id="bAll">⏩ 남은 파티 전부 즉시 결과</button>' : ''}</div>`;
     left.querySelectorAll('.uchip').forEach((c) => c.onclick = () => { bt.ctrl = +c.dataset.i; newBattle(bt.ctrl); Snd.play('click'); drawSetupLeft(); drawCanvas(); });
+    $('#bAutoPos').onclick = () => { bt.pos = null; newBattle(bt.ctrl); Snd.play('click'); drawCanvas(); };
     $('#bStart').onclick = () => startBattle(bt.ctrl);
     $('#bAuto').onclick = () => startBattle(null);
     $('#bSkip').onclick = () => { pushDone(bt.entry, autoPerf(bt.entry)); nextBattle(); };
     if ($('#bAll')) $('#bAll').onclick = () => { pushDone(bt.entry, autoPerf(bt.entry)); while (G.queue.length) { const e = G.queue.shift(); pushDone(e, autoPerf(e)); } resolveAll(); };
-    $('#bTip').textContent = '상성: 💧물 > 🔥불 > 🌿풀 > 💧물 (유리 ×1.5 / 불리 ×0.7) · 몬스터를 잡으면 젬이 떨어지고 레벨업마다 강화 3택1';
+    $('#bTip').textContent = '상성: 💧물 > 🔥불 > 🌿풀 > 💧물 (유리 ×1.5 / 불리 ×0.7) · 정령을 클릭해 선택, 파란 구역을 클릭해 배치 · 전투 중에도 정령을 클릭하면 조종이 바뀝니다';
   }
   function drawRight() {
     const bt = G.bt, B = bt.B, d = bt.d;
-    $('#bRight').innerHTML = `<div class="panel"><h3>${dIcon(d)} ${d.name} <small class="dim">${d.typeName}</small></h3><div class="tip">파티 ${bt.entry.party + 1} · 유닛 ${B.units.length}기<br>목표: ${B.dur}초 안에 몬스터 <b>${B.quota}마리</b> 처치<br>몬스터 강도 ×${monMultOf(d).toFixed(2)} (파티 강도에 비례)<br><br>처치 수·남은 체력·생존으로 <b>전투 성과(×0.85~1.15)</b>가 정해지고 이 파티의 토벌 수익에 곱해집니다.${d.attrs.length ? `<br><br>${dIcon(d)} 속성 특화: 겹치는 카드 속성 1개당 전투력 +${Math.round(G.S.cfg.dungeon.attrBonus * 100)}% · 몬스터도 해당 속성이 많아요` : ''}${d.type === 'loot' ? '<br><br>💎 전리품 특화: 돈은 없지만 아이템이 많이 나와요' : ''}${G.flagParty === bt.entry.party ? `<br>🚩 출정 깃발: 성과 배율 +${G.S.cfg.items.flag.bonus.toFixed(2)}` : ''}</div></div>
-      <div class="panel"><h3>🎮 조작</h3><div class="tip">• <b>방향키 / WASD</b> = 이동<br>• <b>Space</b> = 대시(무적, 쿨 4초)<br>• 레벨업 시 <b>1·2·3</b> 키 또는 클릭으로 강화 선택<br>• 🔥화염구 · 💧물 화살 · 🌿가시 오라는 자동 공격</div></div>`;
+    $('#bRight').innerHTML = `<div class="panel"><h3>${dIcon(d)} ${d.name} <small class="dim">${d.typeName}</small></h3><div class="tip"><span class="mapchip">${B.map.icon} ${B.map.name}</span> <small class="dim">${B.map.desc}</small><br><br>파티 ${bt.entry.party + 1} · 유닛 ${B.units.length}기<br>몬스터는 <b>위쪽</b>에서 몰려오고 내 정령은 <b>아래 진영</b>을 지킵니다.<br>목표: ${B.dur}초 안에 몬스터 <b>${B.quota}마리</b> 처치<br>몬스터 강도 ×${monMultOf(d).toFixed(2)} (파티 강도에 비례)<br><br>처치 수·남은 체력·생존으로 <b>전투 성과(×0.85~1.15)</b>가 정해지고 이 파티의 토벌 수익에 곱해집니다.${d.attrs.length ? `<br><br>${dIcon(d)} 속성 특화: 겹치는 카드 속성 1개당 전투력 +${Math.round(G.S.cfg.dungeon.attrBonus * 100)}% · 몬스터도 해당 속성이 많아요` : ''}${d.type === 'loot' ? '<br><br>💎 전리품 특화: 돈은 없지만 아이템이 많이 나와요' : ''}${G.flagParty === bt.entry.party ? `<br>🚩 출정 깃발: 성과 배율 +${G.S.cfg.items.flag.bonus.toFixed(2)}` : ''}</div></div>
+      <div class="panel"><h3>🎮 조작</h3><div class="tip">• <b>방향키 / WASD</b> = 조종 중인 1기 이동<br>• <b>정령 클릭 / Tab</b> = 조종 정령 변경<br>• <b>Space</b> = 대시(무적, 쿨 4초)<br>• 레벨업 시 <b>1·2·3</b> 키 또는 클릭으로 강화 선택<br>• 🔥화염구 · 💧물 화살 · 🌿가시 오라는 자동 공격</div></div>`;
   }
   function drawTop() {
     const bt = G.bt, B = bt.B, el = $('#vTop'); if (!el) return;
@@ -143,19 +148,38 @@
   }
   function drawBattleLeft() {
     const bt = G.bt, B = bt.B, left = $('#bLeft');
-    const st = B.units.map((u) => `<div class="uchip ${u.idx === B.controlled ? 'ctrl' : ''}" data-u="${u.id}"><div class="ic">${unitIcons(u)}</div><div class="tx"><b>${uName(u)}</b><div class="hpb"><i id="hpB-${u.id}" style="width:100%"></i></div><span id="hpT-${u.id}" class="dim">HP ${u.hp}/${u.maxHp}</span></div><div class="radio">${u.idx === B.controlled ? '🎮' : '자동'}</div></div>`).join('');
+    const st = B.units.map((u) => `<div class="uchip ${u.idx === B.controlled ? 'ctrl' : ''} ${u.alive ? '' : 'dead'}" data-u="${u.id}" data-i="${u.idx}"><div class="ic">${unitIcons(u)}</div><div class="tx"><b>${uName(u)}</b><div class="hpb"><i id="hpB-${u.id}" style="width:100%"></i></div><span id="hpT-${u.id}" class="dim">HP ${u.hp}/${u.maxHp}</span></div><div class="radio">${u.idx === B.controlled ? '🎮' : '자동'}</div></div>`).join('');
     left.innerHTML = `<div class="panel"><h3>⚔ ${stepLabel()}</h3>${st}</div>
       <div class="speedrow">${B.controlled == null ? [1, 2, 4].map((s) => `<button class="btn gray ${bt.speed === s ? 'on' : ''}" data-s="${s}">×${s}</button>`).join('') : '<div class="tip">직접 조종 중 (배속 불가)</div>'}</div>
       ${B.controlled != null ? '<button class="btn gray skillbtn" id="bDash" style="font-size:14px"><div class="cdov" id="cdov"></div>💨 대시 (Space) <small id="cdT"></small></button>' : ''}
       <div style="display:flex;gap:6px">${B.controlled != null ? '<button class="btn gray" id="bToAuto" style="font-size:13px">자동으로 전환</button>' : ''}<button class="btn gray" id="bSk2" style="font-size:13px">⏩ 즉시 결과</button></div>`;
+    left.querySelectorAll('.uchip[data-i]').forEach((c) => c.onclick = () => takeControl(+c.dataset.i));
     left.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { bt.speed = +b.dataset.s; left.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', x === b)); });
     if ($('#bDash')) $('#bDash').onclick = () => { B.cmd.dash = true; };
-    if ($('#bToAuto')) $('#bToAuto').onclick = () => { B.controlled = null; drawBattleLeft(); };
+    if ($('#bToAuto')) $('#bToAuto').onclick = () => { SR.Battle.setControl(B, null); startKeyReset(); drawBattleLeft(); syncPanel(); };
     $('#bSk2').onclick = () => { bt.skip = true; };
   }
   function drawBattleRight() {
     const B = G.bt.B;
-    $('#bRight').innerHTML = `<div class="panel"><h3>🧬 획득한 강화</h3><div class="tip" id="vPicks">${B.picked.length ? '' : '레벨업하면 강화를 고를 수 있어요'}</div></div><div class="panel"><h3>🎮 조작</h3><div class="tip">• 방향키/WASD 이동 · Space 대시<br>• 레벨업: 1·2·3 키 또는 클릭<br>• 적을 많이 잡고 오래 살아남을수록 수익 배율↑</div></div>`;
+    $('#bRight').innerHTML = `<div class="panel"><h3>🧬 획득한 강화</h3><div class="tip" id="vPicks">${B.picked.length ? '' : '레벨업하면 강화를 고를 수 있어요'}</div></div><div class="panel"><h3>🎮 조작</h3><div class="tip">• 방향키/WASD 이동 · Space 대시<br>• 정령 클릭 / Tab = 조종 변경<br>• 레벨업: 1·2·3 키 또는 클릭<br>• 적을 많이 잡고 오래 살아남을수록 수익 배율↑</div></div>`;
+  }
+  const startKeyReset = () => { for (const k in keys) keys[k] = false; };
+  // 조종 유닛 변경(전투 중): 살아있는 유닛만. 자동 관전 중이면 직접 조종으로 전환
+  function takeControl(idx) {
+    const bt = G.bt; if (!bt || !bt.running || bt.ended || !bt.B || bt.B.over) return false;
+    if (!SR.Battle.setControl(bt.B, idx)) { Snd.play('bad'); return false; }
+    startKeyReset(); Snd.play('click'); drawBattleLeft(); syncPanel(); $('#bTip').textContent = `🎮 ${uName(bt.B.units[idx])} 조종 중 — 방향키/WASD 이동 · Space 대시 · 다른 정령을 클릭하면 변경`; return true;
+  }
+  // 캔버스 좌표(CSS 크기 → 내부 해상도) 변환
+  function canvasPos(ev) { const c = $('#cv'), r = c.getBoundingClientRect(); return { x: (ev.clientX - r.left) * BW / r.width, y: (ev.clientY - r.top) * BH / r.height }; }
+  function unitAt(B, p, rad) { let best = null, bd = rad; for (const u of B.units) { if (!u.alive) continue; const d = Math.hypot(u.x - p.x, u.y - p.y); if (d < bd) { bd = d; best = u; } } return best; }
+  function onCanvasClick(ev) {
+    const bt = G.bt; if (!bt || bt.ended || bt.B.over) return; const B = bt.B, p = canvasPos(ev), u = unitAt(B, p, 30);
+    if (bt.running) { if (u) takeControl(u.idx); return; }
+    // 배치 단계
+    if (u) { bt.ctrl = u.idx; newBattle(bt.ctrl); Snd.play('click'); drawSetupLeft(); drawCanvas(); return; }
+    const sel = B.units[bt.ctrl]; if (!sel) return;
+    if (SR.Battle.place(B, sel.idx, p.x, p.y)) { bt.pos[sel.idx] = { x: p.x, y: p.y }; Snd.play('flip'); drawCanvas(); } else { Snd.play('bad'); bt.badSpot = { x: p.x, y: p.y, t: performance.now() }; drawCanvas(); setTimeout(() => { if (G.bt === bt) { bt.badSpot = null; if (!bt.running) drawCanvas(); } }, 450); }
   }
   function startBattle(ctrl) {
     const bt = G.bt; Snd.play('whoosh');
@@ -185,6 +209,7 @@
       else if (f.t === 'hurt') { bt.texts.push({ x: f.x, y: f.y, t: 0, s: '-' + f.dmg, c: '#f87171' }); if (now - bt.lastHurt > 250) { Snd.play('bad'); bt.lastHurt = now; } }
       else if (f.t === 'gem') { if (now - bt.lastTick > 60) { Snd.play('tick'); bt.lastTick = now; } }
       else if (f.t === 'dash') bt.rings.push({ x: f.x, y: f.y, r: 40, t: 0, c: '255,255,255', fast: true });
+      else if (f.t === 'ctrl') { if (f.auto) { Snd.play('bad'); bt.texts.push({ x: B.units[f.idx].x, y: B.units[f.idx].y - 24, t: 0, s: '조종권 이전!', c: '#fcd34d' }); drawBattleLeft(); syncPanel(); } }
       else if (f.t === 'udie') { bt.rings.push({ x: f.x, y: f.y, r: 50, t: 0, c: '148,163,184' }); Snd.play('boom'); }
     }
     B.fx.length = 0;
@@ -215,7 +240,16 @@
     const bt = G.bt, c = $('#cv'); if (!c || !bt) return; const B = bt.B, g = c.getContext('2d');
     const bg = BG[bt.d.attrs[0] || 'none'], gr = g.createLinearGradient(0, 0, 0, BH); gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]); g.fillStyle = gr; g.fillRect(0, 0, BW, BH);
     g.strokeStyle = 'rgba(255,255,255,.045)'; g.lineWidth = 1; g.beginPath(); for (let x = 0; x <= BW; x += 60) { g.moveTo(x, 0); g.lineTo(x, BH); } for (let y = 0; y <= BH; y += 60) { g.moveTo(0, y); g.lineTo(BW, y); } g.stroke();
-    g.textAlign = 'center'; g.textBaseline = 'middle';
+    // 진영: 위=몬스터(붉은 기운), 아래=내 진영(푸른 기운) + 경계선
+    const MID = SR.Battle.MID; g.fillStyle = 'rgba(239,68,68,.07)'; g.fillRect(0, 0, BW, MID); g.fillStyle = 'rgba(59,130,246,.10)'; g.fillRect(0, MID, BW, BH - MID);
+    g.setLineDash([14, 10]); g.strokeStyle = 'rgba(252,211,77,.55)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, MID); g.lineTo(BW, MID); g.stroke(); g.setLineDash([]);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 14px sans-serif'; g.fillStyle = 'rgba(248,113,113,.55)'; g.fillText('▲ 몬스터 진영 ▲', BW / 2, MID - 14); g.fillStyle = 'rgba(147,197,253,.65)'; g.fillText('▼ 내 진영 ▼', BW / 2, MID + 14);
+    for (const o of B.obs) {
+      if (o.kind === 'swamp') { g.fillStyle = 'rgba(132,204,22,.22)'; g.strokeStyle = 'rgba(163,230,53,.45)'; g.lineWidth = 2; g.beginPath(); g.roundRect(o.x, o.y, o.w, o.h, 22); g.fill(); g.stroke(); g.font = '18px serif'; g.fillStyle = 'rgba(255,255,255,.35)'; for (let x = o.x + 30; x < o.x + o.w - 10; x += 70) g.fillText('☠', x, o.y + o.h / 2); }
+      else if (o.kind === 'water') { const wg = g.createLinearGradient(0, o.y, 0, o.y + o.h); wg.addColorStop(0, '#1d4ed8'); wg.addColorStop(1, '#1e3a8a'); g.fillStyle = wg; g.strokeStyle = '#60a5fa'; g.lineWidth = 3; g.beginPath(); g.roundRect(o.x, o.y, o.w, o.h, 30); g.fill(); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(o.x + 24, o.y + o.h * (0.3 + k * 0.2)); g.quadraticCurveTo(o.x + o.w / 2, o.y + o.h * (0.3 + k * 0.2) - 8, o.x + o.w - 24, o.y + o.h * (0.3 + k * 0.2)); g.stroke(); } }
+      else { g.fillStyle = o.kind === 'cliff' ? '#4b3b2a' : o.kind === 'pillar' ? '#6b7280' : '#57534e'; g.strokeStyle = '#111'; g.lineWidth = 3; g.beginPath(); g.roundRect(o.x, o.y, o.w, o.h, o.kind === 'cliff' ? 6 : 12); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(o.x + 4, o.y + 4, o.w - 8, Math.min(8, o.h / 3)); }
+    }
+    if (!bt.running) { g.fillStyle = 'rgba(96,165,250,.10)'; g.fillRect(0, SR.Battle.ZONE_TOP - 14, BW, BH); if (bt.badSpot) { g.strokeStyle = '#f87171'; g.lineWidth = 4; g.beginPath(); g.arc(bt.badSpot.x, bt.badSpot.y, 18, 0, 7); g.moveTo(bt.badSpot.x - 12, bt.badSpot.y - 12); g.lineTo(bt.badSpot.x + 12, bt.badSpot.y + 12); g.stroke(); } }
     for (const q of B.gems) { g.fillStyle = '#67e8f9'; g.beginPath(); g.moveTo(q.x, q.y - 6); g.lineTo(q.x + 4, q.y); g.lineTo(q.x, q.y + 6); g.lineTo(q.x - 4, q.y); g.closePath(); g.fill(); }
     for (const u of B.units) { const a = bt.aura[u.id]; if (u.alive && a && u.attrs.includes('grass')) { const gg = g.createRadialGradient(u.x, u.y, 4, u.x, u.y, a.r); gg.addColorStop(0, 'rgba(74,222,128,.05)'); gg.addColorStop(1, 'rgba(74,222,128,.28)'); g.fillStyle = gg; g.beginPath(); g.arc(u.x, u.y, a.r, 0, 7); g.fill(); g.strokeStyle = 'rgba(134,239,172,.6)'; g.lineWidth = 2; g.stroke(); } }
     for (const p of B.projs) { if (p.kind === 'fire') { g.fillStyle = '#fb923c'; g.shadowColor = '#f97316'; g.shadowBlur = 12; g.beginPath(); g.arc(p.x, p.y, 7, 0, 7); g.fill(); g.shadowBlur = 0; } else { g.strokeStyle = '#60a5fa'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04); g.stroke(); } }
@@ -226,7 +260,8 @@
       g.globalAlpha = u.alive ? (u.inv > 0 && Math.floor(u.inv * 20) % 2 ? 0.5 : 1) : 0.35;
       g.fillStyle = ctrl ? 'rgba(252,211,77,.28)' : 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(u.x, u.y, 19, 0, 7); g.fill(); if (ctrl) { g.strokeStyle = '#fcd34d'; g.lineWidth = 3; g.stroke(); }
       g.font = u.attrs.length > 1 ? '20px serif' : '26px serif'; g.fillStyle = '#fff'; g.fillText(u.alive ? unitIcons(u) : '💀', u.x, u.y + 1);
-      g.globalAlpha = 1; if (u.alive) { g.fillStyle = '#000'; g.fillRect(u.x - 18, u.y + 22, 36, 5); g.fillStyle = u.hp / u.maxHp > 0.4 ? '#4ade80' : '#f87171'; g.fillRect(u.x - 18, u.y + 22, 36 * Math.max(0, u.hp / u.maxHp), 5); }
+      g.globalAlpha = 1; if (ctrl && u.alive) { g.font = 'bold 11px sans-serif'; g.fillStyle = '#fcd34d'; g.fillText('🎮', u.x, u.y - 28); }
+      if (u.alive) { g.fillStyle = '#000'; g.fillRect(u.x - 18, u.y + 22, 36, 5); g.fillStyle = u.hp / u.maxHp > 0.4 ? '#4ade80' : '#f87171'; g.fillRect(u.x - 18, u.y + 22, 36 * Math.max(0, u.hp / u.maxHp), 5); }
     }
     for (const r of bt.rings) { g.strokeStyle = `rgba(${r.c},${1 - r.t})`; g.lineWidth = 4 * (1 - r.t) + 1; g.beginPath(); g.arc(r.x, r.y, r.r * (0.4 + 0.6 * r.t), 0, 7); g.stroke(); g.fillStyle = `rgba(${r.c},${0.18 * (1 - r.t)})`; g.fill(); }
     g.font = 'bold 15px sans-serif'; for (const t of bt.texts) { g.globalAlpha = 1 - t.t / 0.7; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(t.s, t.x, t.y - t.t * 30); g.fillStyle = t.c; g.fillText(t.s, t.x, t.y - t.t * 30); } g.globalAlpha = 1;

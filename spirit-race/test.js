@@ -1,4 +1,5 @@
-// VERSION: v0.4.0 — 2026-12-16 — 순위(3위 이내) 승리, 속성 뽑기+인기 보정, 전리품, 아이템 상점/새로고침, 성장 보너스, 던전 유형, 뱀서식 전투 테스트로 전면 개편. 실행: node test.js
+// VERSION: v0.4.1 — 2026-12-16 — 전투: 진영 분리·지형 6종·배치·조종 변경 테스트 추가 (섹션 13b)
+// v0.4.0 — 2026-12-16 — 순위(3위 이내) 승리, 속성 뽑기+인기 보정, 전리품, 아이템 상점/새로고침, 성장 보너스, 던전 유형, 뱀서식 전투 테스트로 전면 개편. 실행: node test.js
 // v0.3.1 — 밸런스 가드 범위 점검, v0.3.0 — 레벨합 강화/합성, 낱개 뽑기, 아이템, 던전 등급 테스트
 require('./core.js'); require('./battle.js'); require('./sim.js');
 const SR = globalThis.SR; SR.Logger.level = SR.LEVELS.WARNING;
@@ -153,6 +154,47 @@ ok(cfg.maxRounds === 12 && cfg.win.topN === 3 && cfg.targetPower === undefined, 
   const C = SR.Battle.create({ cards: party(2, 3), seed: 4, controlled: 0 }); C.input = { x: 1, y: 0 }; const x0 = C.units[0].x; for (let i = 0; i < 20; i++) SR.Battle.step(C, SR.Battle.DT); ok(C.units[0].x > x0 + 30 || C.pending, 'controlled unit follows input'); ok(C.units.every((u) => u.x >= 16 && u.x <= SR.Battle.W - 16), 'units stay in arena');
   const D = SR.Battle.create({ cards: party(1, 1), seed: 4, controlled: 0 }); D.input = { x: 1, y: 0 }; D.cmd.dash = true; const x1 = D.units[0].x; SR.Battle.step(D, SR.Battle.DT); ok(D.units[0].dashCd > 3.5 && D.units[0].inv > 0 && D.units[0].x - x1 > 4, 'dash: invulnerable burst with cooldown');
   ok(SR.Battle.mult('water', 'fire') === 1.5 && SR.Battle.mult('fire', 'water') === 0.7 && SR.Battle.mult('fire', 'fire') === 1, 'element advantage');
+}
+
+// 13b) v0.4.1: 진영 분리 / 지형 / 배치 / 조종 변경
+{
+  const Bt = SR.Battle, att = ['fire', 'water', 'grass'], party = (lv, n) => Array.from({ length: n }, (_, i) => ({ attrs: [att[i % 3]], stack: lv, power: 10 * Math.pow(lv, 1.5) }));
+  ok(Bt.MAPS.length >= 5 && new Set(Bt.MAPS.map((m) => m.id)).size === Bt.MAPS.length, 'at least 5 distinct maps');
+  const seen = new Set();
+  for (const m of Bt.MAPS) {
+    const B = Bt.create({ cards: party(3, 3), seed: 11, map: m.id }); seen.add(B.map.id);
+    ok(B.map.id === m.id, 'map selectable: ' + m.id);
+    ok(B.units.every((u) => Bt.validPlacement(B, u.x, u.y) && u.y >= Bt.ZONE_TOP), `default placement valid & in my half (${m.id})`);
+    ok(B.obs.every((o) => o.w > 0 && o.h > 0 && o.x >= -1 && o.x + o.w <= Bt.W + 1 && o.y >= -1 && o.y + o.h <= Bt.H + 1), `obstacles inside arena (${m.id})`);
+    const A = Bt.runAuto({ cards: party(3, 3), seed: 12, map: m.id }); ok(A.over && A.result.perf >= 0.85 - 1e-9 && A.result.perf <= 1.15 + 1e-9, `auto battle finishes on ${m.id}`);
+    ok(A.units.every((u) => u.y >= Bt.ZONE_TOP - 1e-6), `units never leave my half (${m.id})`);
+  }
+  { const set = new Set(); for (let s = 1; s <= 60; s++) set.add(Bt.create({ cards: party(2, 3), seed: s * 131 }).map.id); ok(set.size === Bt.MAPS.length, 'seed picks every map over many seeds'); }
+  ok(Bt.create({ cards: party(2, 3), seed: 7 }).map.id === Bt.create({ cards: party(2, 3), seed: 7 }).map.id, 'map is deterministic per seed');
+  // 몬스터는 위쪽 진영에서 등장
+  { const B = Bt.create({ cards: party(2, 3), seed: 3, map: 'plains' }); for (let i = 0; i < 60 && B.mons.length < 3; i++) Bt.step(B, Bt.DT); ok(B.mons.length > 0 && B.mons.every((m) => m.y <= Bt.MID + 30), 'monsters spawn in the enemy half (top)'); }
+  // 배치: 내 진영만, 장애물 안 안 됨, 전투 시작 후 불가
+  { const B = Bt.create({ cards: party(2, 3), seed: 5, map: 'lake' });
+    ok(!Bt.place(B, 0, 100, 100), 'cannot place in enemy half'); ok(!Bt.place(B, 0, 450, 430), 'cannot place inside lake'); ok(!Bt.place(B, 9, 100, 500), 'bad index rejected');
+    ok(Bt.place(B, 0, 100, 520) && B.units[0].x === 100 && B.units[0].hx === 100 && B.units[0].y === 520, 'valid placement moves unit and home');
+    const P = Bt.create({ cards: party(2, 3), seed: 5, map: 'lake', positions: [{ x: 60, y: 560 }, { x: 450, y: 430 }, { x: 800, y: 560 }] });
+    ok(P.units[0].x === 60 && P.units[2].x === 800, 'initial positions honored'); ok(P.units[1].x !== 450 || P.units[1].y !== 430, 'invalid initial position falls back');
+    Bt.step(B, Bt.DT); ok(!Bt.place(B, 1, 200, 500), 'no placement after battle starts'); }
+  // 장애물: 이동 불가(유닛), 공격 통과
+  { const B = Bt.create({ cards: party(2, 3), seed: 6, map: 'lake', controlled: 0 }); const u = B.units[0]; u.x = u.hx = 450; u.y = u.hy = 530; B.input = { x: 0, y: -1 };
+    let inside = false; for (let i = 0; i < 90; i++) { Bt.step(B, Bt.DT); B.pending = null; for (const o of B.obs) if (o.solid && u.x > o.x && u.x < o.x + o.w && u.y > o.y && u.y < o.y + o.h) inside = true; if (B.over) break; }
+    ok(!inside, 'unit cannot walk into the lake'); ok(u.y > 490 - 1, `stopped below the lake edge (y=${u.y.toFixed(0)})`); }
+  // 늪: 느려짐
+  { const B = Bt.create({ cards: party(2, 3), seed: 6, map: 'swamp', controlled: 0 }); ok(Bt.MAPS.find((m) => m.id === 'swamp').build(B).some((o) => o.slow < 1 && !o.solid), 'swamp slows without blocking'); }
+  // 조종: 1기만 입력에 반응, 나머지는 자동. 변경 가능, 죽은 유닛은 불가, 사망 시 자동 이양
+  { const B = Bt.create({ cards: party(3, 3), seed: 9, map: 'plains', controlled: 0 }); const x0 = B.units.map((u) => u.x); B.input = { x: 1, y: 0 };
+    for (let i = 0; i < 12; i++) { Bt.step(B, Bt.DT); B.pending = null; } ok(B.units[0].x > x0[0] + 20, 'selected unit follows input');
+    ok(Math.abs(B.units[1].x - x0[1]) < 40 && Math.abs(B.units[2].x - x0[2]) < 40, 'other units hold near home (auto)');
+    ok(Bt.setControl(B, 2) && B.controlled === 2 && B.input.x === 0, 'setControl switches control and clears input'); B.input = { x: -1, y: 0 }; const a0 = B.units[0].x, c0 = B.units[2].x;
+    for (let i = 0; i < 12; i++) { Bt.step(B, Bt.DT); B.pending = null; } ok(B.units[2].x < c0 - 20, 'new unit now follows input'); ok(Math.abs(B.units[0].x - a0) < 60, 'old unit no longer driven by input');
+    B.units[1].alive = false; ok(!Bt.setControl(B, 1), 'cannot control a dead unit'); ok(Bt.setControl(B, null) && B.controlled === null, 'null = all auto');
+    Bt.setControl(B, 2); B.units[2].alive = false; B.units[2].hp = 0; Bt.step(B, Bt.DT); B.pending = null; ok(B.controlled === 0, 'control passes to a surviving unit when the controlled unit dies'); }
+  { const B = Bt.create({ cards: party(2, 3), seed: 4, controlled: 1 }); B.cmd.dash = true; Bt.step(B, Bt.DT); ok(B.units[1].dashCd > 3.5 && B.units[0].dashCd === 0, 'dash applies to the controlled unit only'); }
 }
 // 14) 설정 검증
 { const r = SR.validateConfig({ draw: { free: 'x' }, enhance: { successBase: NaN }, win: { topN: 99 }, dungeon: { types: [{ count: 0 }] } }); ok(r.warns.length >= 2 && r.cfg.draw.free === 6 && r.cfg.enhance.successBase === 0.92, 'invalid config falls back'); ok(r.cfg.win.topN === 9 && r.cfg.dungeon.types.find((t) => t.id === 'special').count >= 1, 'topN clamped, special count ≥1'); }

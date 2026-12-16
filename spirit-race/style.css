@@ -1,4 +1,4 @@
-/* VERSION: v0.4.0 — 2026-12-16 — 뱀서식 전투(.vs*)·특화 일정(.sched)·순위 승리권(.top3/.cutline)·성장 보너스 배지 스타일 추가 (v0.3.0: 상점 탭·강화 스테퍼·던전 등급) */
+/* VERSION: v0.4.1 — 2026-12-16 — 전투 배치/조종 칩 스타일(.mapchip, .uchip.dead) 추가 (v0.4.0: 뱀서식 전투(.vs*)·특화 일정(.sched)·순위 승리권(.top3/.cutline)·성장 보너스 배지 스타일 추가 (v0.3.0: 상점 탭·강화 스테퍼·던전 등급) */
 :root{
   --felt:#0f3b33; --felt2:#0a2a25; --panel:#1b2a3a; --panel2:#243649; --ink:#0a1018; --line:#0b1520;
   --gold:#f5c542; --red:#ff4d4d; --green:#4ade80; --blue:#4aa3ff; --orange:#ff9a3c; --text:#f2efe6; --dim:#9fb0c0;
@@ -384,3 +384,7 @@ body.nocrt #crt{display:none}
 .upchoice .ui{font-size:38px}.upchoice b{font-size:16px}.upchoice small{font-size:12px;color:var(--dim);text-align:center}
 .upchoice .uk{position:absolute;top:-10px;left:-10px;width:26px;height:26px;border-radius:50%;background:var(--gold);color:#000;border:3px solid #000;font-weight:900;display:flex;align-items:center;justify-content:center}
 .hpb{height:7px;background:#0b1520;border:2px solid #000;border-radius:5px;overflow:hidden;margin:2px 0}.hpb i{display:block;height:100%;background:#4ade80}
+
+/* v0.4.1: 전투 배치/조종 변경 */
+.uchip.dead{opacity:.45;filter:grayscale(1);cursor:not-allowed}
+.mapchip{display:inline-block;background:var(--gold);color:#000;font-weight:900;border-radius:8px;padding:2px 8px;margin-bottom:4px}
