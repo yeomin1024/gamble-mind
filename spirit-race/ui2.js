@@ -1,4 +1,5 @@
-// VERSION: v0.2.0 — 2026-12-16 — 파티별 던전 배정, 파티 단위 5x5 전투 큐, 파티 단위 결과 공개 (2/2)
+// VERSION: v0.3.0 — 2026-12-16 — 초/중/상급 던전·다중 속성 표시, 입장 범위 제한, 정찰/출정 깃발 아이템, 전투 난이도 반영 (2/2)
+// v0.2.0 — 파티별 던전 배정, 파티 단위 5x5 전투 큐, 파티 단위 결과 공개
 // v0.1.0 — 던전 선택, 5x5 전투 연출, 결과 공개, 랭킹, 종료
 (function () {
   'use strict';
@@ -10,20 +11,27 @@
   // ─── 던전 선택 (파티별 배정) ───────────────────────────────
   const uIcon = (u) => u.attrs.map((a) => A[a].icon).join('');
   const uName = (u) => u.attrs.map((a) => A[a].name).join('') + (u.attrs.length > 1 ? ' ✦' : '') + ' ' + u.stack + '★';
+  const dIcon = (d) => d.attrs.map((a) => A[a].icon).join('') || '❔';
+  const rangeTxt = (d) => (d.max >= 1e6 ? `${d.min}+` : `${d.min}~${d.max}`);
   function renderDungeons() {
-    const S = G.S, p = S.players[0], cfg = S.cfg, mp = cfg.dungeon.monsterPower; G.assign = {};
+    const S = G.S, p = S.players[0], cfg = S.cfg; G.assign = {}; G.flagParty = null;
     const pts = p.parties.map((pt, i) => i).filter((i) => p.parties[i].length);
     const cards = S.dungeons.map((d) => {
-      const sp = d.attr ? `<div class="rib">${A[d.attr].icon} ${A[d.attr].name} 속성 특화 · ${A[d.attr].name} 전투력 +${Math.round(cfg.dungeon.attr.powerBonus * 100)}%</div>` : '';
-      const tog = pts.map((i) => { const pw = SR.partyPower(cfg, p, i, d.attr), solo = Math.min(d.monsters, Math.floor(pw / mp)); return `<button class="ptog" data-p="${i}" data-d="${d.id}">파티${i + 1} ⚔${pw}<br><small>혼자면 ${solo}마리·💰${solo * d.reward}</small></button>`; }).join('');
-      return `<div class="dcard ${d.attr ? 'special' : ''}" data-id="${d.id}" style="--sc:${d.attr ? A[d.attr].color + '88' : '#000'}">${sp}
-        <div class="dn">${d.name}</div><div class="big">${d.attr ? A[d.attr].icon : '❔'}</div>
-        <div class="kv"><span>몬스터 총량</span><b>${d.monsters}마리</b></div><div class="kv"><span>마리당 보상</span><b>💰${d.reward}</b></div>
-        <div class="est"><span class="dim">보낼 파티를 눌러 배정 (파티마다 다른 던전 가능)</span><div class="pb2">${tog}</div></div>
-        <div class="who">참가 파티 <q>??</q>개</div></div>`;
+      const bonus = d.attrs.length ? `<div class="rib">${d.attrs.map((a) => A[a].icon + A[a].name).join(' · ')} 속성 · 겹치면 +${Math.round(cfg.dungeon.attrBonus * 100)}%</div>` : '<div class="rib gray">무속성</div>';
+      const tog = pts.map((i) => {
+        const raw = SR.partyPower(cfg, p, i), ok = SR.canEnter(d, raw), pw = SR.partyPower(cfg, p, i, d.attrs), solo = Math.min(d.monsters, Math.floor(pw / d.mp));
+        return `<button class="ptog" data-p="${i}" data-d="${d.id}" ${ok ? '' : 'disabled'}>파티${i + 1} ⚔${raw}${pw !== raw ? `→${pw}` : ''}<br><small>${ok ? `혼자면 ${solo}마리·💰${solo * d.reward}` : (raw < d.min ? '전투력 부족' : '전투력 초과')}</small></button>`;
+      }).join('');
+      return `<div class="dcard tier-${d.tier} ${d.attrs.length ? 'special' : ''}" data-id="${d.id}" style="--sc:${d.attrs.length ? A[d.attrs[0]].color + '88' : '#000'}">${bonus}
+        <div class="tierbadge">${d.tierName} <small>⚔ ${rangeTxt(d)}</small></div><div class="dn">${d.name}</div><div class="big">${dIcon(d)}</div>
+        <div class="kv"><span>몬스터 총량</span><b>${d.monsters}마리</b></div><div class="kv"><span>마리당 보상</span><b>💰${d.reward}</b></div><div class="kv"><span>필요 전투력/마리</span><b>${Math.round(d.mp)}</b></div>
+        <div class="est"><div class="pb2">${tog || '<span class="dim">편성된 파티가 없어요</span>'}</div></div>
+        <div class="who" data-who="${d.id}">${S.scouted[d.id] != null ? `AI 파티 <q>${S.scouted[d.id]}</q>개` : '참가 파티 <q>??</q>개'}</div>
+        ${p.items.scout > 0 || S.scouted[d.id] != null ? `<button class="btn gray scoutb" data-sc="${d.id}" ${S.scouted[d.id] != null ? 'disabled' : ''}>${S.scouted[d.id] != null ? `🔭 AI ${S.scouted[d.id]}파티` : `🔭 정찰 (${p.items.scout})`}</button>` : ''}</div>`;
     }).join('');
-    const n = setScreen(h(`<div class="dsel"><h2>⚔ 파티를 어디로 보낼까요? <small style="font-size:14px;color:#9fb0c0">참가 규모는 토벌이 끝나야 공개됩니다</small></h2><div class="row">${cards}</div>
-      <div style="display:flex;justify-content:space-between;align-items:center"><button class="btn gray" id="dBack">◀ 정비로</button><div class="stepbar" id="dSum">파티를 배정하세요</div><button class="btn big red" id="dGo" disabled>출정!</button></div></div>`));
+    const flagOpt = p.items.flag > 0 ? `<label class="flagsel">🚩 깃발(${p.items.flag}) <select id="dFlag"><option value="">사용 안 함</option>${pts.map((i) => `<option value="${i}">파티 ${i + 1}</option>`).join('')}</select></label>` : '';
+    const n = setScreen(h(`<div class="dsel"><h2>⚔ 파티를 어디로 보낼까요? <small style="font-size:14px;color:#9fb0c0">파티 전투력이 던전의 입장 범위에 들어야 해요 · 참가 규모는 토벌이 끝나야 공개</small></h2><div class="row">${cards}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><button class="btn gray" id="dBack">◀ 정비로</button>${flagOpt}<div class="stepbar" id="dSum">파티를 배정하세요</div><button class="btn big red" id="dGo" disabled>출정!</button></div></div>`));
     const refresh = () => {
       n.querySelectorAll('.ptog').forEach((b) => b.classList.toggle('on', G.assign[b.dataset.p] === b.dataset.d));
       const ks = Object.keys(G.assign);
@@ -32,11 +40,22 @@
       n.querySelectorAll('.dcard').forEach((c) => c.classList.toggle('sel', ks.some((k) => G.assign[k] === c.dataset.id)));
     };
     n.querySelectorAll('.ptog').forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); if (G.assign[b.dataset.p] === b.dataset.d) delete G.assign[b.dataset.p]; else G.assign[b.dataset.p] = b.dataset.d; Snd.play('click'); refresh(); });
+    n.querySelectorAll('[data-sc]').forEach((b) => b.onclick = (ev) => {
+      ev.stopPropagation(); const r = SR.scout(S, p, b.dataset.sc); if (!r.ok) return Snd.play('bad');
+      Snd.play('good'); U.saveGame(); const wh = n.querySelector(`[data-who="${b.dataset.sc}"]`); wh.innerHTML = `AI 파티 <q>${r.count}</q>개`; floatText(wh, '정찰 완료!', 'gold'); b.textContent = `🔭 AI ${r.count}파티`; b.disabled = true;
+    });
     $('#dBack').onclick = () => { Snd.play('click'); U.renderCamp(false); };
     $('#dGo').onclick = () => {
       Snd.play('whoosh'); G.queue = Object.keys(G.assign).map(Number).sort().map((i) => ({ party: i, dungeon: G.assign[i] })); G.done = []; G.total = G.queue.length;
-      L.info('DECISION', { round: S.round, op: 'deploy', parties: G.queue.map((e) => `P${e.party + 1}>${e.dungeon}`).join(',') }); nextBattle();
+      const fl = $('#dFlag') && $('#dFlag').value !== '' ? +$('#dFlag').value : null; G.flagParty = null;
+      if (fl != null && G.assign[fl] != null && p.items.flag > 0) { p.items.flag--; G.flagParty = fl; L.info('ITEM', { op: 'flag', party: fl + 1, bonus: cfg.items.flag.bonus }); }
+      L.info('DECISION', { round: S.round, op: 'deploy', parties: G.queue.map((e) => `P${e.party + 1}>${e.dungeon}`).join(','), flag: G.flagParty == null ? 'none' : 'P' + (G.flagParty + 1) }); nextBattle();
     };
+  }
+  // 전투 성과 기록 (깃발 아이템 보너스 반영)
+  function pushDone(entry, perf) {
+    const bonus = G.flagParty === entry.party ? G.S.cfg.items.flag.bonus : 0;
+    G.done.push({ party: entry.party, dungeon: entry.dungeon, perf: perf + bonus, flag: bonus > 0 });
   }
   function nextBattle() {
     if (!G.queue.length) return resolveAll();
@@ -48,8 +67,8 @@
   }
   function autoPerf(entry) { // 자동 전투 결과만 (조종 없음)
     const S = G.S, p = S.players[0], d = S.dungeons.find((x) => x.id === entry.dungeon);
-    const cards = SR.partyCards(p, entry.party).map((c) => ({ attrs: c.attrs, stack: c.stack, power: SR.cardPower(S.cfg, c, d.attr) }));
-    const B = SR.Battle.runAuto({ cards, dungeonAttr: d.attr, seed: (SR.rnd(S) * 2147483647) | 0, controlled: null });
+    const cards = SR.partyCards(p, entry.party).map((c) => ({ attrs: c.attrs, stack: c.stack, power: SR.cardPower(S.cfg, c, d.attrs) }));
+    const B = SR.Battle.runAuto({ cards, dungeonAttrs: d.attrs, monMult: 1.15 * d.battleMult, seed: (SR.rnd(S) * 2147483647) | 0, controlled: null });
     return B.result.perf;
   }
 
@@ -58,18 +77,18 @@
   const setPos = (el, x, y) => { el.style.transform = `translate(${x * CELL}px,${y * CELL}px)`; el.dataset.x = x; el.dataset.y = y; };
   function newBattle(controlled) {
     const bt = G.bt;
-    bt.B = SR.Battle.create({ cards: bt.cards, dungeonAttr: bt.d.attr, seed: bt.seed, layout: bt.layout, controlled });
+    bt.B = SR.Battle.create({ cards: bt.cards, dungeonAttrs: bt.d.attrs, monMult: 1.15 * bt.d.battleMult, seed: bt.seed, layout: bt.layout, controlled });
     return bt.B;
   }
   function renderBattleSetup(entry) {
     const S = G.S, p = S.players[0], d = S.dungeons.find((x) => x.id === entry.dungeon);
-    const cards = SR.partyCards(p, entry.party).map((c) => ({ attrs: c.attrs, stack: c.stack, power: SR.cardPower(S.cfg, c, d.attr) }));
+    const cards = SR.partyCards(p, entry.party).map((c) => ({ attrs: c.attrs, stack: c.stack, power: SR.cardPower(S.cfg, c, d.attrs) }));
     const seed = (SR.rnd(S) * 2147483647) | 0;
     const best = cards.reduce((bi, c, i) => (c.power > cards[bi].power ? i : bi), 0);
     G.bt = { d, entry, cards, seed, layout: SR.Battle.defaultLayout(cards.map((c) => c.attrs)), ctrl: best, placing: null, els: {}, running: false, skip: false };
     L.info('BATTLE', { op: 'setup', round: S.round, party: entry.party + 1, dungeon: d.id, seed, units: cards.map((c) => c.attrs.join('+') + c.stack + ':' + Math.round(c.power)).join(',') });
     newBattle(G.bt.ctrl);
-    setScreen(h(`<div class="battle"><div class="bpanel" id="bLeft"></div><div class="boardwrap"><div class="board dattr-${d.attr || 'none'}" id="board"></div><div class="tip" id="bTip"></div></div><div class="bpanel" id="bRight"></div></div>`));
+    setScreen(h(`<div class="battle"><div class="bpanel" id="bLeft"></div><div class="boardwrap"><div class="board dattr-${d.attrs[0] || 'none'}" id="board"></div><div class="tip" id="bTip"></div></div><div class="bpanel" id="bRight"></div></div>`));
     buildBoard(); drawSetupLeft(); drawRight();
     $('#board').onclick = onBoardClick;
   }
@@ -107,15 +126,15 @@
     });
     $('#bStart').onclick = () => startBattle(bt.ctrl);
     $('#bAuto').onclick = () => startBattle(null);
-    $('#bSkip').onclick = () => { G.done.push({ party: bt.entry.party, dungeon: bt.entry.dungeon, perf: autoPerf(bt.entry) }); nextBattle(); };
-    if ($('#bAll')) $('#bAll').onclick = () => { G.done.push({ party: bt.entry.party, dungeon: bt.entry.dungeon, perf: autoPerf(bt.entry) }); while (G.queue.length) { const e = G.queue.shift(); G.done.push({ party: e.party, dungeon: e.dungeon, perf: autoPerf(e) }); } resolveAll(); };
+    $('#bSkip').onclick = () => { pushDone(bt.entry, autoPerf(bt.entry)); nextBattle(); };
+    if ($('#bAll')) $('#bAll').onclick = () => { pushDone(bt.entry, autoPerf(bt.entry)); while (G.queue.length) { const e = G.queue.shift(); pushDone(e, autoPerf(e)); } resolveAll(); };
     $('#bTip').textContent = '상성: 💧물 > 🔥불 > 🌿풀 > 💧물 (공격 1.5배 / 역상성 0.7배) · 혼합 유닛은 유리한 속성으로 공격';
   }
   function newBattleKeepLayout() { const bt = G.bt; newBattle(bt.ctrl); buildBoard(); }
   function drawRight() {
     const bt = G.bt, B = bt.B, d = bt.d;
     const mc = {}; B.mons.forEach((m) => { mc[m.attr] = (mc[m.attr] || 0) + 1; });
-    $('#bRight').innerHTML = `<div class="panel"><h3>${d.attr ? A[d.attr].icon : '❔'} ${d.name}</h3><div class="tip">파티 ${bt.entry.party + 1} · 유닛 ${B.units.length}기<br>몬스터 ${B.total}기 출현<br>${Object.keys(mc).map((a) => `${MONICON[a]} ${SR.Battle.MON_BASE[a].name} ×${mc[a]}`).join('<br>')}<br><br>처치 수·남은 체력·속도로 <b>전투 성과(×0.85~1.15)</b>가 정해지고 이 파티의 토벌 수익에 곱해집니다.${d.attr ? `<br><br>${A[d.attr].icon} 특화 던전: ${A[d.attr].name} 전투력 +${Math.round(G.S.cfg.dungeon.attr.powerBonus * 100)}%` : ''}</div></div>
+    $('#bRight').innerHTML = `<div class="panel"><h3>${dIcon(d)} ${d.name} <small class="dim">${d.tierName}</small></h3><div class="tip">파티 ${bt.entry.party + 1} · 유닛 ${B.units.length}기<br>몬스터 ${B.total}기 출현<br>${Object.keys(mc).map((a) => `${MONICON[a]} ${SR.Battle.MON_BASE[a].name} ×${mc[a]}`).join('<br>')}<br><br>처치 수·남은 체력·속도로 <b>전투 성과(×0.85~1.15)</b>가 정해지고 이 파티의 토벌 수익에 곱해집니다.${d.attrs.length ? `<br><br>${dIcon(d)} 던전 속성: 겹치는 카드 속성 1개당 전투력 +${Math.round(G.S.cfg.dungeon.attrBonus * 100)}% · 몬스터도 해당 속성이 많아요` : ''}${G.flagParty === bt.entry.party ? `<br>🚩 출정 깃발: 성과 배율 +${G.S.cfg.items.flag.bonus.toFixed(2)}` : ''}</div></div>
       <div class="panel"><h3>🎮 조작</h3><div class="tip">• 빈 칸 클릭 = 이동<br>• 몬스터 클릭 = 집중 공격<br>• <b>Space</b> / 스킬 버튼 = 스킬<br>• 조종 안 할 땐 자동 행동</div></div>`;
   }
   function onBoardClick(ev) {
@@ -226,9 +245,9 @@
     const r = B.result, ok = r.reason === 'clear', more = G.queue.length > 0;
     const ban = h(`<div class="banner" style="color:${ok ? '#fde047' : '#f87171'}">${ok ? '토벌 성공!' : r.reason === 'wipe' ? '전멸…' : '시간 초과'}</div>`);
     $('#board').appendChild(ban); Snd.play(ok ? 'win' : 'lose'); await sleep(900);
-    $('#bLeft').innerHTML = `<div class="panel"><h3>📊 ${stepLabel()} 결과</h3><div class="tip" style="font-size:14px;line-height:1.9">처치 <b>${r.killed}/${r.total}</b><br>아군 체력 <b>${Math.round(r.hpFrac * 100)}%</b><br>소요 <b>${r.ticks}틱</b><br>전투 점수 <b>${Math.round(r.score * 100)}</b><br><span style="color:#fde047;font-size:20px">수익 배율 ×${r.perf.toFixed(2)}</span></div></div><button class="btn big gold" id="bFin">${more ? '다음 파티 ▶' : '정산하기 ▶'}</button>`;
+    $('#bLeft').innerHTML = `<div class="panel"><h3>📊 ${stepLabel()} 결과</h3><div class="tip" style="font-size:14px;line-height:1.9">처치 <b>${r.killed}/${r.total}</b><br>아군 체력 <b>${Math.round(r.hpFrac * 100)}%</b><br>소요 <b>${r.ticks}틱</b><br>전투 점수 <b>${Math.round(r.score * 100)}</b><br><span style="color:#fde047;font-size:20px">수익 배율 ×${r.perf.toFixed(2)}${G.flagParty === bt.entry.party ? ` +${G.S.cfg.items.flag.bonus.toFixed(2)}🚩` : ''}</span></div></div><button class="btn big gold" id="bFin">${more ? '다음 파티 ▶' : '정산하기 ▶'}</button>`;
     await waitClick($('#bFin'));
-    G.done.push({ party: bt.entry.party, dungeon: bt.entry.dungeon, perf: r.perf }); nextBattle();
+    pushDone(bt.entry, r.perf); nextBattle();
   }
   const saveGameSafe = () => { if (G.S.over) store.del('sr_save'); else U.saveGame(); };
 
@@ -236,7 +255,7 @@
   async function renderResults(res) {
     const S = G.S, me = res.per[0];
     const mineIn = (id) => me.entries.some((e) => e.dungeon === id);
-    const cards = S.dungeons.map((d) => `<div class="rcard ${mineIn(d.id) ? 'mine' : ''}" data-id="${d.id}"><div style="font-weight:900">${d.attr ? A[d.attr].icon : '❔'} ${d.name} ${mineIn(d.id) ? '<span style="color:#fcd34d">(내 파티)</span>' : ''}</div>
+    const cards = S.dungeons.map((d) => `<div class="rcard ${mineIn(d.id) ? 'mine' : ''}" data-id="${d.id}"><div style="font-weight:900">${dIcon(d)} ${d.name} <small class="dim">${d.tierName}</small> ${mineIn(d.id) ? '<span style="color:#fcd34d">(내 파티)</span>' : ''}</div>
       <div class="dim" style="font-size:12px">몬스터 ${d.monsters}마리 · 💰${d.reward}/마리</div><div class="cnt">??</div><div class="dim cl" style="text-align:center;font-size:12px">파티가 참가했습니다</div>
       <div class="mon"><i style="width:0"></i></div><div class="tip" data-lab></div><ul></ul></div>`).join('');
     const n = setScreen(h(`<div class="res"><h2>🏰 토벌 결과 — 참가자 공개!</h2><div class="row">${cards}</div><div class="mygain" id="myg"></div><div style="text-align:center"><button class="btn big gold" id="rNext" style="visibility:hidden">순위 발표 ▶</button></div></div>`));
@@ -262,7 +281,7 @@
   }
 
   // ─── 순위 ───────────────────────────────────────────────
-  const stackHtml = (r) => ATTR_STR.map((a) => `${A[a].icon}${r.stacks[a]}`).join(' ') + r.hybrids.map((hb) => ` <span class="hy">✦${hb.attrs.map((a) => A[a].name).join('')}${hb.stack}</span>`).join('');
+  const stackHtml = (r) => ATTR_STR.map((a) => `${A[a].icon}${r.stacks[a]}`).join(' ') + r.hybrids.map((hb) => ` <span class="hy">✦${hb.attrs.map((a) => A[a].name).join('')}Lv${hb.stack}</span>`).join('');
   const ATTR_STR = SR.ATTRS;
   async function renderRanking(res) {
     const S = G.S, cfg = S.cfg, ranking = res.ranking, prev = G.prevRanking, over = res.over;
@@ -303,7 +322,7 @@
     const why = win ? `라운드 ${over.round}에 목표 전투력 ${cfg.targetPower.toLocaleString()} 달성!` + (over.winners.length > 1 ? ` (동시 달성: ${names})` : ' 가장 먼저 도달했어요.')
       : over.reason === 'target' ? `${names}가(이) 라운드 ${over.round}에 먼저 목표를 달성했습니다.` : `${cfg.maxRounds}라운드가 끝날 때까지 목표 전투력에 도달하지 못했습니다.`;
     const p = S.players[0];
-    const n = setScreen(h(`<div class="end ${win ? 'win' : 'lose'}"><h1>${win ? '🏆 승리!' : '💀 패배…'}</h1><div class="sum"><b>${why}</b><br>최종 순위 ${me.rank}위 · 전투력 ${me.power.toLocaleString()} · 보유 💰${me.money.toLocaleString()}<br>누적 처치 ${p.stats.kills}마리 · 누적 수익 ${p.stats.gold.toLocaleString()} 💰 · 구매한 팩 ${p.packsBought}개<br><span class="dim" style="font-size:12px">시드 ${cfg.seed} (같은 시드로 설정에서 재현 가능)</span></div>
+    const n = setScreen(h(`<div class="end ${win ? 'win' : 'lose'}"><h1>${win ? '🏆 승리!' : '💀 패배…'}</h1><div class="sum"><b>${why}</b><br>최종 순위 ${me.rank}위 · 전투력 ${me.power.toLocaleString()} · 보유 💰${me.money.toLocaleString()}<br>누적 처치 ${p.stats.kills}마리 · 누적 수익 ${p.stats.gold.toLocaleString()} 💰 · 유료 뽑기 ${p.drawsBought}회<br><span class="dim" style="font-size:12px">시드 ${cfg.seed} (같은 시드로 설정에서 재현 가능)</span></div>
       <div style="display:flex;gap:12px"><button class="btn big green" id="eAgain">다시 하기</button><button class="btn gray" id="eSet">설정</button><button class="btn gray" id="eTitle">타이틀</button></div></div>`));
     Snd.play(win ? 'win' : 'lose'); if (win) for (let i = 0; i < 6; i++) setTimeout(() => burst(n.querySelector('h1'), ['#fde047', '#f97316', '#fff', '#4ade80'], 24), i * 300);
     $('#eAgain').onclick = () => { Snd.play('click'); U.startNewGame(); };

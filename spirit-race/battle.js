@@ -1,4 +1,5 @@
-// VERSION: v0.2.0 — 2026-12-16 — 유닛을 '파티 소속 카드 1장 = 1기'로 변경(최대 3기), 혼합 카드 유닛 지원
+// VERSION: v0.3.0 — 2026-12-16 — 던전 다중 속성(dungeonAttrs) 지원
+// v0.2.0 — 유닛을 '파티 소속 카드 1장 = 1기'로 변경(최대 3기), 혼합 카드 유닛 지원
 // v0.1.0 — 5x5 자동 전투 엔진 초기 작성 (틱 기반, DOM 비의존)
 // 파티의 카드 한 장이 유닛 한 기. 그 중 1기를 플레이어가 조종(이동/집중공격/스킬), 나머지는 자동.
 (function () {
@@ -37,7 +38,7 @@
   }
   const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
-  // opts: {cards:[{attrs,stack,power}], dungeonAttr, count, seed, layout:[{x,y}], controlled:index|null, monMult}
+  // opts: {cards:[{attrs,stack,power}], dungeonAttrs:[...], count, seed, layout:[{x,y}], controlled:index|null, monMult}
   function create(opts) {
     const cards = opts.cards.slice(0, 3), n = cards.length;
     const tot = Math.max(1, cards.reduce((t, c) => t + c.power, 0));
@@ -63,7 +64,7 @@
     for (let x = 3; x < W; x++) for (let y = 0; y < H; y++) cells.push({ x, y });
     for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd(B) * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
     for (let i = 0; i < B.total; i++) {
-      const attr = opts.dungeonAttr && rnd(B) < 0.7 ? opts.dungeonAttr : SR.ATTRS[Math.floor(rnd(B) * 3)];
+      const da = opts.dungeonAttrs || [], attr = da.length && rnd(B) < 0.7 ? da[Math.floor(rnd(B) * da.length)] : SR.ATTRS[Math.floor(rnd(B) * 3)];
       const b = MON_BASE[attr], hp = Math.round(b.hp * scale * B.monMult);
       B.mons.push({ id: 'm' + (i + 1), side: 'm', attr, attrs: [attr], x: cells[i].x, y: cells[i].y, hp, maxHp: hp, atk: Math.round(b.atk * scale * B.monMult), range: b.range, alive: true, name: b.name });
     }

@@ -1,4 +1,4 @@
-/* VERSION: v0.1.0 — 2026-12-16 — 발라트로풍 UI 스타일 (CRT, 칩/카드 질감, 연출 키프레임) */
+/* VERSION: v0.3.0 — 2026-12-16 — 상점 탭·강화 스테퍼·던전 등급 스타일 추가 (v0.1.0 기본) */
 :root{
   --felt:#0f3b33; --felt2:#0a2a25; --panel:#1b2a3a; --panel2:#243649; --ink:#0a1018; --line:#0b1520;
   --gold:#f5c542; --red:#ff4d4d; --green:#4ade80; --blue:#4aa3ff; --orange:#ff9a3c; --text:#f2efe6; --dim:#9fb0c0;
@@ -309,3 +309,46 @@ body.nocrt #crt{display:none}
 .stepbar{text-align:center;font-weight:900;color:var(--gold);font-size:15px}
 .ent.hyb .body{background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%)}
 .ent.unit .body{letter-spacing:-4px}
+
+/* v0.3.0 — 상점 탭(뽑기/아이템), 강화 스테퍼, 던전 등급 */
+.side .market{flex:1.25;min-height:0;display:flex;flex-direction:column}
+.side .action{flex:1;min-height:0}
+.market h3{flex:none;flex-wrap:wrap;gap:4px}
+.mbody{flex:1;min-height:0;overflow:auto;font-size:12px}
+.mbody::-webkit-scrollbar,.action::-webkit-scrollbar{width:8px}.mbody::-webkit-scrollbar-thumb,.action::-webkit-scrollbar-thumb{background:#000;border-radius:4px}
+.tab{padding:1px 6px}
+.dhead{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;margin-bottom:4px;gap:6px}
+.dhead b{color:#fcd34d}
+.drawlist{display:flex;flex-direction:column;gap:4px}
+.trow{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.28);border:2px solid #000;border-radius:9px;padding:3px 6px}
+.trow .ti{font-size:22px;width:28px;text-align:center}
+.trow .tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.trow .tx b{font-size:13px}.trow .tx small{font-size:10px;color:var(--dim);font-weight:700}
+.trow .own{color:#fcd34d}
+.trow .tb{display:flex;gap:3px;flex:none}
+.trow.t1{box-shadow:inset 3px 0 #94a3b8}.trow.t2{box-shadow:inset 3px 0 #fbbf24}.trow.t3{box-shadow:inset 3px 0 #67e8f9}
+.btn.mini-b{font-size:11px;padding:2px 7px;border-width:2px;box-shadow:0 3px 0 #000;border-radius:7px;white-space:nowrap}
+.btn.mini-b:disabled{opacity:.4}
+.stepper{display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:900;font-size:13px}
+.stepper .sn{font-size:22px;color:#fcd34d;min-width:26px;text-align:center;text-shadow:0 2px 0 #000}
+.card.matsel{outline:3px dashed #fcd34d;outline-offset:2px}
+.card.matsel::after{background:#fb923c}
+.market table{width:100%;font-size:11px}
+.sp-d{display:inline-block;margin:2px 5px;padding:2px 10px;border:3px solid #000;border-radius:10px;background:#1e293b;font-size:16px;font-weight:900}
+.sp-d.t-low{background:#14532d}.sp-d.t-mid{background:#78350f}.sp-d.t-high{background:#7f1d1d}
+.splash .up{color:#4ade80}.splash .down{color:#f87171}
+.dsel .row{gap:10px}
+.dcard{padding:10px;gap:5px}
+.dcard .big{font-size:34px}
+.dcard .dn{font-size:16px}
+.dcard .kv{font-size:12px}
+.dcard .rib{font-size:11px;padding:1px 8px}
+.dcard .rib.gray{background:#94a3b8}
+.dcard .tierbadge{align-self:flex-start;font-weight:900;font-size:13px;padding:1px 10px;border:3px solid #000;border-radius:9px;background:#475569}
+.dcard.tier-low .tierbadge{background:#16a34a}.dcard.tier-mid .tierbadge{background:#d97706}.dcard.tier-high .tierbadge{background:#dc2626}
+.dcard .tierbadge small{font-size:10px;opacity:.85}
+.dcard .who{font-size:14px;padding:4px}
+.dcard .est .pb2{display:flex;flex-direction:column;gap:4px}
+.dcard .scoutb{font-size:11px;padding:2px 8px;box-shadow:0 3px 0 #000;border-width:2px}
+.flagsel{font-weight:900;font-size:13px;display:flex;align-items:center;gap:6px}
+.flagsel select{font-family:var(--font);font-weight:800;background:#0b1520;color:#fff;border:2px solid #000;border-radius:6px;padding:2px 4px}
