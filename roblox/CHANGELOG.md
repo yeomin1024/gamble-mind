@@ -21,3 +21,8 @@
 - 사운드: 에셋 ID 가 비어 있어 **무음**. `GambleClient` 의 `SFX_IDS` 를 채우면 재생.
 - AI 대전만 지원(PvP 없음). CRT/소용돌이 셰이더는 미구현(Roblox UI 로는 단순화).
 - 선공/후공은 웹과 동일하게 표시 외 규칙 효과 없음.
+
+## v0.1.1 — 2026-12-21 — GambleCore 로딩 강화 (서버/클라이언트)
+- **증상:** Studio 에서 `Attempted to call require with invalid argument(s)` (GambleServer.server:9). `Shared/GambleCore` 가 ModuleScript 가 아닌 종류(Script/LocalScript/Folder)로 만들어졌을 때 발생.
+- **변경:** `GambleServer.server.lua`, `GambleClient.client.lua` 에 `loadCore()` 추가. ReplicatedStorage 전체에서 이름이 `GambleCore` 인 ModuleScript 를 찾아 require (폴더 이름 `Shared` 에 의존하지 않음). 종류가 틀리면 ClassName 과 경로를 알려주는 에러를 낸다.
+- 규칙/AI 로직 변경 없음 (GambleCore.lua 불변). 

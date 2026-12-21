@@ -8,7 +8,24 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 
-local GM = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GambleCore")) 
+local function loadCore() 
+  local found
+  local deadline = os.clock() + 15
+  repeat
+    for _, inst in ipairs(ReplicatedStorage:GetDescendants()) do
+      if inst.Name == "GambleCore" then
+        found = inst
+        if inst:IsA("ModuleScript") then return require(inst) end
+      end
+    end
+    task.wait(0.25)
+  until os.clock() > deadline
+  if found then
+    error(("[GambleCore] '%s' \u{C758} \u{C885}\u{B958}\u{AC00} %s \u{C785}\u{B2C8}\u{B2E4}. ModuleScript \u{C5EC}\u{C57C} \u{D569}\u{B2C8}\u{B2E4}. \u{C0AD}\u{C81C}\u{D558}\u{ACE0} ModuleScript \u{B97C} \u{C0C8}\u{B85C} \u{B9CC}\u{B4E4}\u{C5B4} \u{B0B4}\u{C6A9}\u{C744} \u{BD99}\u{C5EC}\u{B123}\u{C73C}\u{C138}\u{C694}."):format(found:GetFullName(), found.ClassName), 0)
+  end
+  error("[GambleCore] ReplicatedStorage \u{C548}\u{C5D0}\u{C11C} \u{C774}\u{B984}\u{C774} \u{C815}\u{D655}\u{D788} GambleCore \u{C778} ModuleScript \u{B97C} \u{CC3E}\u{C9C0} \u{BABB}\u{D588}\u{C2B5}\u{B2C8}\u{B2E4} (\u{B300}\u{C18C}\u{BB38}\u{C790}\u{B7}\u{C55E}\u{B4A4} \u{AE00}\u{C790} \u{D655}\u{C778}).", 0)
+end
+local GM = loadCore() 
 local Remotes = ReplicatedStorage:WaitForChild("GambleRemotes")
 local ActionRemote = Remotes:WaitForChild("Action")
 local StateRemote = Remotes:WaitForChild("State")

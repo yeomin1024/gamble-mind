@@ -1,12 +1,29 @@
 --!nonstrict
--- VERSION: v0.1.0 — 2026-12-18 — Gamble Mind Roblox 서버. 플레이어마다 독립된 매치(사람=side 0, AI=side 1)를 서버가 판정한다.
+-- VERSION: v0.1.1 — 2026-12-21 — loadCore(): GambleCore 위치/종류 자동 탐색 + 명확한 에러 (require invalid argument 대응). v0.1.0 — Gamble Mind Roblox 서버. 플레이어마다 독립된 매치(사람=side 0, AI=side 1)를 서버가 판정한다.
 -- 원칙: 클라이언트는 "무엇을 하고 싶은지"만 보내고, 판정·난수·AI·숨은 정보는 전부 서버에 있다 (GM.viewFor 가 숨은 정보를 걸러서 보냄).
 -- 로그: [UI] 단계는 클라이언트 요청/AI 진행을 기록 (GM.Logger 레벨: DEBUG/INFO/WARN/OFF, 아래 LOG_LEVEL 로 조절). 연구/교육용, 실제 도박·투자 조언 아님.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local GM = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GambleCore"))
+local function loadCore() -- GambleCore 모듈을 ReplicatedStorage 어디에 두었든 찾고, ModuleScript 가 아니면 원인을 명확히 알린다
+  local found
+  local deadline = os.clock() + 15
+  repeat
+    for _, inst in ipairs(ReplicatedStorage:GetDescendants()) do
+      if inst.Name == "GambleCore" then
+        found = inst
+        if inst:IsA("ModuleScript") then return require(inst) end
+      end
+    end
+    task.wait(0.25)
+  until os.clock() > deadline
+  if found then
+    error(("[GambleCore] '%s' 의 종류가 %s 입니다. ModuleScript 여야 합니다. 삭제하고 ModuleScript 를 새로 만들어 내용을 붙여넣으세요."):format(found:GetFullName(), found.ClassName), 0)
+  end
+  error("[GambleCore] ReplicatedStorage 안에서 이름이 정확히 GambleCore 인 ModuleScript 를 찾지 못했습니다 (대소문자·앞뒤 글자 확인).", 0)
+end
+local GM = loadCore()
 local LOG_LEVEL = "INFO" -- "DEBUG" 로 바꾸면 요청 단위 로그까지 출력
 GM.Logger.setLevel(LOG_LEVEL)
 local function ulog(kv, level) GM.Logger.log("SERVER", level or "INFO", kv) end

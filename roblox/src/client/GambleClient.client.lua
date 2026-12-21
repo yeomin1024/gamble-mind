@@ -1,5 +1,5 @@
 --!nonstrict
--- VERSION: v0.1.0 — 2026-12-18 — Gamble Mind Roblox 클라이언트 UI (웹 UI v0.5.0 의 구조·흐름 포팅). 전부 코드로 GUI 를 만든다 (에디터 작업 없음).
+-- VERSION: v0.1.1 — 2026-12-21 — loadCore() 추가. v0.1.0 — Gamble Mind Roblox 클라이언트 UI (웹 UI v0.5.0 의 구조·흐름 포팅). 전부 코드로 GUI 를 만든다 (에디터 작업 없음).
 -- 클라이언트는 서버가 보내는 스냅샷(GM.viewFor)만 그린다. 게임 판정은 하지 않는다. 연구/교육용, 실제 도박·투자 조언 아님.
 -- 사운드: Roblox 는 에셋 ID 가 필요하므로 아래 SFX_IDS 에 본인이 쓸 수 있는 오디오 에셋 ID 를 채우면 재생된다 (비어 있으면 조용히 건너뜀).
 
@@ -8,7 +8,24 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 
-local GM = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GambleCore")) -- 상수/표(카드 이름·설명)만 사용
+local function loadCore() -- GambleCore 모듈을 ReplicatedStorage 어디에 두었든 찾고, ModuleScript 가 아니면 원인을 명확히 알린다
+  local found
+  local deadline = os.clock() + 15
+  repeat
+    for _, inst in ipairs(ReplicatedStorage:GetDescendants()) do
+      if inst.Name == "GambleCore" then
+        found = inst
+        if inst:IsA("ModuleScript") then return require(inst) end
+      end
+    end
+    task.wait(0.25)
+  until os.clock() > deadline
+  if found then
+    error(("[GambleCore] '%s' 의 종류가 %s 입니다. ModuleScript 여야 합니다. 삭제하고 ModuleScript 를 새로 만들어 내용을 붙여넣으세요."):format(found:GetFullName(), found.ClassName), 0)
+  end
+  error("[GambleCore] ReplicatedStorage 안에서 이름이 정확히 GambleCore 인 ModuleScript 를 찾지 못했습니다 (대소문자·앞뒤 글자 확인).", 0)
+end
+local GM = loadCore() -- 상수/표(카드 이름·설명)만 사용
 local Remotes = ReplicatedStorage:WaitForChild("GambleRemotes")
 local ActionRemote = Remotes:WaitForChild("Action")
 local StateRemote = Remotes:WaitForChild("State")
