@@ -1,25 +1,25 @@
---!nonstrict
--- VERSION: v0.1.0 ? 2026-12-18 ? Gamble Mind Roblox ????? UI (? UI v0.5.0 ? ????? ??). ?? ??? GUI ? ??? (??? ?? ??).
--- ?????? ??? ??? ???(GM.viewFor)? ???. ?? ??? ?? ???. ??/???, ?? ????? ?? ??.
--- ???: Roblox ? ?? ID ? ????? ?? SFX_IDS ? ??? ? ? ?? ??? ?? ID ? ??? ???? (?? ??? ??? ???).
+
+
+
+
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 
-local GM = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GambleCore")) -- ??/?(?? ?????)? ??
+local GM = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GambleCore")) 
 local Remotes = ReplicatedStorage:WaitForChild("GambleRemotes")
 local ActionRemote = Remotes:WaitForChild("Action")
 local StateRemote = Remotes:WaitForChild("State")
 local CHEATS, CHEAT_IDS, CAT, ITEMS, ITEM_IDS = GM.CHEATS, GM.CHEAT_IDS, GM.CAT, GM.ITEMS, GM.ITEM_IDS
 
-local SFX_IDS = { -- ?: click = "rbxassetid://1234567890"
+local SFX_IDS = { 
   click = "", select = "", deal = "", shuffle = "", flip = "", win = "", lose = "", tie = "", gameWin = "", gameLose = "",
   coin = "", coinLand = "", alert = "", cheat = "", item = "", hit = "", miss = "", ready = "",
 }
 
--- ---------- ?? ----------
+
 local C = {
   ink = Color3.fromRGB(12, 22, 24), panel = Color3.fromRGB(44, 58, 60), panel2 = Color3.fromRGB(30, 42, 44), edge = Color3.fromRGB(63, 82, 84),
   cream = Color3.fromRGB(243, 236, 216), mut = Color3.fromRGB(157, 177, 173), gold = Color3.fromRGB(245, 197, 66),
@@ -39,7 +39,7 @@ local REASON = {
 local PHASE_NAME = { prep = "\u{D589}\u{B3D9} \u{C120}\u{D0DD}", review = "\u{BC1C}\u{AC01}\u{B7}\u{D0D0}\u{C9C0}", pick = "\u{CE74}\u{B4DC} \u{C120}\u{D0DD}", tamper = "\u{ACF5}\u{AC1C} \u{C804} \u{D655}\u{C778}", result = "\u{ACB0}\u{ACFC}", gameover = "\u{AC8C}\u{C784} \u{C885}\u{B8CC}" }
 local PH_LABEL = { prep = "\u{D589}\u{B3D9} \u{C120}\u{D0DD}", review = "\u{D655}\u{C778}", pick = "\u{C120}\u{D0DD}", tamper = "\u{ACF5}\u{AC1C} \u{C804}" }
 
--- ---------- GUI ??? ----------
+
 local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
 gui.Name = "GambleMindUI"; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = true; gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling; gui.DisplayOrder = 10
@@ -74,7 +74,7 @@ local function panel(parent, props)
 end
 local function tween(o, t, goal, style, dir) local tw = TweenService:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), goal); tw:Play(); return tw end
 
--- ---------- ??? ----------
+
 local soundOn = true
 local soundCache = {}
 local function sfx(name)
@@ -85,7 +85,7 @@ local function sfx(name)
   s:Play()
 end
 
--- ---------- ??: ??? ?? ????? ? ? (???? ??) ----------
+
 local bg = mk("Frame", { Name = "Background", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(14, 44, 44), BorderSizePixel = 0, ZIndex = 0 }, gui)
 local g1 = mk("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(14, 44, 44)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(30, 92, 80)), ColorSequenceKeypoint.new(1, Color3.fromRGB(84, 30, 66)) }) }, bg)
 local bg2 = mk("Frame", { Name = "Swirl", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 0 }, gui)
@@ -101,8 +101,8 @@ local overlay = mk("Frame", { Name = "Overlay", Size = UDim2.fromScale(1, 1), Ba
 
 local function clear(f) for _, c in ipairs(f:GetChildren()) do c:Destroy() end end
 
--- ---------- ?? ----------
-local view = nil -- ??? ?? ???
+
+local view = nil 
 local setup = { specialty = nil, items = {}, hand = GM.HAND_DEFAULT }
 local sel, mode, logOpen = {}, "menu", false
 local prevHand, prevSlot, lastVerdict, lastAlert = {}, { "", "" }, "", ""
@@ -112,7 +112,7 @@ local function selList() local l = {}; for id in pairs(sel) do table.insert(l, i
 local function selCount() local n = 0; for _ in pairs(sel) do n += 1 end; return n end
 local render
 
--- ---------- ?? / ?? ----------
+
 local function button(parent, text, subText, colorKey, onClick, disabled, size)
   local cols = BTN[colorKey or "grey"]
   local b = mk("TextButton", { Size = size or UDim2.fromOffset(150, 58), BackgroundColor3 = cols[1], Text = "", AutoButtonColor = false, BorderSizePixel = 0, Active = not disabled }, parent)
@@ -131,7 +131,7 @@ local function button(parent, text, subText, colorKey, onClick, disabled, size)
   return b
 end
 
--- ???/???/?? ?? (??????? ??)
+
 local function tile(parent, o)
   local col = BTN[o.color or "purple"]
   local b = mk("TextButton", { Size = UDim2.fromOffset(176, 214), BackgroundColor3 = o.item and Color3.fromRGB(74, 65, 48) or Color3.fromRGB(58, 74, 76), Text = "", AutoButtonColor = false, BorderSizePixel = 0 }, parent)
@@ -168,7 +168,7 @@ local function itemTile(parent, id, o)
     star = o.on and "\u{C120}\u{D0DD}\u{B428}" or nil, on = o.on, off = o.off, why = o.why, onClick = o.onClick })
 end
 
--- ---------- ?? ----------
+
 local function suitColor(s) return (s == "\u{2665}" or s == "\u{2666}") and C.suitRed or C.suitBlk end
 local function cardFace(btn, card, w, h)
   if type(card.r) == "number" then
@@ -201,7 +201,7 @@ local function cardBack(btn, w, h)
   local d = mk("Frame", { BackgroundColor3 = C.blue, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(w * 0.34, w * 0.34), Rotation = 45 }, inner)
   stroke(d, 3, C.ink)
 end
--- o: back, can, selected, rot, z, onClick, peeked
+
 local function makeCard(parent, card, w, h, o)
   local b = mk("TextButton", { Size = UDim2.fromOffset(w, h), BackgroundColor3 = C.cream, Text = "", AutoButtonColor = false, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 1),
     Rotation = o.rot or 0, ZIndex = o.z or 1, Active = o.can == true }, parent)
@@ -212,7 +212,7 @@ local function makeCard(parent, card, w, h, o)
   return b
 end
 
--- ---------- ??? ----------
+
 local function renderTitle()
   local sf = mk("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new() }, root)
   local col = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -40, 0, 0), Position = UDim2.fromOffset(20, 20), AutomaticSize = Enum.AutomaticSize.Y }, sf)
@@ -250,7 +250,7 @@ local function renderTitle()
     { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(0.8, 0, 0, 60), LayoutOrder = 9 })
 end
 
--- ---------- ?? ----------
+
 local function renderCoin(v)
   local box = panel(root, { Size = UDim2.fromOffset(520, 360), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55) })
   local coin = mk("Frame", { BackgroundColor3 = Color3.fromRGB(224, 168, 40), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 90), Size = UDim2.fromOffset(110, 110), ZIndex = 3 }, box)
@@ -268,7 +268,7 @@ local function renderCoin(v)
     button(acts, "\u{B4B7}\u{BA74}", nil, "blue", function() fire("CoinGuess", { guess = "T" }) end)
     return
   end
-  -- ??? ??? ?: ? ?? ???? ?? ??
+  
   if coinState.doneSeed ~= v.seed then
     coinState.animating = true; title.Text = "\u{B3D9}\u{C804}\u{C774} \u{B3CC}\u{C544}\u{AC11}\u{B2C8}\u{B2E4}\u{2026}"; sfx("coin")
     task.spawn(function()
@@ -300,7 +300,7 @@ local function renderCoin(v)
   end
 end
 
--- ---------- ??? / ?? ----------
+
 local function closeOverlay() clear(overlay); overlay.Visible = false end
 local function openTray(title, sub, builder, width)
   clear(overlay); overlay.Visible = true
@@ -359,12 +359,12 @@ local function showPending(v)
   local g = v.game
   local lines = {}
   for _, a in ipairs(g.pending) do table.insert(lines, ("%s \u{B7} \u{C0C1}\u{B300}\u{AC00} %s"):format(a.round == 0 and "\u{C154}\u{D50C} \u{C804}" or ("R" .. a.round), a.action)) end
-  local acts = openTray("\u{26A0} \u{C758}\u{C2EC}\u{C2A4}\u{B7EC}\u{C6B4} \u{D589}\u{B3D9}", table.concat(lines, "\n") .. ("\n\u{C18D}\u{C784}\u{C218}\u{B97C} \u{D0D0}\u{C9C0}\u{D560}\u{AE4C}\u{C694}? (\u{B0A8}\u{C740} %d\u{D68C} \u{B7} \u{BE57}\u{B098}\u{AC00}\u{BA74} \u{2212}1)"):format(v.detects.me), function() end, 460)
+  local acts = openTray("\u{26A0} \u{C758}\u{C2EC}\u{C2A4}\u{B7EC}\u{C6B4} \u{D589}\u{B3D9}", table.concat(lines, "\n") .. ("\n\u{C18D}\u{C784}\u{C218}\u{B97C} \u{D0D0}\u{C9C0}\u{D560}\u{AE4C}\u{C694}\u{3F} (\u{B0A8}\u{C740} %d\u{D68C} \u{B7} \u{BE57}\u{B098}\u{AC00}\u{BA74} \u{2212}1)"):format(v.detects.me), function() end, 460)
   button(acts, "\u{D0D0}\u{C9C0}\u{D55C}\u{B2E4}", nil, "green", function() fire("AskYes"); mode = "accuse"; render(view) end, false, UDim2.fromOffset(150, 52))
   button(acts, "\u{B118}\u{C5B4}\u{AC04}\u{B2E4}", nil, "grey", function() fire("AskNo") end, false, UDim2.fromOffset(150, 52))
 end
 
--- ---------- ?? ?? ----------
+
 local function chipsRow(parent, n)
   local f = mk("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20) }, parent)
   hlist(f, 4, false, Enum.HorizontalAlignment.Left)
@@ -440,7 +440,7 @@ local function renderGame(v)
   local canSelPick = ph == "pick" and g.pick == nil
   local win = ph == "review" or ph == "tamper"
 
-  -- ?? ?? (?? ??? ??? ??? ? ??)
+  
   if (mode == "accuse" and (g.accuseWhy ~= nil or not win)) or (mode == "cheat-swap" and (ph ~= "tamper" or g.done.me)) or ((mode == "cheat" or mode == "item") and g.done.me) then mode = "menu" end
   local handIds = {}
   for _, c in ipairs(g.hand) do handIds[c.id] = true end
@@ -458,7 +458,7 @@ local function renderGame(v)
   local handZ = mk("Frame", { Position = UDim2.fromOffset(0, foeH + feltH + 8), Size = UDim2.new(1, 0, 0, handH), BackgroundTransparency = 1 }, main)
   local dock = mk("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, dockH), BackgroundTransparency = 1 }, main)
 
-  -- ?? ??? (??)
+  
   local foeRemain = math.max(0, g.foeCount - ((g.foePicked and ph ~= "result" and ph ~= "gameover") and 1 or 0))
   label(foeZ, ("\u{C0C1}\u{B300} \u{B7} %d\u{C7A5} \u{B0A8}\u{C74C}"):format(foeRemain), 15, C.mut, { Size = UDim2.new(1, 0, 0, 18) })
   local fw, fh = math.floor(cw * 0.56), math.floor(ch * 0.56)
@@ -472,7 +472,7 @@ local function renderGame(v)
     for i, c in ipairs(g.known) do makeCard(pk, c, fw, fh, { peeked = true, z = i }).Position = UDim2.fromOffset(34 + i * (fw + 4), fh + 4) end
   end
 
-  -- ??: ?? ? ? + VS
+  
   local showFoe = ph == "result" or ph == "gameover"
   local slotW, slotH = math.floor(cw * 1.06), math.floor(ch * 1.06)
   local function slot(xScale, tagText, glow)
@@ -504,7 +504,7 @@ local function renderGame(v)
   end
   prevSlot = { k0, k1 }
 
-  -- ?? ?? / ???? / ??
+  
   local y = 22 + slotH + 8
   if showFoe and g.result then
     local r = g.result
@@ -536,7 +536,7 @@ local function renderGame(v)
   end
   if v.notice ~= "" then label(felt, v.notice, 16, Color3.fromRGB(255, 213, 138), { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.new(1, -20, 0, 22), TextXAlignment = Enum.TextXAlignment.Center }) end
 
-  -- ? ? (???)
+  
   local role = g.first == "me" and "\u{C120}\u{ACF5}" or "\u{D6C4}\u{ACF5}"
   label(handZ, ("\u{B0B4} \u{D328} \u{B7} %s \u{B7} \u{D0B9}\u{ACFC} \u{C5D0}\u{C774}\u{C2A4} \u{BCF4}\u{C720}"):format(role), 15, C.mut, { Size = UDim2.new(1, 0, 0, 18) })
   local hand = {}
@@ -570,7 +570,7 @@ local function renderGame(v)
   if newCount > 0 then sfx(g.round == 0 and "shuffle" or "deal") end
   prevHand = newHand
 
-  -- ?? + ?? ?
+  
   local numSel = 0
   for id in pairs(sel) do if id:match("^[\u{2660}\u{2665}\u{2666}\u{2663}]") then numSel += 1 end end
   local nsel = selCount()
@@ -621,7 +621,7 @@ local function renderGame(v)
     button(btnRow, "\u{C544}\u{C774}\u{D15C}", left > 0 and ("\u{B0A8}\u{C740} %d\u{AC1C}"):format(left) or "\u{BAA8}\u{B450} \u{C0AC}\u{C6A9}", "orange", function() mode = "item"; render(view) end, left == 0, UDim2.fromOffset(120, 58))
   end
 
-  -- ??? / ??
+  
   closeOverlay()
   if mode == "cheat" then showCheatTray(v)
   elseif mode == "item" then showItemTray(v)
@@ -634,10 +634,10 @@ local function renderGame(v)
   end
 end
 
--- ---------- ?? ??? ----------
+
 render = function(v)
-  view = v -- ?? ??? ?? ??? ??
-  if coinState.animating then return end -- ?? ?? ??? ?? ??? ?? (??? ?? view ? ??)
+  view = v 
+  if coinState.animating then return end 
   clear(root)
   if not v or v.stage == "none" or v.stage == nil then
     prevHand = {}; prevSlot = { "", "" }; lastVerdict = ""; lastAlert = ""; mode = "menu"; sel = {}; closeOverlay()

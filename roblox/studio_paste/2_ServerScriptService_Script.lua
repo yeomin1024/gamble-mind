@@ -1,28 +1,28 @@
---!nonstrict
--- VERSION: v0.1.0 ? 2026-12-18 ? Gamble Mind Roblox ??. ?????? ??? ??(??=side 0, AI=side 1)? ??? ????.
--- ??: ?????? "??? ?? ???"? ???, ??????AI??? ??? ?? ??? ?? (GM.viewFor ? ?? ??? ??? ??).
--- ??: [UI] ??? ????? ??/AI ??? ?? (GM.Logger ??: DEBUG/INFO/WARN/OFF, ?? LOG_LEVEL ? ??). ??/???, ?? ????? ?? ??.
+
+
+
+
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GM = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GambleCore"))
-local LOG_LEVEL = "INFO" -- "DEBUG" ? ??? ?? ?? ???? ??
+local LOG_LEVEL = "INFO" 
 GM.Logger.setLevel(LOG_LEVEL)
 local function ulog(kv, level) GM.Logger.log("SERVER", level or "INFO", kv) end
 
--- ---------- ??? ----------
+
 local Remotes = Instance.new("Folder")
 Remotes.Name = "GambleRemotes"
 local ActionRemote = Instance.new("RemoteEvent"); ActionRemote.Name = "Action"; ActionRemote.Parent = Remotes
 local StateRemote = Instance.new("RemoteEvent"); StateRemote.Name = "State"; StateRemote.Parent = Remotes
 Remotes.Parent = ReplicatedStorage
 
--- ---------- ?? ----------
-local sessions = {} -- [Player] = { m, notice, aiToken, rate }
-local AI_PICK_DELAY = { 0.8, 1.7 } -- ??? ??(?? RNG ??)
+
+local sessions = {} 
+local AI_PICK_DELAY = { 0.8, 1.7 } 
 local AI_STEP_DELAY = { 0.5, 0.9 }
-local COIN_ANIM_SECONDS = 3.2 -- ????? ?? ?? ??? ??: ? ?? ?? AI? ??? ???
+local COIN_ANIM_SECONDS = 3.2 
 local MAX_ACTIONS_PER_SEC = 20
 
 local REASON_TXT = {
@@ -50,7 +50,7 @@ aiStep = function(player, s)
   if not mm.g or not GM.AI.needsAct(mm, 1) then return end
   local delay = rand(mm.g.phase == "pick" and AI_PICK_DELAY or AI_STEP_DELAY)
   task.delay(delay, function()
-    if sessions[player] ~= s or s.m ~= mm or s.aiToken ~= token then return end -- ??? ????? ? ??? ??
+    if sessions[player] ~= s or s.m ~= mm or s.aiToken ~= token then return end 
     local from = mm.g.phase
     GM.AI.act(mm, 1)
     ulog({ ai = "act", game = mm.g.no, round = mm.g.round, from = from, to = mm.g.phase }, "DEBUG")
@@ -64,7 +64,7 @@ local function afterAction(player, s)
   aiStep(player, s)
 end
 
--- ---------- ?? ?? ----------
+
 local function isId(t, id) return type(id) == "string" and t[id] ~= nil end
 local function validItems(list)
   local out, seen = {}, {}
@@ -76,7 +76,7 @@ local function validItems(list)
 end
 local function visibleActsPrompted(m) for _, a in ipairs(GM.visibleFoeActs(m, 0)) do a.prompted = true end end
 
--- ---------- ?? ?? ----------
+
 local handlers = {}
 
 function handlers.StartMatch(player, payload)
@@ -106,7 +106,7 @@ function handlers.CoinGuess(player, payload, s)
   if not r.ok then return end
   ulog({ act = "coin", guess = guess, coin = r.coin, winner = r.winner })
   push(player)
-  if m.coinWinner == 1 then -- ? ??? AI? ??? ??? (??? ?? ?)
+  if m.coinWinner == 1 then 
     task.delay(COIN_ANIM_SECONDS + 1.2, function()
       if sessions[player] ~= s or s.m ~= m or m.stage ~= "order" then return end
       GM.AI.chooseOrder(m, 1)
@@ -195,7 +195,7 @@ function handlers.Accuse(player, payload, s)
   afterAction(player, s)
 end
 
-function handlers.AskYes(player, _, s) visibleActsPrompted(s.m); push(player) end -- ?? ?? ?????? ??
+function handlers.AskYes(player, _, s) visibleActsPrompted(s.m); push(player) end 
 function handlers.AskNo(player, _, s) visibleActsPrompted(s.m); push(player) end
 
 local NEEDS_SESSION = { Quit = false, StartMatch = false }
@@ -203,7 +203,7 @@ ActionRemote.OnServerEvent:Connect(function(player, name, payload)
   if type(name) ~= "string" then return end
   local handler = handlers[name]
   if not handler then return end
-  -- ?? ?? ?? (?? MAX_ACTIONS_PER_SEC)
+  
   local now = os.clock()
   local bucket = player:GetAttribute("gmBucketT") or now
   local count = player:GetAttribute("gmBucketN") or 0

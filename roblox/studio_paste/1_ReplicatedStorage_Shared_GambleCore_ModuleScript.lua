@@ -1,9 +1,9 @@
---!nonstrict
--- VERSION: v0.1.0 ? 2026-12-18 ? web core.js v0.5.0 ? Luau ?? (??????AI ??). ??/??? ??? ??, ?? ????? ?? ??.
--- ?? ??: ???? ? ???? ?? ?? 0(??)/1(AI). ? ???? {[0]=a,[1]=b} (GM.pair). ??? Lua ???? 1??.
--- RNG: mulberry32 ? bit32 ? ??? ?? ? ?? ???? ? ??? ?? ???(?? ???? ???? ??).
--- ??: [??] ? ??: prep(?? ??, ??) ? ?? ? review(??????????, ??) ? (pick(?? ??) ? tamper(?? ? ??, ??) ? ?? ?? ? result) ??
--- ? ??? Roblox API ? ???? ??? (?? Luau) ? Studio ???? `luau` CLI ? ??? ??.
+
+
+
+
+
+
 
 local GM = {}
 local VERSION = "v0.1.0"
@@ -13,7 +13,7 @@ GM.WEB_CORE_VERSION = "v0.5.0"
 local function pair(a, b) return { [0] = a, [1] = b } end
 GM.pair = pair
 
--- ---------- Set (?? ?? ??) ----------
+
 local Set = {}
 Set.__index = Set
 function Set.new() return setmetatable({ _l = {}, _m = {} }, Set) end
@@ -23,7 +23,7 @@ function Set:size() return #self._l end
 function Set:list() return table.clone(self._l) end
 GM.Set = Set
 
--- ---------- ?? ----------
+
 local function floor(x) return math.floor(x) end
 local function clamp(x, a, b) return math.max(a, math.min(b, x)) end
 local function filter(arr, fn) local out = {}; for _, v in ipairs(arr) do if fn(v) then table.insert(out, v) end end; return out end
@@ -31,7 +31,7 @@ local function map(arr, fn) local out = {}; for i, v in ipairs(arr) do out[i] = 
 local function contains(arr, x) for _, v in ipairs(arr) do if v == x then return true end end; return false end
 local function slice(arr, a, b) local out = {}; for i = a, math.min(b, #arr) do table.insert(out, arr[i]) end; return out end
 local function concat(a, b) local out = table.clone(a); for _, v in ipairs(b) do table.insert(out, v) end; return out end
-local function stableSort(arr, cmp) -- JS Array.sort ? ?? ?? ?? (cmp(a,b) < 0 ?? a ??)
+local function stableSort(arr, cmp) 
   for i = 2, #arr do
     local v, j = arr[i], i - 1
     while j >= 1 and cmp(arr[j], v) > 0 do arr[j + 1] = arr[j]; j -= 1 end
@@ -41,7 +41,7 @@ local function stableSort(arr, cmp) -- JS Array.sort ? ?? ?? ?? (cmp(a,b) < 0 ??
 end
 local function round2(x) return floor(x * 100 + 0.5) / 100 end
 
--- ---------- Logger: [STAGE] [TIMESTAMP] key=value ----------
+
 local LEVELS = { DEBUG = 0, INFO = 1, WARN = 2, OFF = 3 }
 local Logger = { level = LEVELS.INFO, sinks = {} }
 GM.Logger = Logger
@@ -66,20 +66,20 @@ function Logger.log(stage, level, kv)
   local line = ("[%s] [%s] "):format(stage, os.date("!%H:%M:%S")) .. table.concat(parts, " ")
   for _, s in ipairs(Logger.sinks) do s(level, line) end
 end
-local warnFn = warn or print -- Roblox ?? warn ? ??, ?? Luau CLI ?? ??
+local warnFn = warn or print 
 table.insert(Logger.sinks, function(lv, line) if lv == "WARN" then warnFn(line) else print(line) end end)
 local function L(stage, kv, level) Logger.log(stage, level or "INFO", kv) end
 
--- ---------- ?? ?? (?? ???): pub=???? ??? ??, priv=??? ????? ??? ?? ----------
+
 local function nmOf(s) return s == 0 and "\u{B098}" or "\u{C0C1}\u{B300}" end
 local function ev(m, side, pub, priv, privGiven)
   local g = m.g
   local p = priv
-  if not privGiven then p = pub end -- priv ??? ???? pub ? ??
+  if not privGiven then p = pub end 
   table.insert(m.feed, { game = g and g.no or 0, round = g and g.round or 0, side = side, pub = pub, priv = p })
 end
 
--- ---------- RNG: mulberry32 (?? ??) ----------
+
 local function imul(a, b)
   local ah, al = bit32.rshift(a, 16), bit32.band(a, 0xFFFF)
   return bit32.band(al * b + bit32.lshift(bit32.band(ah * b, 0xFFFF), 16), 0xFFFFFFFF)
@@ -95,7 +95,7 @@ local function mulberry32(seed)
 end
 GM.mulberry32 = mulberry32
 
--- ---------- ?? / ??? ??? ----------
+
 local GAUGE_MAX, FAKE_MAX_GAUGE, DETECTS_PER_MATCH, BLIND_PER_MATCH, GAUGE_START, GAUGE_MIN = 5, 2, 2, 1, 1, 1
 local BIAS_K, BIAS_CARDS, PEEK_COUNT, EXCH_PEEK, HAND_DEFAULT, MAX_SKILLS, VIS_DIV = 0.6, { 2, 3 }, 3, { 2, 3 }, 5, 2, GAUGE_MAX
 local ITEM_SLOTS, ITEM_PER_ROUND = 2, 1
@@ -108,7 +108,7 @@ local CAT = {
   peek = { name = "\u{C5FF}\u{BCF4}\u{AE30}", action = "\u{C2DC}\u{C120}\u{C774} \u{D754}\u{B4E4}\u{B9B0}\u{B2E4}" },
   swap = { name = "\u{BC14}\u{AFD4}\u{CE58}\u{AE30}", action = "\u{C18C}\u{B9E4} \u{CABD}\u{C73C}\u{B85C} \u{C190}\u{C774} \u{AC04}\u{B2E4}" },
 }
--- ???(????? ??? ??) = ?? ??? ????? / 5
+
 local CHEAT_IDS = { "bias_self", "bias_foe", "peek_exch", "peek_hand", "swap", "extra_exchange" }
 local CHEATS = {
   bias_self = { id = "bias_self", name = "\u{D589}\u{C6B4} \u{C154}\u{D50C}", cat = "order", cost = 1, desc = "\u{CCAB} \u{C22B}\u{C790}\u{D328} \u{C911} 2~3\u{C7A5}\u{C5D0}\u{C11C} \u{B0B4}\u{AC00} \u{B192}\u{C740} \u{C22B}\u{C790}\u{B97C} \u{BF51}\u{C744} \u{D655}\u{B960} \u{C0C1}\u{C2B9} (\u{C154}\u{D50C} \u{C804} \u{D589}\u{B3D9} \u{C120}\u{D0DD}\u{C5D0}\u{C11C} \u{C0AC}\u{C6A9})" },
@@ -132,7 +132,7 @@ local ITEMS = {
 }
 GM.CHEATS, GM.CHEAT_IDS, GM.CAT, GM.ITEMS, GM.ITEM_IDS, GM.WINDOWS = CHEATS, CHEAT_IDS, CAT, ITEMS, ITEM_IDS, WINDOWS
 
--- ---------- ?? ----------
+
 local SUITS = { "\u{2660}", "\u{2665}", "\u{2666}", "\u{2663}" }
 local function ctype(c) return type(c.r) == "number" and "N" or c.r end
 local function isNum(c) return type(c.r) == "number" end
@@ -146,7 +146,7 @@ local function cname(c)
   if isNum(c) then return c.s .. c.r end
   return c.r == "K" and "\u{D0B9}" or "\u{C5D0}\u{C774}\u{C2A4}"
 end
--- ??<?, ?<???, ???<??. ?? 1: x ?, -1: y ?, 0: ???
+
 local function beats(x, y)
   local a, b = ctype(x), ctype(y)
   if a == "N" and b == "N" then
@@ -157,7 +157,7 @@ local function beats(x, y)
   if p == "NK" or p == "KA" or p == "AN" then return -1 end
   return 0
 end
-local function allCards(g, s) return concat(g.hand[s], g.special[s]) end -- ?? ?? ????? ?? (special[s]? ??)
+local function allCards(g, s) return concat(g.hand[s], g.special[s]) end 
 GM.ctype, GM.cname, GM.beats, GM.allCards = ctype, cname, beats, allCards
 
 local function shuffleArr(arr, rng)
@@ -168,7 +168,7 @@ local function shuffleArr(arr, rng)
   return arr
 end
 
--- ---------- ?? ----------
+
 function GM.createMatch(opts)
   local seed = bit32.band(opts.seed or os.time(), 0xFFFFFFFF)
   local rng = mulberry32(seed)
@@ -177,7 +177,7 @@ function GM.createMatch(opts)
     seed = seed, rng = rng, goal = opts.goal or 3, wins = pair(0, 0), gameNo = 0, gauge = pair(GAUGE_START, GAUGE_START),
     detectsLeft = pair(DETECTS_PER_MATCH, DETECTS_PER_MATCH), blindUsed = pair(false, false), banned = pair(Set.new(), Set.new()),
     loadout = opts.loadouts, handSize = opts.handSize or HAND_DEFAULT, feed = {},
-    skills = pair(Set.new(), Set.new()), -- ??? ???? ??? ?? ??(?? MAX_SKILLS?)
+    skills = pair(Set.new(), Set.new()), 
     items = pair(slice(items[0], 1, ITEM_SLOTS), slice(items[1], 1, ITEM_SLOTS)), itemsUsed = pair(Set.new(), Set.new()), alibi = pair(false, false),
     over = false, winner = nil, g = nil,
     stage = opts.first ~= nil and "play" or "coin", first = opts.first, coin = nil, coinWinner = nil,
@@ -188,8 +188,8 @@ function GM.createMatch(opts)
   return m
 end
 
--- ---------- ?? ??? / ?? ?? ----------
-function GM.tossCoin(m, guess) -- guess: "H"(?) | "T"(?). ?? ?? ??? ???
+
+function GM.tossCoin(m, guess) 
   if m.stage ~= "coin" then return { ok = false, reason = "phase" } end
   local coin = m.rng() < 0.5 and "H" or "T"
   m.coin = coin
@@ -229,7 +229,7 @@ function GM.startGame(m)
   return g
 end
 
--- ?? ???: ??? exp(BIAS_K * k * (r-5.5)), k = +1(? ??) -1(?? ??), ? ?? ??. ??? ??.
+
 local function drawCards(m, side, n, nBias)
   nBias = nBias or 0
   local g = m.g
@@ -259,13 +259,13 @@ local function avg(cs)
   for _, c in ipairs(cs) do sum += c.r end
   return round2(sum / #cs)
 end
-local function sortedRanks(cs) -- ???: ?? ???? ???
+local function sortedRanks(cs) 
   local r = map(cs, function(c) return c.r end)
   table.sort(r)
   return table.concat(map(r, tostring), "")
 end
 
--- ?? ?? ?? (RNG ?? ??? ?????, ??? ?? ??)
+
 local function shuffleBoth(m)
   local g = m.g
   for _, s in ipairs({ g.first, 1 - g.first }) do
@@ -282,9 +282,9 @@ local function resetRound(g)
   g.aiTamper = pair(false, false); g.aiBlindTried = pair(false, false); g.fx = pair(newFx(), newFx()); g.itemRound = pair(0, 0)
 end
 
--- ---------- ?? ?? (??? ?? ??? ?? ??) ----------
+
 local function actTxt(a) return ("\u{26A0} %s\u{C758} \u{C758}\u{C2EC}\u{D589}\u{B3D9}: %s"):format(nmOf(a.side), CAT[a.cat].action) end
-local function revealActs(m) -- ?? ?? ?, ??? ??? ???? ?? + ? ?? ?? ??
+local function revealActs(m) 
   local g = m.g
   local mineNew, seenNew = {}, {}
   for _, a in ipairs(g.acts) do
@@ -316,7 +316,7 @@ local function beginRound(m)
   ev(m, nil, ("\u{2500}\u{2500} \u{B77C}\u{C6B4}\u{B4DC} %d \u{B7} \u{B3D9}\u{C2DC} \u{C120}\u{D0DD} \u{2500}\u{2500}"):format(g.round))
   L("PHASE", { game = g.no, round = g.round, phase = "pick" })
 end
-local reveal -- ?? ??
+local reveal 
 local function checkBarrier(m)
   local g = m.g
   if not g then return end
@@ -335,9 +335,9 @@ function GM.confirm(m, side)
   checkBarrier(m)
   return { ok = true }
 end
-local function nudge(g, foe) if isWindow(g.phase) then g.done[foe] = false end end -- ?? ? ? ???? ? ??? ?? ???? ?
+local function nudge(g, foe) if isWindow(g.phase) then g.done[foe] = false end end 
 
--- ---------- ??? ----------
+
 local function isSpecialty(m, s, id) return m.loadout[s].specialty == id end
 local function checkCheat(m, side, id, arg)
   local g, c, foe = m.g, CHEATS[id], 1 - side
@@ -380,7 +380,7 @@ function GM.useCheat(m, side, id, arg)
   local spec = isSpecialty(m, side, id)
   local win = isWindow(g.phase)
   local gBefore = m.gauge[side]
-  local visP = spec and 0 or clamp(gBefore / VIS_DIV, 0, 1) -- ?? ??? ??? ?? (?? ?? ?)
+  local visP = spec and 0 or clamp(gBefore / VIS_DIV, 0, 1) 
   local visible = false
   if not spec then visible = m.rng() < visP end
   if not spec then m.gauge[side] = math.min(GAUGE_MAX, gBefore + c.cost) end
@@ -406,7 +406,7 @@ function GM.useCheat(m, side, id, arg)
     for _, x in ipairs(pool) do g.known[side]:add(x.id) end
     info = pool
   elseif id == "extra_exchange" then g.exchangeLeft[side] += 1 end
-  -- ????? ??(review/tamper)??? ????. ? ?? ? ??? ?? ?? ? ??(revealActs)
+  
   local priv = "\u{C18D}\u{C784}\u{C218} \u{C0AC}\u{C6A9}: " .. c.name
   if spec then priv ..= " (\u{D2B9}\u{AE30}\u{B7}\u{C758}\u{C2EC}\u{D589}\u{B3D9} \u{C5C6}\u{C74C})" else priv ..= (" \u{B7} \u{AC8C}\u{C774}\u{C9C0} %d\u{2192}%d"):format(gBefore, m.gauge[side]) end
   if win and visible then priv ..= " \u{B7} \u{26A0} \u{C758}\u{C2EC}\u{D589}\u{B3D9}\u{C774} \u{C0C1}\u{B300}\u{C5D0}\u{AC8C} \u{B178}\u{CD9C}\u{B428}" end
@@ -421,7 +421,7 @@ function GM.useCheat(m, side, id, arg)
   L("CHEAT", kv)
   return { ok = true, visible = visible, revealed = win, info = info }
 end
--- ????? ??(??? ??). ? ???? FAKE_MAX_GAUGE ??? ??
+
 local function canFake(m, side)
   local g = m.g
   return g ~= nil and not g.fakeRound[side] and not g.done[side] and m.gauge[side] <= FAKE_MAX_GAUGE and (g.phase == "prep" or g.phase == "pick" or g.phase == "tamper")
@@ -441,7 +441,7 @@ function GM.fakeAction(m, side)
   return { ok = true, cat = cat, revealed = win }
 end
 
--- ---------- ??? ----------
+
 local function checkItem(m, side, id)
   local g, it, foe = m.g, ITEMS[id], 1 - side
   if not it or not g then return "unknown" end
@@ -499,7 +499,7 @@ function GM.useItem(m, side, id)
   return { ok = true, detail = detail }
 end
 
--- ---------- ?? ----------
+
 local function visibleFoeActs(m, side)
   return filter(m.g.acts, function(a) return a.side ~= side and a.visible and a.shown and not a.exposed end)
 end
@@ -519,7 +519,7 @@ function GM.accuse(m, side, cheatId)
   local foeActs = filter(g.acts, function(a) return a.side == foe and not a.exposed end)
   local blind = #visibleFoeActs(m, side) == 0
   if blind then m.blindUsed[side] = true end
-  -- ???? ?? ??: ??? ????? ???? ?? ?? / ??(blind) ??: ?? ???(?? ??)? ?? ??
+  
   local hit = nil
   for _, a in ipairs(foeActs) do
     if a.cheat == cheatId and ((a.visible and a.shown) or blind) then hit = a; break end
@@ -554,7 +554,7 @@ function GM.accuse(m, side, cheatId)
   return res
 end
 
--- ---------- ?? / ?? / ?? ----------
+
 function GM.exchange(m, side, ids)
   local g = m.g
   if g.phase ~= "pick" or g.picks[side] ~= nil or g.exchangeLeft[side] <= 0 then return { ok = false, reason = "phase" } end
@@ -567,7 +567,7 @@ function GM.exchange(m, side, ids)
   local uniq = 0
   for _ in pairs(seenIds) do uniq += 1 end
   if #out == 0 or #out ~= uniq or dup then return { ok = false, reason = "bad_cards" } end
-  local drawn = drawCards(m, side, #out) -- ?? ??, ? ? ?? (?? ? ?? ???? ??)
+  local drawn = drawCards(m, side, #out) 
   g.hand[side] = concat(filter(g.hand[side], function(c) return not contains(out, c) end), drawn)
   for _, c in ipairs(out) do table.insert(g.deck[side], c) end
   shuffleArr(g.deck[side], m.rng)
@@ -578,7 +578,7 @@ function GM.exchange(m, side, ids)
     bias = (g.biasUp[side] and 1 or 0) - (g.biasDown[side] and 1 or 0) })
   return { ok = true, drawn = drawn }
 end
-function GM.pick(m, side, cardId) -- ?? ??: ?? ??, ?? ?? ?? ????
+function GM.pick(m, side, cardId) 
   local g = m.g
   if g.phase ~= "pick" or g.picks[side] ~= nil then return { ok = false, reason = "phase" } end
   local c
@@ -591,7 +591,7 @@ function GM.pick(m, side, cardId) -- ?? ??: ?? ??, ?? ?? ?? ????
   return { ok = true }
 end
 
-reveal = function(m) -- ??(tamper ?? ??) ?? ? ?? ??
+reveal = function(m) 
   local g = m.g
   if g.phase ~= "tamper" or not g.picks[0] or not g.picks[1] then return nil end
   local a, b = g.picks[0], g.picks[1]
@@ -617,7 +617,7 @@ reveal = function(m) -- ??(tamper ?? ??) ?? ? ?? ??
       if hi then g.hand[ls] = filter(g.hand[ls], function(c) return c.id ~= hi.id end); out.doubled = { side = ls, card = hi } end
     end
   end
-  if out.gameLoser == nil then -- ?? ?? ??: ??? ???? ??, ???? ??? ??
+  if out.gameLoser == nil then 
     local empty = {}
     for s = 0, 1 do if #allCards(g, s) == 0 then table.insert(empty, s) end end
     if #empty == 2 then out.draw = true elseif #empty == 1 then out.gameLoser = empty[1] end
@@ -650,14 +650,14 @@ function GM.nextRound(m)
   return true
 end
 
--- ================= AI (?? ? + ??/??? ??? ??) =================
+
 local function pr(m, arr) return arr[floor(m.rng() * #arr) + 1] end
 local function has(m, s, id)
   return not m.banned[s]:has(id) and (m.loadout[s].specialty == id or m.skills[s]:has(id) or m.skills[s]:size() < MAX_SKILLS)
 end
 local AI = {}
 GM.AI = AI
-function AI.needsAct(m, s) -- ?? ? ?? ?? ? ??? ???? (?? ??: ?? ?? ?? ??)
+function AI.needsAct(m, s) 
   local g = m.g
   if not g then return false end
   local ph = g.phase
@@ -666,7 +666,7 @@ function AI.needsAct(m, s) -- ?? ? ?? ?? ? ??? ???? (?? ??: ?? ?? ?? ??)
   elseif ph == "tamper" then return (not g.aiTamper[s]) or (not g.done[s]) end
   return false
 end
-function AI.items(m, s, stage) -- ???? 1? ??? core? ??
+function AI.items(m, s, stage) 
   local g, foe = m.g, 1 - s
   local own = shuffleArr(filter(m.items[s], function(id) return not m.itemsUsed[s]:has(id) end), m.rng)
   local pk = g.picks[s]
@@ -674,7 +674,7 @@ function AI.items(m, s, stage) -- ???? 1? ??? core? ??
     if not checkItem(m, s, id) then
       local lowest = 99
       for _, c in ipairs(g.hand[s]) do if isNum(c) then lowest = math.min(lowest, c.r) end end
-      -- ?? ?? ?? ??(?? ?? ?? ??)
+      
       local want = {}
       want.cleanse = m.gauge[s] >= 3 and m.rng() < 0.6
       want.alibi = m.gauge[s] >= 2 and m.rng() < 0.5
@@ -688,7 +688,7 @@ function AI.items(m, s, stage) -- ???? 1? ??? core? ??
     end
   end
 end
-function AI.prepare(m, s) -- ?? ? ?? ??
+function AI.prepare(m, s) 
   for _, id in ipairs({ "bias_self", "bias_foe" }) do
     if has(m, s, id) and m.rng() < 0.7 then GM.useCheat(m, s, id) end
   end
@@ -696,7 +696,7 @@ function AI.prepare(m, s) -- ?? ? ?? ??
   AI.items(m, s, "prep")
   GM.confirm(m, s)
 end
-function AI.turn(m, s) -- ?? ? (???) ? ??? ? ?? (??? ?? ??)
+function AI.turn(m, s) 
   local g, foe = m.g, 1 - s
   local nums = filter(g.hand[s], isNum)
   if g.exchangeLeft[s] == 0 and has(m, s, "extra_exchange") and #filter(nums, function(c) return c.r <= 3 end) >= 2 and m.rng() < 0.5 then GM.useCheat(m, s, "extra_exchange") end
@@ -726,17 +726,17 @@ function AI.turn(m, s) -- ?? ? (???) ? ??? ? ?? (??? ?? ??)
   if m.rng() < 0.1 then GM.fakeAction(m, s) end
   GM.pick(m, s, card.id)
 end
-function AI.tamper(m, s) -- ?? ?? ?, ?? ?
+function AI.tamper(m, s) 
   local g = m.g
   if has(m, s, "peek_hand") and m.rng() < 0.25 then GM.useCheat(m, s, "peek_hand") end
-  -- ?? ??? ????, ???(??? ?? ??)? ? ???? ??? ???? (?? ? ??? ??)
+  
   if has(m, s, "swap") and g.picks[s].r == "A" and m.rng() < 0.8 then
     local nums = stableSort(filter(g.hand[s], isNum), function(a, b) return a.r - b.r end)
     if #nums > 0 then GM.useCheat(m, s, "swap", nums[floor(#nums / 2) + 1].id) end
   end
   AI.items(m, s, "tamper")
 end
-function AI.window(m, s) -- review/tamper ??: ?? ??? ????? ?? ?? ? ??? ?? ? ?? ??
+function AI.window(m, s) 
   local g = m.g
   if g.done[s] then return end
   local vis = filter(visibleFoeActs(m, s), function(a) return not a.aiSeen end)
@@ -774,8 +774,8 @@ function AI.chooseItems(m) return slice(shuffleArr(table.clone(ITEM_IDS), m.rng)
 function AI.guessCoin(m) return m.rng() < 0.5 and "H" or "T" end
 function AI.chooseOrder(m, s) return GM.chooseOrder(m, s, m.rng() < 0.5) end
 
--- ================= ?: ??(side) ???? ??? ??? ??? ??? (RemoteEvent ? ??) =================
--- ??: ?? ??(?? ????? ????? ??????? ??? ??)? ?? ???? ???. ?? ???, ??? 1??(RemoteEvent ??? ??).
+
+
 local function cardView(c) return { id = c.id, r = c.r, s = c.s } end
 local function reasonMap(ids, fn) local t = {}; for _, id in ipairs(ids) do t[id] = fn(id) or false end; return t end
 function GM.viewFor(m, side, extra)
@@ -790,7 +790,7 @@ function GM.viewFor(m, side, extra)
     items = { me = map(m.items[side], function(id) return { id = id, used = m.itemsUsed[side]:has(id) } end), foeLeft = #filter(m.items[foe], function(id) return not m.itemsUsed[foe]:has(id) end) },
     notice = extra and extra.notice or "",
   }
-  -- ??: ? ??? priv, ?? ??? pub(??? ? null), ???? pub
+  
   local feed = {}
   local from = math.max(1, #m.feed - 159)
   for i = from, #m.feed do
@@ -813,7 +813,7 @@ function GM.viewFor(m, side, extra)
     local res
     if g.result and showFoe then
       local r = g.result
-      local rel = function(s) -- nil(???/??)? nil ???, ??? ? ?? "me"/"foe"
+      local rel = function(s) 
         if s == nil then return nil end
         return s == side and "me" or "foe"
       end
